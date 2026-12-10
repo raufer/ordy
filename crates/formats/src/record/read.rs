@@ -10,8 +10,8 @@ use super::parts::{base, configuration, counts, lines, paid, shown, undecided};
 use crate::depth::levels;
 use crate::version::reads_as;
 use crate::{
-    DEPTH, Edge, Finding, Hop, HopWord, Mode, RECORD_VERSION, Record, RuleRecord, Span, State,
-    Verdict,
+    DEPTH, Edge, Finding, Hop, HopWord, IgnoredPath, Mode, RECORD_VERSION, Record, RuleRecord,
+    Span, State, Verdict,
 };
 
 /// Why a line was not read as a record.
@@ -242,6 +242,19 @@ fn finding(fields: &Map<String, Value>) -> Result<Finding, RecordError> {
         fix: optional(fields, "fix", "findings.fix")?,
         fingerprint,
         cause: fields.get("cause").map(cause).transpose()?,
+        ignored_path: fields.get("ignored_path").map(ignored).transpose()?,
+    })
+}
+
+/// Returns the ignored path of a finding, `value`: an object of a path, a file and a line.
+fn ignored(value: &Value) -> Result<IgnoredPath, RecordError> {
+    let Value::Object(fields) = value else {
+        return Err(refuse("findings.ignored_path", "an object"));
+    };
+    Ok(IgnoredPath {
+        path: text(fields, "path", "findings.ignored_path.path")?,
+        file: text(fields, "file", "findings.ignored_path.file")?,
+        line: line(fields, "line", "findings.ignored_path.line")?,
     })
 }
 

@@ -262,9 +262,16 @@ pub fn record_schema() -> Value {
                     "cause": { "type": "array", "items": whole() },
                     "why": text(),
                     "fix": text(),
-                    "fingerprint": { "type": "array", "items": text() }
+                    "fingerprint": { "type": "array", "items": text() },
+                    "ignored_path": { "$ref": "#/$defs/IgnoredPath" }
                 },
                 "required": ["code", "mode", "verdict", "state", "message", "span", "chain", "fingerprint"]
+            },
+            "IgnoredPath": {
+                "description": "Where the file of a missing import's missing part would stand, at a path that the repository's own ignore rules ignore, and the rule that ignores it.",
+                "type": "object",
+                "properties": { "path": text(), "file": text(), "line": line() },
+                "required": ["path", "file", "line"]
             },
             "Span": {
                 "description": "Where the author acts: a file and a line of it.",

@@ -130,7 +130,8 @@ fn cause(rule: &Rule, base: &Graph, names: &Names, breach: &Breach) -> Vec<Step>
                 .iter()
                 .any(|(file, old)| *file == step.from && paired(names, old, new)),
             Node::Missing(name) => {
-                !written(base, &universe, point).contains(&(step.from.clone(), name.clone()))
+                let held = written(base, &universe, (point, certainty));
+                !held.contains(&(step.from.clone(), name.clone()))
             }
         })
         .collect()

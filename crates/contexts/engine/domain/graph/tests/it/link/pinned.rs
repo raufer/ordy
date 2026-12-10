@@ -9,7 +9,8 @@
 //! of two to four projects, each once as drawn and once varied, so that
 //! its statements stand in every guard, its packages define every kind of
 //! name, `__path__` by a function among them, and some under
-//! `if TYPE_CHECKING:`, its lists of lazy modules change in every way,
+//! `if TYPE_CHECKING:`, its lists of lazy modules change in every way, as
+//! `pinned/lazy.rs` varies them,
 //! are guarded and are written after the imports, and test files in each
 //! of `kind`'s ways, and beside them, import several roots of the standard
 //! library; the cases of `pinned/cases.rs`, each for a reading that no
@@ -24,8 +25,10 @@
 //! each part after its length: the roots found, with the codebase's roots,
 //! the roots dropped and the projects passed over that they give, or why
 //! there are none; then why it is not linked, or the statements counted,
-//! the names that several files bear and the snapshot's bytes or why it
-//! does not freeze. A census holds that the inputs reach every line of
+//! the names that several files bear, the missing imports at an ignored
+//! path, and the snapshot's bytes or why it does not freeze. Of the paths
+//! that linking asks of, one in two is ignored, as a hash of the path
+//! says. A census holds that the inputs reach every line of
 //! `pinned/census.rs`, what linking reads and gives, and every line they
 //! reach is one of it. Of the code, the pin holds what its inputs reach; a
 //! change that gives the same for each moves nothing. No input is refused
@@ -46,14 +49,13 @@ use std::fmt::Write as _;
 use std::num::NonZeroU32;
 
 use facts::{
-    Change, Clause, Defined, Enclosure, Extent, Facts, Guard, Import, Imported, Names, ParseStatus,
-    Place, Within, seal,
+    Clause, Defined, Enclosure, Facts, Guard, Import, Imported, ParseStatus, Place, Within, seal,
 };
 use fastrand::Rng;
 use model::recorded::families;
 use ordy_graph::{
     Codebase, Graph, Head, LINKER, LINKER_READS, LazyMode, Project, StatedRoot, States,
-    Written as File, kind, link, roots,
+    Written as File, kind, link_ignoring, roots,
 };
 
 use crate::recorded::facts_of;
@@ -61,13 +63,15 @@ use crate::written::{Layout, Written, in_projects, small, written};
 
 mod cases;
 mod census;
+mod lazy;
 
 use census::{CENSUS, census};
+use lazy::lazy_lists;
 
 /// What linking gives over the inputs below, as a digest, with the number
 /// of linking that gave it: written again at a raised number, or at the
 /// same one with the reason in the change, as the module's doc says.
-const PINNED: (u32, &str) = (4, "93abfe28ff1fefa4");
+const PINNED: (u32, &str) = (5, "370d69616f6a4d9a");
 
 /// The files that a varied codebase holds beside its own: a name that
 /// `kind` reads as a test file's in each of its ways, a test folder that is
@@ -136,59 +140,6 @@ fn states(rng: &mut Rng, roots: &[String]) -> States {
 /// Returns the member of `items` at `turn`, counted round from the first.
 fn turned<T: Copy>(items: &[T], turn: usize) -> Option<T> {
     items.get(turn.checked_rem(items.len())?).copied()
-}
-
-/// Varies the lists of lazy modules of `facts` by its turn `turn`: a file
-/// with none is given one that sets the modules that its import statements
-/// name, the first list names them too, and then it is extended, set a
-/// second time, guarded, written after the imports, removed from or
-/// deleted, or left, in turn; every other list is set in part.
-fn lazy_lists(facts: &mut Facts, turn: usize) {
-    let modules = facts
-        .imports
-        .iter()
-        .filter_map(|import| match &import.imported {
-            Imported::Module { module, .. } => Some(module.clone()),
-            Imported::Name { .. } | Imported::Star { .. } => None,
-        });
-    let modules: Vec<String> = modules.collect();
-    if facts.lazy_modules.is_empty() {
-        facts.lazy_modules.push(Names {
-            place: Place {
-                line: NonZeroU32::MIN,
-                column: NonZeroU32::MIN,
-            },
-            guards: Vec::new(),
-            change: Change::Sets,
-            names: Vec::new(),
-            extent: Extent::Whole,
-        });
-    }
-    let second = facts.lazy_modules.first().cloned();
-    if let Some(first) = facts.lazy_modules.first_mut() {
-        first.names.extend(modules);
-        match turn % 6 {
-            1 => first.change = Change::Extends,
-            3 => first.guards = vec![Guard::If],
-            5 if turn % 12 == 5 => first.change = Change::Removes,
-            5 => first.change = Change::Deletes,
-            _ => {}
-        }
-    }
-    if let Some(second) = second.filter(|_| turn % 6 == 2) {
-        facts.lazy_modules.push(Names {
-            change: Change::Sets,
-            ..second
-        });
-    }
-    for list in &mut facts.lazy_modules {
-        if turn % 6 == 4 {
-            list.place.line = NonZeroU32::MIN.saturating_add(9);
-        }
-        if turn.is_multiple_of(2) {
-            list.extent = Extent::Partial;
-        }
-    }
 }
 
 /// Returns `facts`, of the files at `paths`, varied by their place `at`:
@@ -369,8 +320,16 @@ fn inputs() -> Vec<Input> {
 /// census that it reaches: the roots found, with the codebase's roots, the
 /// roots dropped and the projects passed over that they give, or why there
 /// are none, then why it is not linked, or the statements counted, the names that several
-/// files bear and the snapshot's bytes or why it does not freeze.
+/// files bear, the missing imports at an ignored path, one path in two ignored, and the
+/// snapshot's bytes or why it does not freeze.
 fn given(input: &Input) -> (Vec<Vec<u8>>, Vec<&'static str>) {
+    // One path in two is ignored, as a hash of the path says.
+    let ignores = |path: &str| {
+        let hash = path.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+        });
+        hash.is_multiple_of(2)
+    };
     let paths: Vec<&str> = input.paths.iter().map(String::as_str).collect();
     let given: Vec<&str> = input.given.iter().map(String::as_str).collect();
     let projects: Vec<Project<'_>> = input
@@ -403,7 +362,7 @@ fn given(input: &Input) -> (Vec<Vec<u8>>, Vec<&'static str>) {
         format!("{found:?}").into_bytes(),
         format!("{:?}", (found.roots(), found.dropped(), found.passed())).into_bytes(),
     ];
-    let builder = match link(&codebase) {
+    let builder = match link_ignoring(&codebase, &ignores) {
         Ok(builder) => builder,
         Err(twice) => {
             parts.push(format!("{twice:?}").into_bytes());
@@ -412,6 +371,7 @@ fn given(input: &Input) -> (Vec<Vec<u8>>, Vec<&'static str>) {
     };
     parts.push(format!("{:?}", builder.statements()).into_bytes());
     parts.push(format!("{:?}", builder.borne()).into_bytes());
+    parts.push(format!("{:?}", builder.ignored()).into_bytes());
     let reached = match builder.clone().freeze() {
         Ok(snapshot) => {
             let reached = census(&codebase, &builder, &Graph::<'_, Head>::of(&snapshot));

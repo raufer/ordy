@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase as written read into its edges, the edges into its external packages, and each file's missing imports, each with the line that it keeps, each missing import with how it fails, and the names that several files bear: each import read on every order of the roots that counts, and the outcomes folded (2.21 to 2.27, 2.29 to 2.35, 2.53 and 2.56 to 2.62 of `docs/spec/graph.md`).
+//! A codebase as written read into its edges, the edges into its external packages, and each file's missing imports, each with the line that it keeps, each missing import with how it fails, and the names that several files bear: each import read on every order of the roots that counts, and the outcomes folded (2.21 to 2.27, 2.29 to 2.35, 2.53 and 2.56 to 2.63 of `docs/spec/graph.md`).
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,6 +11,10 @@ use super::borne::{Borne, borne};
 use super::certainty::certainty;
 use super::codebase::{Codebase, Import, Imported, Raised};
 use super::lookup::{Given, Lookup, Reading, Walker};
+
+mod missing;
+
+pub use missing::{Fails, Missing, Writing};
 
 /// The label of an edge to a package that Python loads on the way to the
 /// module that a statement names (2.13, 2.22).
@@ -38,60 +42,6 @@ pub struct Entering {
     pub file: File,
     /// The package's name, as [`External`] keeps it.
     pub package: String,
-    /// The statement's number in its file, where the caller gives one
-    /// (2.18).
-    pub statement: Statement,
-}
-
-/// A missing import of a file: a name that a statement looks up, which
-/// the codebase holds in part and no further, or a relative name that
-/// names nothing; one for each file, name and hop word, however many
-/// statements write it (2.27).
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Missing {
-    /// The file whose statements write it.
-    pub file: File,
-    /// The dotted name that was looked up, or, for a relative name that
-    /// names nothing, its dots, the module named after them and the name
-    /// imported, joined by a dot: `.a.x` for `from .a import x`, `.x` for
-    /// `from . import x`, and the dots and the module for a star.
-    pub name: String,
-    /// The hop word of where its statements stand.
-    pub loads: Loads,
-}
-
-/// How a missing import fails (2.60 to 2.62): whether each statement that
-/// writes it is caught, whether, for one of them on an order that counts,
-/// the part that gives nothing is looked up in a module, the class that
-/// its failure raises, and whether a file on its way reaches one that
-/// installs names.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Fails {
-    /// Whether every statement that writes it stands in a `try` clause
-    /// that catches the class that its failure raises (2.60).
-    pub caught: bool,
-    /// Whether the part that gives nothing is looked up in a module, for
-    /// a statement that writes it on an order that counts (2.61).
-    pub in_a_module: bool,
-    /// The class that its failure raises: a plain `ImportError` where a
-    /// statement that writes it raises one on some order (2.60).
-    pub raised: Raised,
-    /// Whether a file that Python loads on the way to its missing part,
-    /// for a statement that writes it on an order that counts, reaches at
-    /// import a file that installs names, itself among them (2.62).
-    pub installed: bool,
-}
-
-/// A statement of a file that writes a missing import: one for each
-/// statement and each missing import that it writes, kept beside the
-/// missing imports so that the statements that write them can be counted
-/// (2.18, 2.27).
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Writing {
-    /// The file whose statement writes the missing import.
-    pub file: File,
-    /// The missing import's name, as [`Missing`] keeps it.
-    pub name: String,
     /// The statement's number in its file, where the caller gives one
     /// (2.18).
     pub statement: Statement,
@@ -131,6 +81,9 @@ pub struct AsRead {
     /// Each dotted name that several files bear, with those files and
     /// with which way it is (2.53).
     pub borne: BTreeMap<String, Borne>,
+    /// Each missing import whose file would stand at an ignored path, with
+    /// the least such path (2.63).
+    pub ignored_at: BTreeMap<Missing, String>,
 }
 
 /// How an edge between files is kept while a codebase is read: how sure,
@@ -159,12 +112,19 @@ fn keep_line<K: Ord>(lines: &mut BTreeMap<K, NonZeroU32>, kept: K, line: NonZero
         .or_insert(line);
 }
 
+/// How a statement fails at one missing import over its outcomes: looked up
+/// in a module on one of them, the class raised, the files loaded on the
+/// ways, and the ignored paths at which the file of its missing part would
+/// stand, in their order.
+type Failing = (bool, Raised, BTreeSet<File>, BTreeSet<String>);
+
 /// What a statement that fails writes on one order (2.26, 2.27).
 enum Writes {
     /// A missing import, by its name, whether the part that gives nothing
     /// is looked up in a module (2.61), the class that the failure raises
-    /// (2.60), and the files loaded on the way (2.62).
-    Missing(String, bool, Raised, Vec<File>),
+    /// (2.60), the files loaded on the way (2.62), and the paths at which
+    /// the file of that part would stand (2.63).
+    Missing(String, bool, Raised, Vec<File>, Vec<String>),
     /// An edge into an external package, by the package's name.
     External(String),
 }
@@ -211,6 +171,7 @@ fn gave<'r>(walker: &Walker<'_>, imported: &Imported, reading: &'r Reading) -> G
                 looked.in_a_module,
                 raised,
                 looked.on_the_way.clone(),
+                reading.would_be.clone(),
             ))
         }
         (Given::Nothing, None) => {
@@ -262,6 +223,7 @@ impl AsRead {
                 held.in_a_module |= fails.in_a_module;
                 held.raised = held.raised.max(fails.raised);
                 held.installed |= fails.installed;
+                held.ignored |= fails.ignored;
             })
             .or_insert(fails);
         self.missing.insert(missing);
@@ -276,26 +238,29 @@ impl AsRead {
         (file, import, statement): (&File, &Import, Statement),
         gave: &[Gave<'_>],
         on_the_way: &mut BTreeMap<Missing, BTreeSet<File>>,
+        ignored: &dyn Fn(&str) -> bool,
     ) {
         let mut external = BTreeSet::new();
-        let mut missing: BTreeMap<String, (bool, Raised, BTreeSet<File>)> = BTreeMap::new();
+        let mut missing: BTreeMap<String, Failing> = BTreeMap::new();
         for writes in gave.iter().filter_map(|one| one.writes.as_ref()) {
             match writes {
                 Writes::External(package) => {
                     external.insert(package.clone());
                 }
-                Writes::Missing(name, in_a_module, raised, loaded) => {
+                Writes::Missing(name, in_a_module, raised, loaded, would_be) => {
                     let held = missing.entry(name.clone()).or_default();
                     held.0 |= *in_a_module;
                     held.1 = held.1.max(*raised);
                     held.2.extend(loaded.iter().cloned());
+                    held.3
+                        .extend(would_be.iter().filter(|at| ignored(at)).cloned());
                 }
             }
         }
         for package in &external {
             self.enter(file, import, statement, package.clone());
         }
-        for (name, (in_a_module, raised, loaded)) in
+        for (name, (in_a_module, raised, loaded, at)) in
             missing.into_iter().filter(|_| external.is_empty())
         {
             let fails = Fails {
@@ -303,12 +268,19 @@ impl AsRead {
                 in_a_module,
                 raised,
                 installed: false,
+                ignored: !at.is_empty(),
             };
             let written = Missing {
                 file: file.clone(),
                 name: name.clone(),
                 loads: import.loads,
             };
+            if let Some(least) = at.first() {
+                self.ignored_at
+                    .entry(written.clone())
+                    .and_modify(|held| *held = held.clone().min(least.clone()))
+                    .or_insert_with(|| least.clone());
+            }
             on_the_way.entry(written).or_default().extend(loaded);
             self.write((file, import, statement), name, fails);
         }
@@ -421,6 +393,16 @@ fn statements(codebase: &Codebase) -> Vec<Statement> {
 /// (2.33).
 #[must_use]
 pub fn read(codebase: &Codebase) -> AsRead {
+    read_ignoring(codebase, &|_| false)
+}
+
+/// Returns `codebase` as read, as [`read`] gives it, where `ignored` says
+/// whether the repository's own ignore rules ignore a path: each missing
+/// import whose missing part's file would stand at such a path, on an
+/// order that counts for a statement that writes it, fails as ignored
+/// there, with the least such path kept (2.63).
+#[must_use]
+pub fn read_ignoring(codebase: &Codebase, ignored: &dyn Fn(&str) -> bool) -> AsRead {
     let mut edges: BTreeMap<(&File, File, Loads, &str), Kept> = BTreeMap::new();
     let mut read = AsRead::default();
     let mut lookups: BTreeMap<&File, Lookup<'_>> = BTreeMap::new();
@@ -438,6 +420,7 @@ pub fn read(codebase: &Codebase) -> AsRead {
                     in_a_module: false,
                     raised: Raised::ImportError,
                     installed: false,
+                    ignored: false,
                 };
                 read.write((file, import, statement), written, fails);
                 continue;
@@ -470,7 +453,7 @@ pub fn read(codebase: &Codebase) -> AsRead {
                 .or_insert(given);
         }
         if gave.iter().all(|one| one.writes.is_some()) {
-            read.fail((file, import, statement), &gave, &mut on_the_way);
+            read.fail((file, import, statement), &gave, &mut on_the_way, ignored);
         }
     }
     let at_import: Vec<(&File, &File)> = edges

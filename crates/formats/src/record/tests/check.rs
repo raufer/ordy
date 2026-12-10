@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A check's record: every part that a check writes, written and read back, and the parts that do not hold together refused.
+//! A check's record: every part that a check writes, written and read back, and the parts that do not hold together refused; a finding's ignored path among them.
 
 use serde_json::{Value, json};
 
 use super::example::example;
 use crate::{
-    Bounded, Configuration, Cycles, Files, Finding, Lines, Listed, Missing, Possible,
+    Bounded, Configuration, Cycles, Files, Finding, IgnoredPath, Lines, Listed, Missing, Possible,
     RECORD_SCHEMA, Record, RecordError, RootSource, Shown, Split, State, Undecided, UsedRoot,
 };
 
@@ -171,4 +171,38 @@ fn a_part_of_a_check_that_does_not_hold_its_form_is_refused_by_its_path() {
     for (plant, at) in faults {
         assert!(field(at)(planted(plant)), "{at}");
     }
+}
+
+/// A finding's ignored path is written and read back, meets the committed schema, and is refused where its line is no line.
+///
+/// Scenario: the example's finding is given the ignored path `billing/version.py`, ignored by line 2 of `billing/.gitignore`; its record is written and read back, its line given to the validator of `record.v0.json`, and read again with the path's line written `0`.
+///
+/// Expected behavior:
+/// - the record read is the record written, and the line holds the path, the file and the line under `ignored_path`;
+/// - the line meets the committed schema;
+/// - the line whose path's line is `0` is refused at `findings.ignored_path.line`.
+#[test]
+fn a_finding_s_ignored_path_is_written_read_back_and_refused_where_its_line_is_no_line() {
+    let mut record = example();
+    record.findings[0].ignored_path = Some(IgnoredPath {
+        path: "billing/version.py".to_owned(),
+        file: "billing/.gitignore".to_owned(),
+        line: 2,
+    });
+
+    let line = record.value().to_string();
+
+    let mut value: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(Record::read(&line), Ok(record));
+    assert_eq!(
+        value["findings"][0]["ignored_path"],
+        json!({ "path": "billing/version.py", "file": "billing/.gitignore", "line": 2 })
+    );
+    let schema: Value = serde_json::from_str(RECORD_SCHEMA).unwrap();
+    assert!(jsonschema::validator_for(&schema).unwrap().is_valid(&value));
+    value["findings"][0]["ignored_path"]["line"] = json!(0);
+    assert!(matches!(
+        Record::read(&value.to_string()),
+        Err(RecordError::Field { field, .. }) if field == "findings.ignored_path.line"
+    ));
 }

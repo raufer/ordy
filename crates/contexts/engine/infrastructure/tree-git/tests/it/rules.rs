@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The exclude rules of a working tree: each folder's own, read through
 //! the names that the folder lists, in git's order, and held to what git
-//! itself lists.
+//! itself lists; and which of the repository's own rules ignores a path
+//! that no file holds: in a working tree, its own rules as the walk reads
+//! them, and at a revision, the `.gitignore` files that it holds alone.
 
 use std::ffi::OsStr;
+use std::num::NonZeroU32;
 
 use ordy_tree_git::Repository;
-use ports::{Tree, TreeError};
-use ports_suite::tree::{Folder, Prepared, assert_holds};
+use ports::{Ignoring, Revisions as _, Tree, TreeError, TreePath};
+use ports_suite::tree::{Folder, Prepared, assert_holds, assert_ignores, ignored};
 
 use crate::git::{add, checkout, commit, git, listed_by_git, states};
 use crate::home::paths;
-use crate::room::{Locked, room, working};
+use crate::room::{Locked, opened, room, working};
 
 /// The exclude rules are read in git's order, of files and of folders.
 ///
@@ -382,4 +385,81 @@ fn a_linked_working_tree_honours_the_rules_of_the_repository_that_it_is_linked_t
 
     assert_holds(&tree, &recorded.file("y.py", "y = 1\n"));
     assert_eq!(paths(&tree), Ok(listed_by_git(home, linked.path())));
+}
+
+/// A working tree and the revision that it checks out each say which rule ignores each path of the suite.
+///
+/// Scenario: the suite's tree with ignore rules is committed and checked out, and both its working tree and the tree at `HEAD` are asked the suite's paths, none of which stands in it.
+///
+/// Expected behavior:
+/// - each says the suite's answer for each path: the file and the line of the rule that ignores it, the top's rule beneath `pkg` among them and a folder that a rule ignores ignoring what stands beneath it, and none where a later rule takes a path back or a rule is anchored at another folder.
+#[test]
+fn a_working_tree_and_its_revision_each_say_which_rule_ignores_each_path_of_the_suite() {
+    let folder = checkout(room(), "ignored-suite", &Prepared::ignoring());
+
+    let tree = working(&folder).expect("the repository has a working tree");
+    let repository = opened(&folder).expect("the folder is a repository");
+    let at_head = repository.tree("HEAD").expect("the history holds HEAD");
+
+    assert_ignores(&tree, &ignored());
+    assert_ignores(&at_head, &ignored());
+}
+
+/// A rule that no commit holds ignores a path in the working tree alone.
+///
+/// Scenario: the suite's tree with ignore rules is committed and checked out; then the repository's own `info/exclude` names `*.tmp`, and `pkg/.gitignore` gains, unrecorded, a third line `gen.py`; a commit after it records `pkg/.gitignore` with `*.cache` in place of `version.py`, and is not checked out.
+///
+/// Expected behavior:
+/// - the working tree says that `scratch.tmp` is ignored by line 1 of `info/exclude` and `pkg/gen.py` by line 3 of `pkg/.gitignore`;
+/// - the tree at `HEAD`, which holds neither rule, says that none ignores either;
+/// - the tree at the later commit says that line 1 of its own `pkg/.gitignore` ignores `pkg/x.cache`, and that none ignores `pkg/version.py`, whatever stands on disk.
+#[test]
+fn a_rule_that_no_commit_holds_ignores_a_path_in_the_working_tree_alone() {
+    let folder = checkout(room(), "ignored-apart", &Prepared::ignoring());
+    let (home, top) = (folder.home(), folder.path());
+    let first = String::from_utf8_lossy(&git(home, top, &["rev-parse", "HEAD"]))
+        .trim()
+        .to_owned();
+    std::fs::write(top.join(".git/info/exclude"), "*.tmp\n").expect("the file is written");
+    let later = Prepared::new().file("pkg/.gitignore", "*.cache\n!keep.log\n");
+    add(home, &later, top);
+    let second = commit(home, top, "other rules");
+    let _ = git(home, top, &["checkout", "--quiet", &first]);
+    std::fs::write(
+        top.join("pkg/.gitignore"),
+        "version.py\n!keep.log\ngen.py\n",
+    )
+    .expect("the file is written");
+
+    let rule = |file: &str, line: u32| Ignoring {
+        file: file.to_owned(),
+        line: NonZeroU32::new(line).expect("a line counts from 1"),
+    };
+    let path = |text: &str| TreePath::new(text.as_bytes().to_vec()).expect("the path is a path");
+    let tree = working(&folder).expect("the repository has a working tree");
+    let repository = opened(&folder).expect("the folder is a repository");
+    let (at_first, at_second) = (
+        repository
+            .tree(&first)
+            .expect("the history holds the first commit"),
+        repository
+            .tree(&second)
+            .expect("the history holds the later commit"),
+    );
+
+    assert_eq!(
+        tree.ignored(&path("scratch.tmp")),
+        Ok(Some(rule("info/exclude", 1)))
+    );
+    assert_eq!(
+        tree.ignored(&path("pkg/gen.py")),
+        Ok(Some(rule("pkg/.gitignore", 3)))
+    );
+    assert_eq!(at_first.ignored(&path("scratch.tmp")), Ok(None));
+    assert_eq!(at_first.ignored(&path("pkg/gen.py")), Ok(None));
+    assert_eq!(
+        at_second.ignored(&path("pkg/x.cache")),
+        Ok(Some(rule("pkg/.gitignore", 1)))
+    );
+    assert_eq!(at_second.ignored(&path("pkg/version.py")), Ok(None));
 }

@@ -9,11 +9,13 @@ use written::Written;
 
 use super::entry::{Entry, Stands, Token};
 use super::error::TreeError;
+use super::ignoring::Ignoring;
 use super::path::TreePath;
 use super::place::{Place, Stamp};
 use super::port::{DefaultBase, OFFERED, ORIGIN, Revisions, Tree, WorkingTrees};
 use super::revision::Revision;
 
+mod ignored;
 mod nearest;
 
 /// Holds a tree in memory: what a test states that the outside holds.
@@ -35,6 +37,8 @@ pub struct MemoryTree {
     /// The id under which a history holds its files, where it was given
     /// one.
     files: Option<String>,
+    /// Which rule ignores each path that a rule ignores.
+    ignoring: BTreeMap<TreePath, Ignoring>,
 }
 
 /// What stands at a path of a tree in memory.
@@ -57,6 +61,7 @@ impl MemoryTree {
             held: BTreeMap::new(),
             place: None,
             files: None,
+            ignoring: BTreeMap::new(),
         }
     }
 
@@ -191,6 +196,10 @@ impl Tree for MemoryTree {
 
     fn files_id(&self) -> Option<String> {
         self.files.clone()
+    }
+
+    fn ignored(&self, path: &TreePath) -> Result<Option<Ignoring>, TreeError> {
+        Ok(self.ignoring.get(path).cloned())
     }
 
     fn stamp(&self, path: &TreePath) -> Option<Stamp> {

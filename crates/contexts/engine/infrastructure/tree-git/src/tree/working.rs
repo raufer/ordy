@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The working tree of a repository, read from its index and the disk:
-//! what stands in it, each file's token and its bytes.
+//! what stands in it, each file's token and its bytes, and which of the
+//! repository's own rules ignores a path, as git decides it where it walks
+//! down to the path: a folder on the way that a rule ignores is not gone
+//! down into, so its rule ignores everything beneath it.
 //!
 //! Its files are the paths of the index that stand on disk, together with
 //! the untracked paths that the repository's own exclude rules do not
@@ -68,11 +71,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use ports::{Entry, Stamp, Stands, Token, TreeError, TreePath};
+use ports::{Entry, Ignoring, Stamp, Stands, Token, TreeError, TreePath};
 
 use super::disk::{Disk, Found, What};
 use super::failure::file;
 use super::place::at_most;
+use super::rules::Excludes;
 use super::walk::Rules;
 
 /// How many bytes a link's target holds at most, wherever the tree is
@@ -200,4 +204,42 @@ fn target(place: &Path, path: &TreePath) -> Result<Vec<u8>, TreeError> {
 /// fewer.
 fn text(place: &Path, path: &TreePath) -> Result<Vec<u8>, TreeError> {
     at_most(place, TARGET).map_err(|error| file(path, &error))
+}
+
+/// Returns which rule of `rules`, the rules that stand outside the
+/// folders, with each folder's own as `disk` gives them, ignores `path`:
+/// the rule that ignores the first folder on its way that a rule ignores,
+/// or else the rule that ignores the path itself, read as a file; none
+/// where no rule does. Each folder's own rules are taken before what
+/// stands in it is asked, as the walk takes them, and a folder that does
+/// not stand on disk states none.
+///
+/// # Errors
+///
+/// As [`Disk::rules_of`] and as `rules` fail, for a folder on the way.
+pub(super) fn ignored(
+    rules: &mut Excludes<'_>,
+    disk: &mut Disk,
+    path: &TreePath,
+) -> Result<Option<Ignoring>, TreeError> {
+    let parts: Vec<&[u8]> = path.as_bytes().split(|byte| *byte == b'/').collect();
+    let mut folder: Vec<u8> = Vec::new();
+    for (depth, part) in parts.iter().enumerate() {
+        let stated = disk.rules_of(&folder)?;
+        let held = disk.fold.path_held(&folder);
+        rules.enter(depth, &held, stated.as_deref())?;
+        if !folder.is_empty() {
+            folder.push(b'/');
+        }
+        folder.extend_from_slice(part);
+        let what = if depth + 1 == parts.len() {
+            What::File
+        } else {
+            What::Folder
+        };
+        if let Some(rule) = rules.matching(&disk.fold.path_held(&folder), what) {
+            return Ok(Some(rule));
+        }
+    }
+    Ok(None)
 }

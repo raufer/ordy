@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! How each missing import fails, by hand: the class that its failure raises for each form of statement, an order that looks its missing part up in a module, a file on its way that reaches one that installs names, and the line that one written several times keeps (2.35 and 2.60 to 2.62 of `docs/spec/graph.md`). Beside each stands what `CPython` 3.15.2 answered, isolated, on a tree of the same files.
+//! How each missing import fails, by hand: the class that its failure raises for each form of statement, an order that looks its missing part up in a module, a file on its way that reaches one that installs names, the line that one written several times keeps, and the path that the repository's ignore rules ignore at which its file would stand (2.35, 2.60 to 2.62 and 2.63 of `docs/spec/graph.md`). Beside each stands what `CPython` 3.15.2 answered, isolated, on a tree of the same files.
 
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
 use facts::{Body, Catches, Catching, Clause, Facts, Guard, Raised, Within};
 
-use super::super::{built, defines, from, linked, module, says, standing, star, stated};
+use super::super::{built, defines, from, given, linked, module, says, standing, star, stated};
 use super::at_line;
-use crate::{Fails, Graph, Head, Snapshot};
+use crate::link::{Codebase, LazyMode, Written};
+use crate::{Fails, Graph, Head, Ignored, Kind, Loads, Snapshot, link_ignoring};
 
 /// Returns how each missing import of the file at `path` in `graph` fails,
 /// by its name.
@@ -269,4 +270,92 @@ fn a_missing_import_keeps_the_least_line_of_the_statements_that_are_not_caught()
         ("pkg.mixed", (5, false)),
     ]);
     assert_eq!(kept, expected);
+}
+
+/// A missing import is kept as ignored where its missing part's file would stand, as `<part>.py` or `<part>/__init__.py` in the folder of the nearest package that the codebase holds, at a path that the repository's own ignore rules ignore; with the least such path, and the question asked of no other path.
+///
+/// Scenario: under the root `.`, the regular packages `pkg` and `pkg/sub`; `pkg/app.py` holds `import pkg.version`, `import pkg.sub.deep.x`, `from .six import x` and `import pkg.plain`. The rules ignore `pkg/version.py`, `pkg/sub/deep/__init__.py`, and both `pkg/six.py` and `pkg/six/__init__.py`; no path of `pkg.plain`'s.
+///
+/// Expected behavior:
+/// - `pkg.version` is kept at `pkg/version.py`, `pkg.sub.deep.x` at `pkg/sub/deep/__init__.py`, and `pkg.six.x` at `pkg/six.py`, the least of its two; each at import, and its failure says it is ignored;
+/// - `pkg.plain` is kept as no ignored one, and its failure says not;
+/// - the rules are asked of the two paths of each of the four missing parts, and of no other path.
+#[test]
+fn a_missing_import_whose_file_would_stand_at_an_ignored_path_is_kept_with_the_least_such_path() {
+    let imports = vec![
+        module("pkg.version"),
+        module("pkg.sub.deep.x"),
+        from(".six", "x"),
+        module("pkg.plain"),
+    ];
+    let facts = [blank(), blank(), says(imports, Vec::new())];
+    let paths = ["pkg/__init__.py", "pkg/sub/__init__.py", "pkg/app.py"];
+    let found = given(&["."]);
+    let codebase = Codebase {
+        files: paths
+            .iter()
+            .zip(&facts)
+            .map(|(path, facts)| Written {
+                path,
+                kind: Kind::Source,
+                facts,
+            })
+            .collect(),
+        found: &found,
+        lazy: LazyMode::Normal,
+    };
+    let ignoring = [
+        "pkg/version.py",
+        "pkg/sub/deep/__init__.py",
+        "pkg/six.py",
+        "pkg/six/__init__.py",
+    ];
+    let asked = std::cell::RefCell::new(Vec::new());
+    let ignores = |path: &str| {
+        asked.borrow_mut().push(path.to_owned());
+        ignoring.contains(&path)
+    };
+
+    let builder = link_ignoring(&codebase, &ignores).unwrap();
+    let kept = builder.ignored();
+    let snapshot = builder.freeze().unwrap();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    let kept_at = |name: &str, at: &str| Ignored {
+        file: "pkg/app.py".to_owned(),
+        name: name.to_owned(),
+        loads: Loads::AtImport,
+        at: at.to_owned(),
+    };
+    let expected = [
+        kept_at("pkg.six.x", "pkg/six.py"),
+        kept_at("pkg.sub.deep.x", "pkg/sub/deep/__init__.py"),
+        kept_at("pkg.version", "pkg/version.py"),
+    ];
+    assert_eq!(kept, expected);
+    let fails = fails_of(&graph, "pkg/app.py");
+    let said: BTreeMap<&str, bool> = fails
+        .iter()
+        .map(|(name, fails)| (*name, fails.ignored))
+        .collect();
+    let expected = BTreeMap::from([
+        ("pkg.plain", false),
+        ("pkg.six.x", true),
+        ("pkg.sub.deep.x", true),
+        ("pkg.version", true),
+    ]);
+    assert_eq!(said, expected);
+    let mut asked = asked.into_inner();
+    asked.sort();
+    let expected = [
+        "pkg/plain.py",
+        "pkg/plain/__init__.py",
+        "pkg/six.py",
+        "pkg/six/__init__.py",
+        "pkg/sub/deep.py",
+        "pkg/sub/deep/__init__.py",
+        "pkg/version.py",
+        "pkg/version/__init__.py",
+    ];
+    assert_eq!(asked, expected);
 }

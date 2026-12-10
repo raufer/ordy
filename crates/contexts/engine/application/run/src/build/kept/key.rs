@@ -92,11 +92,34 @@ pub(crate) fn context(extractor: Extractor, reader: u32, given: &[String]) -> Gr
     Context::now(extractor, reader, given).key()
 }
 
-/// Returns the key of a graph kept under `context` for a tree that lists `entries`, in their order, and whose files that linking reads hold the bytes of the content ids `contents`, in the order of their paths: the digest of the context, of each entry's path and what stands there, a link with its target, and of each path with its content id.
+/// The name of a folder's file of ignore rules, which linking asks through the tree (2.63 of `docs/spec/graph.md`).
+const RULES: &[u8] = b".gitignore";
+
+/// Returns what linking reads of the repository's own ignore rules in `tree`, which lists `entries`, in their order: the files of rules outside its folders, as the tree gives them, and each folder's `.gitignore` that it lists as a file, by its path and its token; none where a token cannot be given.
+pub(crate) fn rules(tree: &impl Tree, entries: &[Entry]) -> Option<Vec<u8>> {
+    let files: Vec<TreePath> = entries
+        .iter()
+        .filter(|entry| matches!(entry.stands, Stands::File))
+        .filter(|entry| entry.path.as_bytes().rsplit(|byte| *byte == b'/').next() == Some(RULES))
+        .map(|entry| entry.path.clone())
+        .collect();
+    let tokens = tree.tokens(&files).ok()?;
+    let mut material = Writer::default();
+    material.run(&tree.rules_outside());
+    material.count(files.len());
+    for (path, token) in files.iter().zip(&tokens) {
+        material.run(path.as_bytes());
+        material.run(token.as_bytes());
+    }
+    Some(material.into_bytes())
+}
+
+/// Returns the key of a graph kept under `context` for a tree that lists `entries`, in their order, whose files that linking reads hold the bytes of the content ids `contents`, in the order of their paths, and whose ignore rules are `rules`, as [`rules`] gives them: the digest of the context, of each entry's path and what stands there, a link with its target, of each path with its content id, and of the rules.
 pub(crate) fn key(
     context: &GraphKey,
     entries: &[Entry],
     contents: &[(&TreePath, [u8; 32])],
+    rules: &[u8],
 ) -> [u8; 32] {
     let mut material = Writer::with_capacity(entries.len() * 64 + contents.len() * 96);
     material.extend(context.context.bytes());
@@ -117,6 +140,7 @@ pub(crate) fn key(
         material.run(path.as_bytes());
         material.extend(content);
     }
+    material.run(rules);
     *ContentId::of(material.bytes()).bytes()
 }
 

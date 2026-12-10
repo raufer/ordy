@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A forbid with `direct = true` into missing names, and a rule that holds them anywhere else, against 1.37, 1.38 and 6.7 of `docs/spec/rules.md` and 1.18 and 1.19 of `docs/spec/selector.md`.
+//! A forbid with `direct = true` into missing names, an ignored missing import among them, and a rule that holds them anywhere else, against 1.37, 1.38 and 6.7 of `docs/spec/rules.md`, 1.16, 1.18 and 1.19 of `docs/spec/selector.md` and 2.63 of `docs/spec/graph.md`.
 
-use crate::graph::Certainty::Certain;
+use crate::graph::Certainty::{Certain, Possible};
 use crate::graph::{Followed, Graph, Kind, Loads, Missing, Point};
 use crate::rules::{
     Breach, Forbids, Form, Identity, Member, Misplaced, OnUnits, Plain, Proof, Rule, Side, Subject,
@@ -22,6 +22,7 @@ fn import(file: &str, name: &str, loads: Loads) -> Missing {
         caught: false,
         in_a_module: false,
         installed: false,
+        ignored: false,
     }
 }
 
@@ -119,6 +120,52 @@ fn a_direct_forbid_breaches_where_a_member_writes_a_missing_name_up_to_its_point
         ]
     );
     assert_eq!(typing.breaches, [of_name("b", "pkg.types")]);
+}
+
+/// An ignored missing import writes its missing name on the possible graph alone: a direct forbid into it is possibly broken, by a possible breach, and never broken by it.
+///
+/// Scenario: `a` writes `pkg.version` at import, ignored, and `b` writes `pkg.gone` at import, not ignored; the source files are forbidden, with `direct = true`, to write `missing:pkg.version`, then `missing:`.
+///
+/// Expected behavior:
+/// - the first is possibly broken, by `a` with `pkg.version`, possible;
+/// - the second is broken, by `a` with `pkg.version`, possible, and by `b` with `pkg.gone`, certain.
+#[test]
+fn an_ignored_missing_import_writes_its_missing_name_on_the_possible_graph_alone() {
+    let ignored = Missing {
+        ignored: true,
+        ..import("a", "pkg.version", Loads::AtImport)
+    };
+    let graph = Graph::new(files(&["a", "b"]), Vec::new(), Vec::new())
+        .and_then(|graph| {
+            graph.with_missing(
+                vec![ignored, import("b", "pkg.gone", Loads::AtImport)],
+                files(&["a", "b"]).into_iter().collect(),
+            )
+        })
+        .unwrap();
+    let judged = |to: Option<&str>| {
+        judge(
+            &forbid(Selector::missing(to), Forbids::Naming, Point::Mentioned),
+            &graph,
+        )
+        .unwrap()
+    };
+
+    let one = judged(Some("pkg.version"));
+    let every = judged(None);
+
+    let possible = Breach {
+        certainty: Possible,
+        ..of_name("a", "pkg.version")
+    };
+    assert_eq!(
+        (one.verdict, one.breaches),
+        (Verdict::PossiblyBroken, vec![possible.clone()])
+    );
+    assert_eq!(
+        (every.verdict, every.breaches),
+        (Verdict::Broken, vec![possible, of_name("b", "pkg.gone")])
+    );
 }
 
 /// Missing names are refused in every place of a rule but the second set of a forbid with `direct = true`, outside a walk.

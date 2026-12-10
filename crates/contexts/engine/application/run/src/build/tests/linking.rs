@@ -13,10 +13,14 @@ pub(super) fn profile_of(read: &AsRead, given: &[&str]) -> Result<Profile, graph
     let said = read.said();
     let files: Vec<&str> = read.files.iter().map(|(path, _)| path.as_str()).collect();
     let found = roots_found(&files, &read.projects, &given)?;
-    let builder = linked(read, &found).unwrap();
+    let builder = linked(read, &found, &|_| false).unwrap();
     let statements = builder.statements();
     let snapshot = builder.freeze().unwrap();
-    let linked = Linked { found, statements };
+    let linked = Linked {
+        found,
+        statements,
+        ignored: Vec::new(),
+    };
     Ok(profiled(&snapshot, &said, &linked, Revision::Working))
 }
 

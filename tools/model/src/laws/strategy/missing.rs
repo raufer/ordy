@@ -22,7 +22,8 @@ pub(super) fn stream_of(drawn: &impl std::fmt::Debug) -> Random {
 /// Returns `graph` with, from each of its files once in four, a missing
 /// import of a name of [`MISSING`], each as likely, with a hop word drawn
 /// as [`edge`] draws one, caught once in four, looked up in a module once
-/// in four and installed once in four; and each file given a module name
+/// in four, installed once in four and at an ignored path once in four;
+/// and each file given a module name
 /// but once in five; all
 /// drawn from a stream of its own (see [`stream_of`]).
 #[must_use]
@@ -38,6 +39,7 @@ pub(super) fn missing(graph: Graph) -> Graph {
                 caught: random.one_in(4),
                 in_a_module: random.one_in(4),
                 installed: random.one_in(4),
+                ignored: random.one_in(4),
             });
         }
     }

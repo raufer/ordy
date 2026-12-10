@@ -6,9 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use fastrand::Rng;
 use model::graph::{self, Edge};
 use model::written::{
-    Fails, Given as Looked, PARENT_PACKAGE, Raised, look_up, module_name, read, writable,
+    Fails, Given as Looked, PARENT_PACKAGE, Raised, look_up, module_name, read_ignoring, writable,
 };
-use ordy_graph::{Builder, Certainty, Codebase, Graph, Head, Loads, Snapshot, link};
+use ordy_graph::{Builder, Certainty, Codebase, Graph, Head, Loads, Snapshot, link_ignoring};
 
 use crate::written::{Written, written};
 
@@ -17,6 +17,17 @@ mod pinned;
 /// Returns the builder that `link` gives for `drawn`, its files given in
 /// an order drawn from `rng`.
 pub(crate) fn built(drawn: &Written, rng: &mut Rng) -> Option<Builder> {
+    built_ignoring(drawn, rng, &|_| false)
+}
+
+/// Returns the builder that `link_ignoring` gives for `drawn`, its files
+/// given in an order drawn from `rng`, where `ignored` says which paths the
+/// repository's own ignore rules ignore.
+pub(crate) fn built_ignoring(
+    drawn: &Written,
+    rng: &mut Rng,
+    ignored: &dyn Fn(&str) -> bool,
+) -> Option<Builder> {
     let facts = drawn.facts();
     let mut files: Vec<ordy_graph::Written<'_>> = drawn
         .paths
@@ -35,7 +46,7 @@ pub(crate) fn built(drawn: &Written, rng: &mut Rng) -> Option<Builder> {
         found: &found,
         lazy: drawn.lazy,
     };
-    link(&codebase).ok()
+    link_ignoring(&codebase, ignored).ok()
 }
 
 /// Returns the snapshot that `drawn`, linked, freezes to,
@@ -107,8 +118,9 @@ pub(crate) fn outside(graph: &Graph<'_, Head>) -> (Outside, Outside) {
 
 /// How each missing import of a graph fails, by its file, its name and its
 /// hop word, as the model holds it: whether it is caught, whether it is
-/// looked up in a module, the class that its failure raises, and whether a
-/// file on its way reaches one that installs names.
+/// looked up in a module, the class that its failure raises, whether a
+/// file on its way reaches one that installs names, and whether the file of
+/// its missing part would stand at an ignored path.
 pub(crate) type Failing = BTreeMap<(String, String, graph::Loads), Fails>;
 
 /// Returns how each missing import of `graph` fails.
@@ -128,6 +140,7 @@ pub(crate) fn failing(graph: &Graph<'_, Head>) -> Failing {
                 in_a_module: fails.in_a_module,
                 raised,
                 installed: fails.installed,
+                ignored: fails.ignored,
             };
             failing.insert(key, fails);
         }
@@ -148,26 +161,45 @@ pub(crate) fn failing_read(as_read: &model::written::AsRead) -> Failing {
         .collect()
 }
 
+/// Returns whether the ignore rules drawn for the seed `seed` ignore `path`:
+/// one path in two, as a hash of the seed and the path says.
+fn ignores(seed: u64, path: &str) -> bool {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325 ^ seed;
+    for byte in path.bytes() {
+        hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+    }
+    hash.is_multiple_of(2)
+}
+
 /// Linking reads the edges, the edges into external packages and the missing imports that the reference model reads.
 ///
-/// Scenario: 700 codebases are drawn from the seeds 0 to 699 by `written`: up to 14 files in 1 to 4 folders, under one of eight lists of roots, nested roots and a root that is a package among them, with packages with and without an `__init__.py`, modules beside packages, and files that no statement can name; each file with up to 5 imports, by `import`, by `from` and by a star, named from the top and by 1 to 3 dots, three in four of the names from the top among those that the paths spell, some written `lazy`, standing in twelve places, a main guard among them, each on one of the lines 2 to 9, one file in two with one of its imports written once more on a drawn line and one in three with its first `from a import b` written as `import a.b` on the line below, and up to 3 definitions, `__getattr__` among their names and among the names that an import is given to bind; one file in three lists up to 3 modules as lazy, and one codebase in five runs under the lazy mode `all`. Each is given to the model with the hop word of each statement and the names that each file binds, and to `link` as files with their facts, twice, each time in a shuffled order, and what it gives is frozen and opened.
+/// Scenario: 700 codebases are drawn from the seeds 0 to 699 by `written`: up to 14 files in 1 to 4 folders, under one of eight lists of roots, nested roots and a root that is a package among them, with packages with and without an `__init__.py`, modules beside packages, and files that no statement can name; each file with up to 5 imports, by `import`, by `from` and by a star, named from the top and by 1 to 3 dots, three in four of the names from the top among those that the paths spell, some written `lazy`, standing in twelve places, a main guard among them, each on one of the lines 2 to 9, one file in two with one of its imports written once more on a drawn line and one in three with its first `from a import b` written as `import a.b` on the line below, and up to 3 definitions, `__getattr__` among their names and among the names that an import is given to bind; one file in three lists up to 3 modules as lazy, and one codebase in five runs under the lazy mode `all`. Each is given to the model with the hop word of each statement and the names that each file binds, and to `link_ignoring` as files with their facts, twice, each time in a shuffled order, and what it gives is frozen and opened; to both, one path in two is ignored, as a hash of the seed and the path says.
 ///
 /// Expected behavior:
 /// - the codebase linked again, its files in another order, freezes to the same bytes;
 /// - the edges between files are the model's, each with its certainty, its hop word and its label;
 /// - the edges into external packages are the model's, each by its file, its package's name and its hop word;
-/// - the missing imports are the model's, each by its file, its name and its hop word, and each fails as the model's does: caught or not, looked up in a module or not, by the class that its failure raises, and installed or not, the `try` clause of each file catching as `Written::catches` says and each file installing names as `Written::installs` says;
-/// - the draws hold at least 3,000 edges, 100 of them possible and 700 by a parent package, 1,000 later and 800 for types only, 1,500 edges into external packages and 1,500 missing imports, 60 of them caught, 250 looked up in a module, 1,200 raising a plain `ImportError`, 80 installed, and 1,200 neither caught, looked up in a module nor installed.
+/// - the missing imports are the model's, each by its file, its name and its hop word, and each fails as the model's does: caught or not, looked up in a module or not, by the class that its failure raises, installed or not, and at an ignored path or not, the `try` clause of each file catching as `Written::catches` says and each file installing names as `Written::installs` says;
+/// - each missing import at an ignored path keeps the least such path, the model's;
+/// - the draws hold at least 3,000 edges, 100 of them possible and 700 by a parent package, 1,000 later and 800 for types only, 1,500 edges into external packages and 1,500 missing imports, 60 of them caught, 250 looked up in a module, 1,200 raising a plain `ImportError`, 80 installed, 1,200 neither caught, looked up in a module nor installed, 60 at an ignored path, and 2,000 not.
 #[test]
 fn linking_reads_the_edges_the_external_packages_and_the_missing_imports_that_the_model_reads() {
-    let mut census = [0_usize; 12];
+    let mut census = [0_usize; 14];
     for seed in 0..700 {
         let mut rng = Rng::with_seed(seed);
         let drawn = written(&mut rng);
-        let as_read = read(&drawn.modelled());
+        let ignored = |path: &str| ignores(seed, path);
+        let as_read = read_ignoring(&drawn.modelled(), &ignored);
 
-        let snapshot = linked(&drawn, &mut rng).unwrap();
-        let again = linked(&drawn, &mut rng).unwrap();
+        let builder = built_ignoring(&drawn, &mut rng, &ignored).unwrap();
+        let ignored_at: BTreeMap<(String, String, graph::Loads), String> = builder
+            .ignored()
+            .into_iter()
+            .map(|each| ((each.file, each.name, hop_word(each.loads)), each.at))
+            .collect();
+        let snapshot = builder.freeze().unwrap();
+        let again = built_ignoring(&drawn, &mut rng, &ignored).unwrap();
+        let again = again.freeze().unwrap();
         let graph: Graph<'_, Head> = Graph::of(&snapshot);
 
         assert_eq!(snapshot.as_bytes(), again.as_bytes(), "seed {seed}");
@@ -187,6 +219,17 @@ fn linking_reads_the_edges_the_external_packages_and_the_missing_imports_that_th
         assert_eq!(missing, expected, "seed {seed}: {drawn:?}");
         let fails = failing(&graph);
         assert_eq!(fails, failing_read(&as_read), "seed {seed}: {drawn:?}");
+        let expected: BTreeMap<(String, String, graph::Loads), String> = as_read
+            .ignored_at
+            .iter()
+            .map(|(import, at)| {
+                (
+                    (import.file.clone(), import.name.clone(), import.loads),
+                    at.clone(),
+                )
+            })
+            .collect();
+        assert_eq!(ignored_at, expected, "seed {seed}: {drawn:?}");
         let count_fails =
             |holds: &dyn Fn(&Fails) -> bool| fails.values().filter(|f| holds(f)).count();
         census[7] += count_fails(&|fails| fails.caught);
@@ -194,6 +237,8 @@ fn linking_reads_the_edges_the_external_packages_and_the_missing_imports_that_th
         census[9] += count_fails(&|fails| fails.raised == Raised::ImportError);
         census[10] += count_fails(&|fails| fails.installed);
         census[11] += count_fails(&|fails| !fails.caught && !fails.in_a_module && !fails.installed);
+        census[12] += count_fails(&|fails| fails.ignored);
+        census[13] += count_fails(&|fails| !fails.ignored);
         let count =
             |holds: &dyn Fn(&Edge) -> bool| as_read.edges.iter().filter(|e| holds(e)).count();
         census[0] += as_read.edges.len();
@@ -205,7 +250,7 @@ fn linking_reads_the_edges_the_external_packages_and_the_missing_imports_that_th
         census[6] += missing.len();
     }
     let floors = [
-        3_000, 100, 700, 1_000, 800, 1_500, 1_500, 60, 250, 1_200, 80, 1_200,
+        3_000, 100, 700, 1_000, 800, 1_500, 1_500, 60, 250, 1_200, 80, 1_200, 60, 2_000,
     ];
     for (count, floor) in census.iter().zip(floors) {
         assert!(*count >= floor, "{census:?}");

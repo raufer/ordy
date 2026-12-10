@@ -18,8 +18,10 @@
 //! `read.rs` the whole codebase read into a [`Builder`](crate::Builder),
 //! each edge with its statement's line.
 //! Nothing here reads a file or a
-//! clock, and the one setting of a run, its lazy mode, is given with the
-//! codebase: the same codebase gives the same content.
+//! clock: the one setting of a run, its lazy mode, is given with the
+//! codebase, and which paths the repository's own ignore rules ignore is
+//! given beside it, so that the same codebase and the same answers give
+//! the same content.
 
 mod codebase;
 mod fold;
@@ -39,4 +41,6 @@ mod walk;
 mod tests;
 
 pub use codebase::{Codebase, LazyMode, TOP, Written};
-pub use read::{IMPORT_STATEMENT, LINKER, LINKER_READS, PARENT_PACKAGE, Twice, link};
+pub use read::{
+    IMPORT_STATEMENT, LINKER, LINKER_READS, PARENT_PACKAGE, Twice, link, link_ignoring,
+};

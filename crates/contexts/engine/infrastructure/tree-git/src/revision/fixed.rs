@@ -4,7 +4,8 @@
 use std::collections::BTreeMap;
 
 use ports::{
-    Changes, Entry, Moved, Place, Revision, Stamp, Stands, Token, Tree, TreeError, TreePath,
+    Changes, Entry, Ignoring, Moved, Place, Revision, Stamp, Stands, Token, Tree, TreeError,
+    TreePath,
 };
 
 use super::listed::{Listed, listed, object};
@@ -132,6 +133,10 @@ impl Tree for FixedTree {
 
     fn files_id(&self) -> Option<String> {
         Some(self.files.clone())
+    }
+
+    fn ignored(&self, path: &TreePath) -> Result<Option<Ignoring>, TreeError> {
+        super::ignored::asked(self, path)
     }
 
     fn stamp(&self, path: &TreePath) -> Option<Stamp> {

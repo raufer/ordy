@@ -5,8 +5,8 @@ use serde_json::{Map, Value, json};
 
 use crate::profile::used_value;
 use crate::{
-    Base, Configuration, Counts, Finding, Lines, Paid, RECORD_VERSION, Record, RuleRecord, Shown,
-    Split, Undecided,
+    Base, Configuration, Counts, Finding, IgnoredPath, Lines, Paid, RECORD_VERSION, Record,
+    RuleRecord, Shown, Split, Undecided,
 };
 
 /// Returns `shown`, a bounded part of a record, as a JSON value: `count`, `total`, `truncated`, and its items under `key`, each written by `item`.
@@ -90,6 +90,11 @@ pub(crate) fn finding(finding: &Finding) -> Value {
         fields.insert("fix".to_owned(), json!(fix));
     }
     fields.insert("fingerprint".to_owned(), json!(finding.fingerprint));
+    if let Some(ignored) = &finding.ignored_path {
+        let IgnoredPath { path, file, line } = ignored;
+        let ignored = json!({ "path": path, "file": file, "line": line });
+        fields.insert("ignored_path".to_owned(), ignored);
+    }
     Value::Object(fields)
 }
 

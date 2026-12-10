@@ -15,7 +15,7 @@ mod unanswered;
 mod tests;
 
 pub use answer::{Chain, Counted, Found, Given, Hop, HopWord, Members, Posed, Sure, Witness};
-pub(crate) use ask::{hop, reached, why};
+pub(crate) use ask::{hop, reached, why, word};
 pub use asked::{Part, Question, Unasked};
 pub(crate) use read::{Read, point};
 pub use unanswered::Unanswered;

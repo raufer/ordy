@@ -9,6 +9,7 @@ use std::path::Path;
 use super::changes::{Changes, Moved};
 use super::entry::{Entry, Token};
 use super::error::TreeError;
+use super::ignoring::Ignoring;
 use super::path::TreePath;
 use super::place::{Place, Stamp};
 use super::revision::Revision;
@@ -101,6 +102,35 @@ pub trait Tree {
     /// holds, as the working tree, and by default.
     fn files_id(&self) -> Option<String> {
         None
+    }
+
+    /// Returns which of the repository's own ignore rules ignores `path`,
+    /// a path at which the tree need hold nothing, as [`Ignoring`] says;
+    /// none where no rule ignores it. The rules are the repository's own
+    /// alone, and never a user's: at a fixed revision, those of the
+    /// `.gitignore` files that the revision holds; in the working tree,
+    /// those of the `.gitignore` files that stand on disk, and of the files
+    /// of rules outside its folders that [`Tree::rules_outside`] gives.
+    /// Where the tree holds the path, the rules are asked of it all the
+    /// same. None by default, as for a tree that holds no rules.
+    ///
+    /// # Errors
+    ///
+    /// [`TreeError::Unreadable`], when a file of rules on the way to the
+    /// path cannot be read; a tree that cannot read one refuses as its
+    /// listing would.
+    fn ignored(&self, path: &TreePath) -> Result<Option<Ignoring>, TreeError> {
+        let _ = path;
+        Ok(None)
+    }
+
+    /// Returns the bytes of the repository's own files of ignore rules that
+    /// stand outside the tree's folders and that [`Tree::ignored`] reads,
+    /// each after its name and its length, so that what is kept under them
+    /// can be keyed by them: no entry of the tree holds them. None for a
+    /// tree that reads no such file, as a fixed revision, and by default.
+    fn rules_outside(&self) -> Vec<u8> {
+        Vec::new()
     }
 
     /// Returns the stamp of the file at `path`, what the system says of it

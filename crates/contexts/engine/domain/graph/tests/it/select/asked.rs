@@ -105,6 +105,7 @@ fn frozen(graph: &model::Graph) -> Result<ordy_graph::Snapshot, ordy_graph::Buil
             caught: import.caught,
             in_a_module: import.in_a_module,
             installed: import.installed,
+            ignored: import.ignored,
             ..Fails::default()
         };
         builder.missing(&import.file, &import.name, loads(import.loads), None, fails);

@@ -22,6 +22,7 @@
 //! goes on: `tests/it/rules.rs` and `tests/it/place/bound.rs` hold the
 //! two.
 
+use std::num::NonZeroU32;
 use std::path::Path;
 
 use gix::bstr::ByteSlice as _;
@@ -29,7 +30,7 @@ use gix::glob::pattern::Case;
 use gix::ignore::Search;
 use gix::ignore::search::Ignore;
 use gix::index::entry::Flags;
-use ports::TreeError;
+use ports::{Ignoring, TreeError};
 
 use super::disk::What;
 use super::failure::{in_no_words_of_a_file, unreadable};
@@ -40,10 +41,10 @@ use super::walk::Rules;
 /// How many bytes one file of rules holds at most: 4 MiB. The one home of
 /// the number: the two files outside the folders, a folder's own and the
 /// rules that the index holds for a folder are each held to it.
-pub(super) const MOST: usize = 4 * 1024 * 1024;
+pub(crate) const MOST: usize = 4 * 1024 * 1024;
 
 /// How a file of rules is parsed: as git parses one.
-const AS_GIT: Ignore = Ignore {
+pub(crate) const AS_GIT: Ignore = Ignore {
     support_precious: false,
 };
 
@@ -67,7 +68,7 @@ pub(super) fn outside(
     repository: &gix::Repository,
     top: &Path,
     stated: Option<&Path>,
-) -> Result<Search, TreeError> {
+) -> Result<(Search, Vec<u8>), TreeError> {
     let stated = stated.map(|stated| {
         let what = "The exclude file that the repository's own configuration states";
         (top, stated, what)
@@ -78,15 +79,23 @@ pub(super) fn outside(
         "The repository's own `info/exclude`",
     );
     let mut lists = Search::default();
+    let mut read = Vec::new();
     for (start, along, what) in stated.into_iter().chain([kept]) {
         let refused = |error: &std::io::Error| unreadable(what, error);
         if let Some(bytes) = place::read(start, along, MOST).map_err(|error| refused(&error))? {
+            // A rule found here is named by the path that leads to it from
+            // its start, as an answer names it (`Ignoring::file`).
             lists
-                .add_patterns_buffer(&bytes, start.join(along), None, AS_GIT)
+                .add_patterns_buffer(&bytes, along.to_path_buf(), None, AS_GIT)
                 .map_err(|error| refused(&error))?;
+            let name = along.as_os_str().as_encoded_bytes();
+            for run in [name, &bytes] {
+                read.extend_from_slice(&u64::try_from(run.len()).unwrap_or(u64::MAX).to_le_bytes());
+                read.extend_from_slice(run);
+            }
         }
     }
-    Ok(lists)
+    Ok((lists, read))
 }
 
 /// Gives the rules that the index holds for a folder's rules file, by the
@@ -244,9 +253,31 @@ impl Rules for Excludes<'_> {
     }
 
     fn ignores(&self, path: &[u8], what: What) -> bool {
-        let folder = what == What::Folder;
-        self.lists
-            .pattern_matching_relative_path(path.as_bstr(), Some(folder), self.case)
-            .is_some_and(|rule| !rule.pattern.is_negative())
+        self.matching(path, what).is_some()
     }
+}
+
+impl Excludes<'_> {
+    /// Returns the rule that ignores `path`, at which `what` stands, a
+    /// folder or something else, in the folder that the rules were last
+    /// entered at, by its file and its line: none where the last rule that
+    /// matches it takes it back, or none matches.
+    pub(super) fn matching(&self, path: &[u8], what: What) -> Option<Ignoring> {
+        let folder = what == What::Folder;
+        let rule =
+            self.lists
+                .pattern_matching_relative_path(path.as_bstr(), Some(folder), self.case)?;
+        if rule.pattern.is_negative() {
+            return None;
+        }
+        named(rule.source, rule.sequence_number)
+    }
+}
+
+/// Returns the rule of the file `source`, on line `line` from 1, as an
+/// answer names it: none where the library gave no file or no line.
+pub(crate) fn named(source: Option<&Path>, line: usize) -> Option<Ignoring> {
+    let file = source?.to_str()?.to_owned();
+    let line = NonZeroU32::new(u32::try_from(line).ok()?)?;
+    Some(Ignoring { file, line })
 }

@@ -97,7 +97,9 @@ mod verdict;
 pub use breach::{Breach, Forbidden, Identity, Member, Proof};
 pub use compare::{Compared, State, Stated, compare};
 pub use declared::{Declared, Unmatched, declared};
-pub use defaults::{DefaultRule, NO_CYCLE_AT_IMPORT, NO_MISSING_IMPORT, defaults};
+pub use defaults::{
+    AT_AN_IGNORED_PATH, DefaultRule, NO_CYCLE_AT_IMPORT, NO_MISSING_IMPORT, defaults,
+};
 pub use finding::{Finding, Mode, Span, findings};
 pub use judge::{OnUnits, judge, judge_all, judge_all_without, on_units};
 pub use rule::{Forbids, Form, Grain, Misplaced, Named, Rule, Subject, Universe};

@@ -53,8 +53,8 @@ pub use parser::{MemoryParser, Parser, declared_encoding};
 pub use project::{Beside, MemoryProjects, Projects, Reading, StatedRoot, Tool, Value};
 
 pub use tree::{
-    Carried, Changes, DefaultBase, Entry, LeftOut, MemoryFolders, MemoryRevisions, MemoryTree,
-    Moved, NotATree, NotThrough, OFFERED, ORIGIN, Place, ReadThrough, Revision, Revisions, SETTLED,
-    Stamp, Standing, Stands, Token, Tree, TreeError, TreePath, WorkingTrees, nanoseconds,
-    read_through,
+    Carried, Changes, DefaultBase, Entry, Ignoring, LeftOut, MemoryFolders, MemoryRevisions,
+    MemoryTree, Moved, NotATree, NotThrough, OFFERED, ORIGIN, Place, ReadThrough, Revision,
+    Revisions, SETTLED, Stamp, Standing, Stands, Token, Tree, TreeError, TreePath, WorkingTrees,
+    nanoseconds, read_through,
 };

@@ -26,7 +26,7 @@ pub(crate) use facts::Read;
 #[cfg(test)]
 pub(crate) use kept::Context;
 pub(crate) use kept::{Here, context, keep, taken};
-pub(crate) use link::{Linked, linked, roots_found};
+pub(crate) use link::{IgnoredAt, Linked, linked, roots_found};
 pub(crate) use listed::{Said, listed};
 pub(crate) use profiled::profiled;
 #[cfg(test)]

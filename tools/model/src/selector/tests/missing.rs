@@ -25,6 +25,7 @@ fn import(file: &str, name: &str, how: How) -> Missing {
         caught: how == How::Caught,
         in_a_module: how == How::LookedUp,
         installed: how == How::Installed,
+        ignored: false,
     }
 }
 

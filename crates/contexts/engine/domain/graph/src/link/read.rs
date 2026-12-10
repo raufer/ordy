@@ -10,7 +10,7 @@ use facts::Raised;
 use super::codebase::{Codebase, Written};
 use super::fold::{Asks, Edges, Folded, folded, put_edges};
 use super::lazy::LazyModules;
-use super::lookup::{Lookup, Stands};
+use super::lookup::{Lookup, Path, Stands};
 use super::makes::Makes;
 use super::names::{KEYWORDS, Named};
 use super::order::Group;
@@ -30,7 +30,7 @@ use crate::stdlib::{NAMES, READ};
 /// keeps under it is never read for what another linking gives. The pin
 /// of `tests/it/link/pinned.rs` fails where what they give over its inputs
 /// moves and this number does not.
-pub const LINKER: u32 = 4;
+pub const LINKER: u32 = 5;
 
 /// What linking reads that no codebase gives, each list whole and in its
 /// order, so that the pin beside [`LINKER`] holds them: the names of the
@@ -162,6 +162,24 @@ fn same(first: &Written<'_>, second: &Written<'_>) -> bool {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn link(codebase: &Codebase<'_>) -> Result<Builder, Twice> {
+    link_ignoring(codebase, &|_| false)
+}
+
+/// Returns the content of the graph of `codebase`, as [`link`] gives it,
+/// where `ignored` says whether the repository's own ignore rules ignore a
+/// path of the tree: each missing import whose missing part's file would
+/// stand at such a path, in a place where the part is looked up on an
+/// order that counts, is kept as ignored there (2.63 of
+/// `docs/spec/graph.md`), with the least such path given to the builder
+/// beside the content. `ignored` is asked only of such paths, each once.
+///
+/// # Errors
+///
+/// As [`link`] says.
+pub fn link_ignoring(
+    codebase: &Codebase<'_>,
+    ignored: &dyn Fn(&str) -> bool,
+) -> Result<Builder, Twice> {
     let (index, orders) = Lookup::of(codebase);
     let first = |file: &Written<'_>| index.first(file.path).and_then(|at| codebase.files.get(at));
     let twice = codebase
@@ -187,7 +205,7 @@ pub fn link(codebase: &Codebase<'_>) -> Result<Builder, Twice> {
         }
     }
     linking.bear(&mut builder);
-    linking.edges(&mut builder);
+    linking.edges(&mut builder, ignored);
     Ok(builder)
 }
 
@@ -322,6 +340,9 @@ impl<'index, 'given> Linking<'index, 'given> {
     fn gives(&mut self, outcomes: &Outcomes, asked: &Asked<'_>) -> Folded {
         let (makes, statements) = (&self.makes, &self.statements);
         let may_make = |file: usize, name: &str| may_make(makes, statements, file, name);
+        let index = self.lookups.index();
+        let own = outcomes.first;
+        let would_be = |path: &Path, part: (&str, bool)| index.would_be(path, part, own);
         let sure = &mut self.sure;
         let mut asking = Asking {
             first: outcomes.first,
@@ -336,6 +357,7 @@ impl<'index, 'given> Linking<'index, 'given> {
         let mut asks = Asks {
             may_make: &may_make,
             unsure: &mut unsure,
+            would_be: &would_be,
         };
         folded(outcomes.ways(), asked, &mut asks)
     }
@@ -381,8 +403,10 @@ impl<'index, 'given> Linking<'index, 'given> {
 
     /// Gives `builder` what each import of each file gives: its edges,
     /// each once for its file and in groups of one manner and one line,
-    /// and the external packages and the missing imports of each statement.
-    fn edges(&mut self, builder: &mut Builder) {
+    /// and the external packages and the missing imports of each statement,
+    /// each missing import ignored where `ignored` ignores a path at which
+    /// its file would stand.
+    fn edges(&mut self, builder: &mut Builder, ignored: &dyn Fn(&str) -> bool) {
         let mut pending = Vec::new();
         let mut at_import = Vec::new();
         for file in 0..self.statements.len() {
@@ -414,6 +438,9 @@ impl<'index, 'given> Linking<'index, 'given> {
         }
         let installs = self.codebase.files.iter().map(|file| file.facts.installs);
         let tainted = tainted(installs.collect(), &at_import);
+        // Each path is asked once, whichever missing imports would have
+        // their file there.
+        let mut answers: BTreeMap<String, bool> = BTreeMap::new();
         for missing in pending {
             let Some(path) = self.path(missing.file) else {
                 continue;
@@ -422,8 +449,18 @@ impl<'index, 'given> Linking<'index, 'given> {
                 .on_the_way
                 .iter()
                 .any(|file| tainted.get(*file).copied().unwrap_or(false));
+            let mut asked = |at: &String| {
+                *answers
+                    .entry(at.clone())
+                    .or_insert_with(|| ignored(at.as_str()))
+            };
+            let at = missing.would_be.iter().filter(|at| asked(at)).min();
+            if let Some(at) = at {
+                builder.ignored_at(path, &missing.name, missing.loads, at);
+            }
             let fails = Fails {
                 installed,
+                ignored: at.is_some(),
                 ..missing.fails
             };
             builder.missing(path, &missing.name, missing.loads, missing.line, fails);

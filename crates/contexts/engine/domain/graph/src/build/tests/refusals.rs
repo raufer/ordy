@@ -13,6 +13,7 @@ const NONE: Fails = Fails {
     in_a_module: false,
     raised: Raised::ModuleNotFoundError,
     installed: false,
+    ignored: false,
 };
 
 /// A content that makes no graph: what gives it to a builder, and the

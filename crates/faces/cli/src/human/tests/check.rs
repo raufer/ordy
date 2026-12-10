@@ -99,3 +99,56 @@ POSSIBLY BROKEN ordy/no-cycle-at-import: shop/vouchers.py and shop/wallet.py now
     );
     assert!(rendered.ends_with("passed\n"), "{rendered}");
 }
+
+/// The fix that the program says of a possible breach of a missing name at an ignored path.
+const FIX: &str = "Commit the file that the name names, which the repository's ignore rules leave out of its history, or import a module that exists.";
+
+/// A new possible breach of a missing name at an ignored path is rendered with the path and the rule that ignores it, before its fix, and the check passes.
+///
+/// Scenario: the page's example result, its one new breach made a possible breach of `ordy/no-missing-import` by `shop/__init__.py`'s one possible hop into `missing:shop.version`, whose file would stand at `shop/version.py`, which line 1 of `shop/.gitignore` ignores, with the program's fix for such a breach, is rendered with no argument.
+///
+/// Expected behavior:
+/// - the breach stands as `POSSIBLY BROKEN`, its hop possible, then `ignored: shop/version.py by shop/.gitignore:1`, then its fix;
+/// - the exit's word is `passed`.
+#[test]
+fn a_possible_breach_at_an_ignored_path_names_the_path_and_the_rule() {
+    let mut result = example();
+    result["rules"][0]["verdict"] = json!("kept");
+    result["rules"][0]["new"] = json!({ "certain": 0, "possible": 0 });
+    result["rules"][1]["verdict"] = json!("possibly_broken");
+    result["rules"][1]["new"] = json!({ "certain": 0, "possible": 1 });
+    let finding = &mut result["findings"][0];
+    finding["code"] = json!("ordy/no-missing-import");
+    finding["verdict"] = json!("possibly_broken");
+    finding["message"] =
+        json!("shop/__init__.py imports shop.version, which names nothing in the codebase.");
+    finding["chain"] = json!([{
+        "file": "shop/__init__.py",
+        "line": 1,
+        "imports": "missing:shop.version",
+        "edge": "possible",
+        "when": "at import",
+        "mechanism": "import statement"
+    }]);
+    finding["cause"] = json!([0]);
+    finding["ignored_path"] =
+        json!({ "path": "shop/version.py", "file": "shop/.gitignore", "line": 1 });
+    finding["fix"] = json!(FIX);
+    let outcome = Outcome::Result {
+        args: Map::new(),
+        result,
+    };
+
+    let rendered = render(&Output::new("ordy check", outcome, Vec::new()));
+
+    let expected = format!(
+        "\
+POSSIBLY BROKEN ordy/no-missing-import: shop/__init__.py imports shop.version, which names nothing in the codebase.
+  shop/__init__.py:1 imports missing:shop.version (at import, import statement, possible)  (added by the change)
+  ignored: shop/version.py by shop/.gitignore:1
+  fix: {FIX}
+"
+    );
+    assert!(rendered.contains(&expected), "{rendered}");
+    assert!(rendered.ends_with("passed\n"), "{rendered}");
+}

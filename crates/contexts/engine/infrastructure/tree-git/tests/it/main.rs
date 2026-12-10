@@ -6,7 +6,9 @@
 //! empty, or, where a test says so, as a user whose files the test wrote.
 //! `repository.rs` holds what is opened and what is refused, `dot_git.rs`
 //! what stands as a folder's `.git`, `working.rs` the working tree,
-//! `rules.rs` its exclude rules, `stated.rs` the exclude file that the
+//! `rules.rs` its exclude rules, and which of them ignores a path that no
+//! file holds, in a working tree and at a revision, `stated.rs`
+//! the exclude file that the
 //! repository's own configuration states, `place/` where a file of
 //! exclude rules stands, by what the folders are, and what the way to
 //! one may pass, `configuration.rs`

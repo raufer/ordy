@@ -31,8 +31,8 @@
 
 use facts::{Change, Extent, Guard, Names, Within};
 use ruff_python_ast::{
-    Arguments, Expr, ExprSubscript, Operator, StmtAnnAssign, StmtAssign, StmtAugAssign, StmtDelete,
-    StmtExpr,
+    Arguments, Expr, ExprCall, ExprSubscript, Operator, StmtAnnAssign, StmtAssign, StmtAugAssign,
+    StmtDelete, StmtExpr,
 };
 
 use super::shape::{Shape, bound, shape};
@@ -386,10 +386,23 @@ impl Walk<'_> {
 /// Returns whether `item` is `globals()["__name__"]`: the item keyed by the
 /// text `"__name__"` of a call of the name `globals` with no argument.
 fn module_name(item: &ExprSubscript) -> bool {
-    let Shape::Call(call) = shape(&item.value) else {
+    let keyed = matches!(shape(&item.slice), Shape::Text(key) if key.value.to_str() == NAME);
+    keyed && globals(&item.value)
+}
+
+/// Returns whether `expression` is a call of the name `globals` with no
+/// argument: the module's namespace.
+fn globals(expression: &Expr) -> bool {
+    let Shape::Call(call) = shape(expression) else {
         return false;
     };
     let globals = matches!(shape(&call.func), Shape::Name(name) if name.id.as_str() == "globals");
-    let keyed = matches!(shape(&item.slice), Shape::Text(key) if key.value.to_str() == NAME);
-    globals && call.arguments.is_empty() && keyed
+    globals && call.arguments.is_empty()
+}
+
+/// Returns whether `call` calls a method of `globals()`, such as `update`,
+/// `setdefault`, `pop` or `__setitem__`: any of them may bind the module's
+/// `__name__`, and each is read as binding it (2.6).
+pub(super) fn on_globals(call: &ExprCall) -> bool {
+    matches!(shape(&call.func), Shape::Attribute(attribute) if globals(&attribute.value))
 }

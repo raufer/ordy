@@ -396,6 +396,7 @@ pub(crate) fn written(
                 caught: fails.caught,
                 in_a_module: fails.in_a_module,
                 installed: fails.installed,
+                ignored: fails.ignored,
             },
         )
         .collect();

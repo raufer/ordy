@@ -99,7 +99,7 @@ fn names_that_differ_only_by_case_or_form_or_are_no_text_are_each_an_entry() {
 ///
 /// Expected behavior:
 /// - each is refused as a path that no checkout can hold, naming the revision by its id and the path that it makes;
-/// - `..` and the empty name as a part that is empty, `.` or `..`, `a/b` as a name that holds `/`, `.GIT` as a repository's own folder, and the link as a target of more than 4095 bytes.
+/// - `..` and the empty name as a part that is empty, `.` or `..`, `a/b` as a name that holds `/` or `\`, `.GIT` as a repository's own folder as some file system reads the name, and the link as a target of more than 4095 bytes.
 #[test]
 fn a_path_that_git_refuses_to_check_out_refuses_the_revision() {
     let folder = made("revision-odd-refused");
@@ -129,11 +129,11 @@ fn a_path_that_git_refuses_to_check_out_refuses_the_revision() {
 
     invalid((FILE, b"..", &blob), "pkg/..", parts);
     invalid((FILE, b"", &blob), "pkg/", parts);
-    invalid((FILE, b"a/b", &blob), "pkg/a/b", "a name holds `/`");
+    invalid((FILE, b"a/b", &blob), "pkg/a/b", "a name holds `/` or `\\`");
     invalid(
         ("40000", b".GIT", &empty),
         "pkg/.GIT",
-        "a part is named `.git`, a repository's own folder",
+        "a part is named `.git`, a repository's own folder, as some file system reads the name",
     );
     invalid(
         ("120000", b"l", &long),

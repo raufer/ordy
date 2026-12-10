@@ -4,7 +4,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use formats::{Leaf, NextAction, Outcome, Reason};
+use formats::{ExitClass, Leaf, NextAction, Outcome, Reason};
 use serde_json::{Map, Value};
 
 /// The path of the leaf that describes the tree, which the bare program and `--help` answer with.
@@ -68,8 +68,11 @@ pub struct Command {
     taking: &'static [&'static str],
     switching: &'static [&'static str],
     here: &'static [Reason],
-    failing: Option<fn(&Value) -> bool>,
+    failing: Option<Failing>,
 }
+
+/// How a leaf's result says that what it checks failed: given the line's arguments and the result, the class that the program then exits with, or none.
+pub(crate) type Failing = fn(&Map<String, Value>, &Value) -> Option<ExitClass>;
 
 impl fmt::Debug for Command {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -128,19 +131,19 @@ impl Command {
         self
     }
 
-    /// Returns the command, whose result says, as `failing` reads it, whether what it checks failed: the line is still its result, and the program exits with the class `generic`.
+    /// Returns the command, whose result says, as `failing` reads it with the line's arguments, whether what it checks failed, and the class that the program then exits with: the line is still its result.
     #[must_use]
-    pub const fn failing(mut self, failing: fn(&Value) -> bool) -> Self {
+    pub const fn failing(mut self, failing: Failing) -> Self {
         self.failing = Some(failing);
         self
     }
 
-    /// Returns whether `outcome` is a result that says that what the command checks failed.
+    /// Returns the class that the program exits with where `outcome` is a result that says that what the command checks failed; none otherwise.
     #[must_use]
-    pub fn fails(&self, outcome: &Outcome) -> bool {
+    pub fn fails(&self, outcome: &Outcome) -> Option<ExitClass> {
         match (outcome, self.failing) {
-            (Outcome::Result { result, .. }, Some(failing)) => failing(result),
-            (Outcome::Result { .. } | Outcome::Refusal { .. }, _) => false,
+            (Outcome::Result { args, result }, Some(failing)) => failing(args, result),
+            (Outcome::Result { .. } | Outcome::Refusal { .. }, _) => None,
         }
     }
 

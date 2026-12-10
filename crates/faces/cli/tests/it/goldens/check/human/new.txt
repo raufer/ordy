@@ -1,0 +1,13 @@
+checked the working tree over 5e1f9b2c0d4a against origin/main, the remote's default branch, at 9a0b1c2d3e4f, with no configuration
+  3 source files, 0 test files; 1 cycle at import, the largest of 2; 0 statements writing 0 missing imports
+  not read whole: 0 files not admitted, 0 files capped; 0 environments left out
+BROKEN ordy/no-cycle-at-import: shop/vouchers.py and shop/wallet.py now load each other at import.
+  shop/vouchers.py:1 imports shop/wallet.py (at import, import statement)  (added by the change)
+  shop/wallet.py:1 imports shop/vouchers.py (at import, import statement)
+  fix: Move what both files need into a module that imports neither, or import it where it is used.
+  ordy/no-cycle-at-import: 1 new, 0 owed, 0 paid
+  ordy/no-missing-import: 0 new, 0 owed, 0 paid
+    0 missing imports left undecided: 0 installed, 0 caught, 0 looked up in a module, 0 by a file with no module name
+refused: a held rule has a new breach, or was not judged
+try   ordy describe check
+      ordy describe

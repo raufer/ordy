@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The reader of a record: it ignores a field that it does not know, and refuses a version or a value that it does not know and a record that does not hold together.
 
-use std::collections::BTreeSet;
 use std::fmt;
 
 use serde_json::{Map, Value};
 
+use super::held::held;
+use super::parts::{base, configuration, counts, lines, paid, shown, undecided};
 use crate::depth::levels;
 use crate::version::reads_as;
 use crate::{
@@ -74,12 +75,12 @@ impl fmt::Display for RecordError {
 impl std::error::Error for RecordError {}
 
 /// Returns the refusal of the field at `field`, where the reader expected `expected`.
-const fn refuse(field: &'static str, expected: &'static str) -> RecordError {
+pub(super) const fn refuse(field: &'static str, expected: &'static str) -> RecordError {
     RecordError::Field { field, expected }
 }
 
 /// Returns the text at `key` of `fields`, which is never empty.
-fn text(
+pub(super) fn text(
     fields: &Map<String, Value>,
     key: &str,
     field: &'static str,
@@ -156,6 +157,9 @@ fn rule(fields: &Map<String, Value>) -> Result<RuleRecord, RecordError> {
                 "`kept`, `possibly_broken`, `broken` or `not_judged`",
             ),
         )?,
+        counts: counts(fields)?,
+        undecided: fields.get("undecided").map(undecided).transpose()?,
+        refused: optional(fields, "refused", "rules.refused")?,
     })
 }
 
@@ -237,71 +241,19 @@ fn finding(fields: &Map<String, Value>) -> Result<Finding, RecordError> {
         why: optional(fields, "why", "findings.why")?,
         fix: optional(fields, "fix", "findings.fix")?,
         fingerprint,
+        cause: fields.get("cause").map(cause).transpose()?,
     })
 }
 
-/// Returns the refusal of statement `statement` at `name`.
-fn unheld(statement: &'static str, name: &str) -> RecordError {
-    RecordError::Unheld {
-        statement,
-        name: name.to_owned(),
-    }
-}
-
-/// Returns the first statement of section 6 of the page that `record` does not hold, with the name where it fails.
-fn held(record: &Record) -> Result<(), RecordError> {
-    let mut ids = BTreeSet::new();
-    if let Some(twice) = record
-        .rules
+/// Returns the places of a cause, `value`: whole numbers from 0.
+fn cause(value: &Value) -> Result<Vec<u64>, RecordError> {
+    let refused = || refuse("findings.cause", "a list of whole numbers from 0");
+    value
+        .as_array()
+        .ok_or_else(refused)?
         .iter()
-        .find(|rule| !ids.insert(rule.id.as_str()))
-    {
-        return Err(unheld("6.1", &twice.id));
-    }
-    for finding in &record.findings {
-        let Some(rule) = record.rules.iter().find(|rule| rule.id == finding.code) else {
-            return Err(unheld("6.2", &finding.code));
-        };
-        if rule.mode != finding.mode {
-            return Err(unheld("6.2", &finding.code));
-        }
-    }
-    for rule in &record.rules {
-        let mut found = record
-            .findings
-            .iter()
-            .filter(|finding| finding.code == rule.id);
-        let holds = match rule.verdict {
-            Verdict::Kept | Verdict::NotJudged => found.next().is_none(),
-            Verdict::Broken => found.any(|finding| finding.verdict == Verdict::Broken),
-            Verdict::PossiblyBroken => {
-                found.next().is_some()
-                    && record.findings.iter().all(|finding| {
-                        finding.code != rule.id || finding.verdict != Verdict::Broken
-                    })
-            }
-        };
-        if !holds {
-            return Err(unheld("6.3", &rule.id));
-        }
-    }
-    let mut breaches = BTreeSet::new();
-    if let Some(twice) = record
-        .findings
-        .iter()
-        .find(|finding| !breaches.insert((&finding.code, &finding.fingerprint)))
-    {
-        return Err(unheld("6.4", &twice.code));
-    }
-    if record.base.is_none()
-        && let Some(owed) = record
-            .findings
-            .iter()
-            .find(|finding| finding.state == State::Owed)
-    {
-        return Err(unheld("6.5", &owed.code));
-    }
-    Ok(())
+        .map(|place| place.as_u64().ok_or_else(refused))
+        .collect()
 }
 
 impl Record {
@@ -338,7 +290,28 @@ impl Record {
         }
         let producer = text(&fields, "producer", "producer")?;
         let commit = text(&fields, "commit", "commit")?;
-        let base = optional(&fields, "base", "base")?;
+        let working = match fields.get("working") {
+            None => false,
+            Some(Value::Bool(true)) => true,
+            Some(_) => return Err(refuse("working", "`true`, or absent")),
+        };
+        let base = fields.get("base").map(base).transpose()?;
+        let configuration = fields.get("configuration").map(configuration).transpose()?;
+        let owed = fields
+            .get("owed")
+            .map(|part| {
+                shown(part, "findings", "owed", |item| {
+                    item.as_object()
+                        .ok_or(refuse("owed", "a list of objects"))
+                        .and_then(finding)
+                })
+            })
+            .transpose()?;
+        let paid = fields
+            .get("paid")
+            .map(|part| shown(part, "paid", "paid", paid))
+            .transpose()?;
+        let profile = fields.get("profile").map(lines).transpose()?;
         let mut rules = objects(&fields, "rules", "rules")?
             .into_iter()
             .map(rule)
@@ -354,9 +327,14 @@ impl Record {
         let record = Self {
             producer,
             commit,
+            working,
             base,
+            configuration,
             rules,
             findings,
+            owed,
+            paid,
+            profile,
         };
         held(&record)?;
         Ok(record)

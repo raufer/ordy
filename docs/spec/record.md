@@ -1,6 +1,6 @@
 # The record
 
-What a run leaves for a program to read: the run's record, with the record of each rule that it judged and of each finding, and the record of a decision, section 9. This page states version 0 of each format, in the words of [`rules.md`](rules.md) and [`graph.md`](graph.md). No command of this version writes a record. Section 12 names what holds each statement.
+What a run leaves for a program to read: the run's record, with the record of each rule that it judged and of each finding, and the record of a decision, section 9. This page states version 0 of each format, in the words of [`rules.md`](rules.md) and [`graph.md`](graph.md). `check` writes a run's record as its result ([`check.md`](check.md)); no command of this version writes a decision's record. Section 12 names what holds each statement.
 
 ## 1. A record
 
@@ -11,7 +11,7 @@ What a run leaves for a program to read: the run's record, with the record of ea
 A record:
 
 ```json
-{"format_version":0,"producer":"ordy 0.1.0","commit":"c2","base":"c1","rules":[{"id":"billing/ledger-stays-pure","mode":"hold","verdict":"broken"},{"id":"billing/no-cycles","mode":"report","verdict":"kept"}],"findings":[{"code":"billing/ledger-stays-pure","mode":"hold","verdict":"broken","state":"new","message":"billing/ledger can now load billing/client.","span":{"file":"billing/ledger/post.py","line":3},"chain":[{"file":"billing/ledger/post.py","line":3,"imports":"billing/client.py","edge":"certain","when":"at import","mechanism":"import statement"}],"why":"A ledger states its rules in its own words.","fix":"Call the client from the application through a port.","fingerprint":["billing/ledger","billing/client.py"]}]}
+{"format_version":0,"producer":"ordy 0.1.0","commit":"c2","base":{"asked":"origin/main","from":"default","commits":["c1"],"shallow":false},"rules":[{"id":"billing/ledger-stays-pure","mode":"hold","verdict":"broken","new":{"certain":1,"possible":0},"owed":{"certain":0,"possible":0},"paid":{"certain":1,"possible":0}},{"id":"billing/no-cycles","mode":"report","verdict":"kept","new":{"certain":0,"possible":0},"owed":{"certain":0,"possible":0},"paid":{"certain":0,"possible":0}}],"findings":[{"code":"billing/ledger-stays-pure","mode":"hold","verdict":"broken","state":"new","message":"billing/ledger can now load billing/client.","span":{"file":"billing/ledger/post.py","line":3},"chain":[{"file":"billing/ledger/post.py","line":3,"imports":"billing/client.py","edge":"certain","when":"at import","mechanism":"import statement"}],"cause":[0],"why":"A ledger states its rules in its own words.","fix":"Call the client from the application through a port.","fingerprint":["billing/ledger","billing/client.py"]}],"owed":{"count":0,"total":0,"truncated":false,"findings":[]},"paid":{"count":1,"total":1,"truncated":false,"paid":[{"code":"billing/ledger-stays-pure","fingerprint":["billing/ledger","billing/http.py"]}]}}
 ```
 
 ## 2. The fields of a record
@@ -20,12 +20,21 @@ A record:
 |---|---|---|---|
 | `format_version` | whole number | always | The version of this format: `0`. Section 5. |
 | `producer` | text | always | What wrote the record: a program's name and its version, one space apart, such as `ordy 0.1.0`. |
-| `commit` | text | always | The revision whose code the run judged: its graph is the **head** (7.1 of [`rules.md`](rules.md)). |
-| `base` | text | when the run compared its head with a base | The revision whose graph is the **base** that each finding's state is against. |
+| `commit` | text | always | The revision whose code the run judged: its graph is the **head** (7.1 of [`rules.md`](rules.md)). For a working tree, the commit that its files were read over. |
+| `working` | `true` | when the run read a working tree | That the head is a working tree's files over `commit`, with work that no commit holds among them. |
+| `base` | object | when the run compared its head with a base | The **base** that each finding's state is against (2.1). |
+| `configuration` | object | when the run read a configuration | The configuration read: `file`, its path from the repository's top, and `table`, `tool.ordy`, where it is that table of `pyproject.toml` (section 3 of [`check.md`](check.md)). |
 | `rules` | list | always | A **rule's record** for each rule that the run was asked to judge (section 3). |
-| `findings` | list | always | A **finding's record** for each breach that the run found (section 4). |
+| `findings` | list | always | A **finding's record** for each breach that the run found and that is not owed (section 4). |
+| `owed` | object | with `base` | The owed breaches, a bounded part (2.2) whose items, under `findings`, are each a finding's record. |
+| `paid` | object | with `base` | The base's breaches that the head pays (7.6 of [`rules.md`](rules.md)), a bounded part whose items, under `paid`, are each the breach's `code` and `fingerprint` (4.3). |
+| `profile` | object | when the run is a check | The head's profile in a few lines (2.3). |
 
 A text is never empty. A rule that was asked and has no finding was kept or not judged, as its own record says: a finding that is absent is never read as a rule that was not asked.
+
+1. A **base** is an object: `asked`, the revision whose merge bases with the head are the base, as it was given, or, where none was given, the remote's default branch as the history names it, such as `origin/main`; `from`, `option` where the caller named it and `default` otherwise; `commits`, the id of each merge base, one at least, in the order of the ids; and `shallow`, `true` where the repository's history is cut, as a shallow clone's is (section 2 of [`check.md`](check.md)). A base of several commits is several graphs, against which a breach is owed where any of them owes it (7.13 of [`rules.md`](rules.md)).
+2. A **bounded part** names its first 20 items at most and counts them all: `count`, how many it names, the lesser of `total` and 20; `total`, how many there are; `truncated`, `true` where `total` is more than `count`; and its items, the first in their order. `owed` names its breaches, and `paid` its breaches, in the order of their codes and then their fingerprints.
+3. The **profile** holds the head's own facts that a person reads first, each part under the name and in the shape that it has in a profile (section 2 of [`profile.md`](profile.md)): `files`; `roots.used`; `imports.missing`; `cycles`; and, under `unread`, `not_admitted`, `capped` and `left_out.environments`.
 
 ## 3. A rule's record
 
@@ -34,9 +43,14 @@ A text is never empty. A rule that was asked and has no finding was kept or not 
 | `id` | text | The rule's id (1.1 of [`rules.md`](rules.md)). |
 | `mode` | text | The rule's mode: `report` or `hold`. |
 | `verdict` | text | The rule's verdict: `kept`, `possibly_broken`, `broken` or `not_judged`. |
+| `new`, `owed`, `paid` | object | With the record's `base`: how many breaches of the rule are new, how many owed, and how many of the base's the head pays, each as `certain` and `possible`, two whole numbers. |
+| `undecided` | object | For a rule whose second set holds missing names: the missing imports that it leaves undecided (3.4). |
+| `refused` | text | Where the run refused the rule, judging it on no graph: why, as the program says it (3.3). |
 
 1. A rule's **mode** says what it does with its breaches: `report` records them, and `hold` refuses those that are new.
 2. `kept`, `possibly_broken` and `broken` are the three verdicts of section 5 of [`rules.md`](rules.md). `not_judged` says that the run could not judge the rule.
+3. A rule that holds missing names where 1.38 of [`rules.md`](rules.md) refuses them is `not_judged`, with `refused` saying where they stand, and no finding.
+4. The missing imports that a rule **leaves undecided** are those of the files of its subject, in its universe, that write no missing name ([`selector.md`](selector.md) 1.16): each import of a file, by its file and its name, counted once in `total`, and under each reason that holds of it: `installed` (2.62 of [`graph.md`](graph.md)), `caught` (2.60 there), `in_a_module`, looked up in a module (2.61 there), and `no_module_name`, written by a file that has no module name (1.10 there). `installers` is a bounded part (2.2) whose items, under `files`, are the paths of the codebase's files that install names (2.62 there), in the order of the paths. So a codebase whose missing imports are each installed counts them here, where the rule finds none.
 
 ## 4. A finding's record
 
@@ -51,6 +65,7 @@ A **finding** is one breach that a run found (2.1 of [`rules.md`](rules.md)), as
 | `message` | text | always | What was found, as one line that stands alone. |
 | `span` | object | always | Where the author acts: `file`, a path (1.1 of [`graph.md`](graph.md)), and `line`, a whole number from `1`. |
 | `chain` | list | always | The breach's chain (3.6 of [`graph.md`](graph.md)), as one **hop** for each of its edges, in the route's order. The list is empty for a breach whose proof is no chain. |
+| `cause` | list of whole numbers | for a new breach, with the record's `base` | The breach's cause (4.2), as the places in `chain` of its hops, from `0`, in order; empty where the cause is. |
 | `why` | text | when the rule says why it holds | Why the rule holds, as its author wrote it. |
 | `fix` | text | when the rule says how to mend a breach | What to do, as the rule's author wrote it. |
 | `fingerprint` | list of text | always | With `code`, the breach's identity (2.1 of [`rules.md`](rules.md)): for a forbid, the member and the file or the external package that it reaches or names (1.30 of [`rules.md`](rules.md)), or the missing name that it writes (1.37 of [`rules.md`](rules.md)); for an acyclic rule, its two members, the one whose name comes first by code point first; for a bound, its member, or nothing for a bound with no subject. |
@@ -67,18 +82,19 @@ A hop, the one shape of a hop wherever a chain is shown, as in the result of `wh
 | `mechanism` | text | The label of the edge's mechanism (2.7 of [`graph.md`](graph.md)), such as `import statement`. |
 
 1. `new` and `owed` are the states of 7.2 of [`rules.md`](rules.md). A breach is **accepted** when a declaration takes it on, with a reason, to be cleared later, and it is **design** when a declaration says that its route is the architecture.
-2. The **cause** of a new breach is the edges that the head holds on its chain and the base does not. The `span` of a new breach of a forbid is at the first of them.
+2. The **cause** of a new breach is the hops of its chain whose edges the base does not hold (7.8 of [`rules.md`](rules.md)). The `span` of a new breach of a forbid or an acyclic rule is at the first of them, and at the first hop of its chain where its cause is empty; an owed breach's is at the first hop of its chain.
 3. Two findings of one record are of one breach exactly when their `code` and their `fingerprint` are the same.
 4. Where a record is compared with answers that name modules, as import-linter's do, each name of a fingerprint is read as the **module** that it names. A file's path is read as the file's name under a root (1.8 of [`graph.md`](graph.md)), the deepest of the codebase's roots that holds the path and gives it a name (1.9, 1.10 of [`graph.md`](graph.md)): its path from that root, its ending taken off, its parts joined by dots, an `__init__.py` naming its folder. The comparison is given the codebase's roots, and reads from the top alone where it is given none. So from the top `billing/client.py`, `billing/client/__init__.py` and the unit `billing/client`, a folder's path, each name `billing.client`, and so does `services/api/billing/client.py` where `services/api` is a root. A stub is the one exception to 1.9 of [`graph.md`](graph.md), which gives it no name: it is read as its source would be, `billing/client.pyi` as `billing.client`, so that a finding of a file and one of its stub name one module.
 5. A name that holds no `/` and has neither ending is read as itself, whatever the roots, so a module's dotted name, such as `billing.client`, names that module. A name that has one of the endings is a file's path, and a name that has neither is a unit's name or a module's dotted name.
 6. Each name so read names one module, or the file that holds it is refused and the comparison gives no outcome. A path names none where a part of it, between its `/`, is empty or is `.` or `..`; where no root holds it; where, from each root that holds it, a part is one that no import statement can write, being no identifier of Python or being one of its keywords (1.9 of [`graph.md`](graph.md)), as a part that holds a `.` once the ending is taken off: an identifier opens with `_` or a character of Unicode's XID_Start, and each of its other characters is one of XID_Continue; and where it is an `__init__.py` that stands in each root that holds it. A dotted name names none where a part of it is empty or is one that no import statement can write. So `shop/domain/../web/views.py`, `shop//a.py`, `shop/v1.2/a.py` and `shop/class/a.py` are refused. The names so read are those of each finding's fingerprint, the `file` and the `imports` of each of its hops, and those of an explanation's fingerprint (8.7).
+7. The chain of an acyclic rule's breach is its proof's chain there and then its chain back (3.1 of [`rules.md`](rules.md)), as one route from its first member round to itself.
 
 ## 5. The format's version, and a reader's duties
 
 1. Every record carries its **format version**, `format_version`, a whole number. It is `0`. The committed schema of a record carries the same number in its file name, `crates/formats/schemas/record.v0.json`, and in the format that it states as its `$id`, `record.v0`. A reader reads it in its plain spelling alone, digits with no sign, fraction or exponent, so a record that writes it `0.0`, `-0` or `1e-400` is not of version 0, and neither is one that gives the text `"0"`. The schema states the version as a number, which JSON Schema compares by its value, so a record that writes it `0.0` meets the schema: meeting the schema is necessary and not sufficient, and the plain spelling is the reader's rule alone.
-2. **A reader ignores a field that it does not know.** A later release may add a field to a record, to a rule's record, to a finding's, to a span or to a hop, and adding one never raises the number.
+2. **A reader ignores a field that it does not know.** A later release may add a field to a record, to a rule's record, to a finding's, to a span, to a hop, or to any other object of a record, and adding one never raises the number.
 3. **A reader refuses a record whose `format_version` it does not know,** and reads no other field of it.
-4. **A reader refuses a record that gives a field a value outside those that sections 3 and 4 list for it.**
+4. **A reader refuses a record that gives a field a value outside those that sections 2 to 4 list for it.**
 5. The number is raised for a change that a reader of version 0 would misread, of each kind that 3.3 of [`output.md`](output.md) lists for the output. Before the first release no reader exists, and no change raises it.
 6. A record's **depth**, the levels of objects and lists that it nests with its own object counted, is 64 at most. **A reader refuses a deeper record for its depth,** before it reads its version.
 
@@ -88,13 +104,17 @@ A reader refuses a record that does not hold each of these.
 
 1. No two rules' records have one id.
 2. The `code` of each finding is the id of a rule's record, and the finding's `mode` is that rule's.
-3. A rule that is kept or not judged has no finding; a rule that is broken has a finding that is `broken`; a rule that is possibly broken has a finding, and none that is `broken`.
-4. No two findings are of one breach (4.3).
-5. A record with no `base` holds no finding that is `owed`.
+3. A rule that is kept or not judged has no finding, and counts no new or owed breach; a rule that is broken has a finding that is `broken`, or counts a certain breach that `owed` does not name; a rule that is possibly broken has a finding, or counts a possible breach that `owed` does not name, and has none that is `broken` and counts no certain one. The findings of a rule are those of `findings` and of `owed`.
+4. No two findings are of one breach (4.3), among `findings` and `owed` together.
+5. A record with a `base` holds `owed`, `paid`, and the counts of each rule; one with none holds none of them, and no finding that is `owed`. No finding of `findings` is `owed`, and each of `owed` is `owed` and has no `cause`.
+6. A finding of `findings` has a `cause` exactly where the record has a `base` and the finding is `new`; its places rise, and each is a place of its chain.
+7. Each rule's new breaches are its findings of `findings` that are `new`, by certainty; its owed breaches are its findings of `owed`, where `owed` names every one, and at least those where it does not; and `owed` and `paid` count as many as the rules' owed and paid breaches, together.
+8. Only a rule that is not judged says why it was refused.
 
 ## 7. Order
 
 1. A reader does not rely on the order of `rules` or of `findings`: two records that list the same members in two orders say the same.
+2. A bounded part names its first items in its order (2.2), so which items it names is a fact of the record; the order in which it lists them is not.
 
 ## 8. Comparing records with recorded answers
 
@@ -199,8 +219,9 @@ Decisions are held against decisions recorded elsewhere, an oracle's, as records
 - The order of the fields, and of the members of `rules` and `findings` (section 7).
 - The wording of `producer` after the program's name, of `message`, of `why` and of `fix`.
 - A cut and an item of work; a bound's proof, its count and what it lacks.
-- Where a rule's mode, the verdict `not_judged`, the states `accepted` and `design`, and the cause of a new breach are defined: [`rules.md`](rules.md) does not state them, so this page defines each as far as a record uses it (3.1, 3.2, 4.1, 4.2), and once that page states one, its definition is that page's and leaves this one.
-- What a run is asked, and how: no command of this version writes a record, or takes a base.
+- Where a rule's mode, the verdict `not_judged` and the states `accepted` and `design` are defined: [`rules.md`](rules.md) does not state them, so this page defines each as far as a record uses it (3.1, 3.2, 4.1), and once that page states one, its definition is that page's and leaves this one.
+- What a run is asked, and how, beyond what [`check.md`](check.md) states of `check`.
+- Which owed findings and paid breaches a record names past the bound of 2.2, other than the first in their order; and a way to list them all.
 - How records are stored, gathered or exported.
 - Whether the lookup gives a file by the name that 4.4 reads (1.10, 1.11 of [`graph.md`](graph.md)): a comparison holds paths and no codebase, so a file that another hides by its name, as a module beside a package of that name, is read by that name all the same.
 - The normal form, NFKC, that Python brings an identifier to before it reads it: a part of a name is read as it is written (4.6), so two parts that Python reads as one identifier are read as two.
@@ -216,16 +237,19 @@ Decisions are held against decisions recorded elsewhere, an oracle's, as records
 
 | Statement | Held by |
 |---|---|
-| 1.1, 1.3, sections 2, 3 and 4 | `crates/formats/src/record/tests/read.rs`, which reads a record with every field and with each optional field absent, and refuses one that lacks each field that is always present; `crates/formats/src/record/tests/schema.rs`, for the schema of each table |
+| 1.1, 1.3, sections 2, 3 and 4 | `crates/formats/src/record/tests/read.rs`, which reads a record with every field and with each optional field absent, and refuses one that lacks each field that is always present; `crates/formats/src/record/tests/schema.rs`, for the schema of each table; `crates/formats/src/record/tests/check.rs`, for a check's record with every part written and read back, and each fault of a base, a bounded part, a rule's counts, the profile and `working` refused at its field |
+| 2.1, 2.3, 3.3, 3.4, 4.7 | `crates/contexts/engine/application/run/src/check/tests/bases.rs`, for a base asked, by default and by its option, of one merge base and of two, and cut; `crates/contexts/engine/application/run/src/check/tests/rules.rs`, for the profile, a rule refused, the missing imports left undecided by each reason with the files that install names, and the chain of a cycle; `crates/contexts/engine/domain/rules/src/undecided/tests.rs`, for each reason counted |
+| 2.2, 7.2 | `crates/formats/src/record/tests/check.rs`, for an owed part that names 20 of its 21 breaches, and one that names 19, refused |
 | 1.2 | `tools/replay/src/records/tests.rs`, which reads a file of records and refuses a line that is not one |
 | the example of section 1 | `crates/formats/src/record/tests/schema.rs`, which reads the example from this page, with the reader and against the committed schema |
 | 4.3 | `crates/formats/src/record/tests/read.rs`, with 6.4 |
 | 5.1 | `crates/formats/src/record/tests/schema.rs`, for the number in the file's name and the format that the schema states; `crates/formats/src/record/tests/read.rs`, for the plain spelling and each spelling that is not; `crates/formats/src/record/tests/schema.rs`, for a record that writes the version `0.0`, which meets `record.v0.json` and which the reader refuses |
 | 5.2 to 5.4, 5.6 | `crates/formats/src/record/tests/read.rs` |
 | 5.5 | `OUT-003`: `cargo xtask gen` refuses each such change to the committed schema, and `cargo xtask verify` judges the committed schema that a change touches against the base's, as for the output; for another meaning, no test: it is the rule for whoever changes the format |
-| section 6 | `crates/formats/src/record/tests/read.rs`, a record planted for each statement |
+| section 6 | `crates/formats/src/record/tests/read.rs`, a record planted for each statement; `crates/formats/src/record/tests/held.rs`, for 6.5 to 6.8, among them a cause that goes back and one that names a place twice |
 | 7.1 | `crates/formats/src/record/tests/read.rs` |
-| 4.1, 4.2 | no test: definitions, which no answer of this version gives |
+| 4.1 | no test: definitions, which no answer of this version gives, but `new` and `owed`, the states of [`rules.md`](rules.md) |
+| 4.2 | `crates/contexts/engine/application/run/src/check/tests/rules.rs` and `crates/contexts/engine/application/run/src/check/tests/bases.rs`, for the cause of a new breach as places of its chain and its span, against one base and against two; `crates/hosts/ordy/tests/it/checked.rs`, for the hop that uncommitted work adds |
 | 4.4 | `tools/replay/src/records/tests.rs`, for each form of a name from the top; `tools/replay/src/records/tests/roots.rs`, for a name under the deepest root that gives it one, for the roots as they are given, for a stub, and for each file of a made-up codebase against the reference model's module name; `tools/replay/src/command/tests/roots.rs`, for the roots that a comparison is given; `tools/replay/src/command/tests/outcomes.rs`, for a breach spelled by paths against one spelled by modules |
 | 4.5 | `tools/replay/src/records/tests.rs`, for a module's dotted name, and for the findings that name their member by a unit's name |
 | 4.6 | `tools/replay/src/records/tests.rs`, for each part that is refused, in a fingerprint's two names and in a hop's two files, of a record's first finding and of a later one; `tools/replay/src/records/tests/roots.rs`, for a path that no root holds, for an `__init__.py` in its root, and, against the reference model, for the whole list of Python's keywords and for every character as the first of a part and as a later one; `tools/replay/src/explained/tests.rs`, for an explanation's name |

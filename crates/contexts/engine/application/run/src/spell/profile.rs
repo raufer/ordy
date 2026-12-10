@@ -124,7 +124,7 @@ fn imports(profile: &Profile) -> Imports {
 }
 
 /// Returns `profile` in the published language, as the program at `version` wrote it: the program's name and that version, the revision that was read, the counts as they are, the roots and the projects passed over, what its statements name outside the graph, how many cycles it holds with the files of the largest, and the same of those that only possible edges close, each list of files that were not read whole, and each list of what was left out.
-fn spelled(profile: &Profile, version: &str) -> formats::Profile {
+pub(super) fn spelled(profile: &Profile, version: &str) -> formats::Profile {
     let unread = profile.unread();
     formats::Profile {
         producer: format!("{PROGRAM} {version}"),
@@ -159,6 +159,7 @@ fn spelled(profile: &Profile, version: &str) -> formats::Profile {
             left_out: formats::LeftOut {
                 links: left_links(unread.left_out().links()),
                 nested: Listed::of(unread.left_out().nested()),
+                environments: Listed::of(unread.left_out().environments()),
                 not_text: Listed::of(unread.left_out().not_text()),
             },
             cut_at_bound: unread.cut_at_bound(),

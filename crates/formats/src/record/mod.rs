@@ -1,18 +1,26 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The record: what a run leaves for a program to read, with the record of each rule that it judged and of each finding.
 //!
-//! [`run`] holds the record and its parts, [`values`] the sets of values
-//! that a record gives a field, [`read`] how a record is read, and
-//! [`schema`] its committed schema.
+//! [`run`] holds the record and its parts, [`check`] the parts that a
+//! check writes beside them, [`values`] the sets of values that a record
+//! gives a field, [`write`] how a record is written, [`read`] how it is
+//! read, and [`schema`] its committed schema.
 
+mod check;
+mod held;
+mod parts;
 mod read;
 mod run;
 mod schema;
 mod values;
+mod write;
 
 #[cfg(test)]
 mod tests;
 
+pub use check::{
+    Base, BaseFrom, Configuration, Counts, Lines, Paid, SHOWN, Shown, Split, Undecided,
+};
 pub use read::RecordError;
 pub use run::{Finding, Hop, RECORD_VERSION, Record, RuleRecord, Span};
 pub(crate) use schema::hop_schema;

@@ -101,7 +101,7 @@ fn with_no_word_the_leaf_asks_of_the_current_folder_and_its_line_carries_the_pro
 
     assert_eq!(
         here.output().line(),
-        r#"{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1,"through_links":0},"roots":{"used":{"count":0,"total":0,"truncated":false,"roots":[]},"dropped":{"count":0,"total":0,"truncated":false,"roots":[]},"passed_over":{"count":0,"total":0,"truncated":false,"projects":[]},"by_project":{"count":0,"total":0,"truncated":false,"projects":[]}},"imports":{"external":{"statements":0,"packages":{"count":0,"total":0,"truncated":false,"names":[]},"standard_library":{"packages":0,"statements":0}},"missing":{"statements":0,"names":0},"several":{"names":0}},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]},"possible":{"count":0}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":0,"total":0,"truncated":false,"links":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}},"cut_at_bound":false}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}"#
+        r#"{"format_version":1,"ok":true,"command":"ordy profile","args":{},"result":{"format_version":0,"producer":"ordy 1.2.3","revision":{"working":{}},"files":{"source":6,"test":1,"through_links":0},"roots":{"used":{"count":0,"total":0,"truncated":false,"roots":[]},"dropped":{"count":0,"total":0,"truncated":false,"roots":[]},"passed_over":{"count":0,"total":0,"truncated":false,"projects":[]},"by_project":{"count":0,"total":0,"truncated":false,"projects":[]}},"imports":{"external":{"statements":0,"packages":{"count":0,"total":0,"truncated":false,"names":[]},"standard_library":{"packages":0,"statements":0}},"missing":{"statements":0,"names":0},"several":{"names":0}},"cycles":{"when":"at-import","count":2,"largest":{"count":3,"total":3,"truncated":false,"files":["billing/invoice.py","billing/ledger.py","billing/totals.py"]},"possible":{"count":0}},"unread":{"not_admitted":{"count":1,"total":1,"truncated":false,"files":["legacy/old.py"]},"capped":{"count":0,"total":0,"truncated":false,"files":[]},"left_out":{"links":{"count":0,"total":0,"truncated":false,"links":[]},"nested":{"count":0,"total":0,"truncated":false,"files":[]},"environments":{"count":0,"total":0,"truncated":false,"files":[]},"not_text":{"count":0,"total":0,"truncated":false,"files":[]}},"cut_at_bound":false}},"next_actions":[{"command":"ordy describe profile","description":"Describe `profile`: its template, its parameters and its refusals."},{"command":"ordy describe","description":"List every leaf of the tree, and the options that every command takes."}]}"#
     );
     assert_eq!((here.exit(), here.stream()), (0, Stream::Output));
 }
@@ -231,7 +231,7 @@ fn with_human_the_result_is_rendered_as_the_few_lines_of_a_profile() {
   not read whole: 1 file not admitted, 0 files capped
   not admitted:
     legacy/old.py
-  left out: 0 links, 0 nested trees, 0 files whose path is no text
+  left out: 0 links, 0 nested trees, 0 environments, 0 files whose path is no text
   read from the files as they stand, by ordy 1.2.3
 try   ordy describe profile
       ordy describe
@@ -269,7 +269,7 @@ fn on_a_tree_that_holds_the_leaf_describe_lists_profile_and_help_returns_its_des
             { "path": "why", "description": "Prove whether one set of files can load another: the shortest chain of imports from the first set to the second, certain where certain edges make it, each hop with its line, its hop word and its mechanism; or no chain, where none joins them." },
             { "path": "reach", "description": "List every file and external package that a set of files can load, each certain where certain edges reach it and possible otherwise, so that nothing that the code could load is missed." },
             { "path": "dependents", "description": "List every file that can load a set of files or external packages, each certain where certain edges reach the set from it and possible otherwise, so that nothing that could load it is missed." },
-            { "path": "check", "description": "Check a repository's import-linter contracts on its graph, as import-linter judges them, and exit 1 where one is not kept." }
+            { "path": "check", "description": "Check a change: hold the default rules on the graph of its head and of its base, and exit 4 where a held rule has a new breach; or, with `--compat`, check import-linter's contracts as import-linter judges them." }
         ])
     );
     assert_eq!(described["result"]["leaf"]["path"], "profile");

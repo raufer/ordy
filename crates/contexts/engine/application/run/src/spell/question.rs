@@ -71,7 +71,7 @@ const fn word(word: HopWord) -> Word {
 }
 
 /// Returns `hop` in the published language.
-fn hop(hop: &Hop) -> formats::Hop {
+pub(super) fn hop(hop: &Hop) -> formats::Hop {
     formats::Hop {
         file: hop.file.clone(),
         line: hop.line.map(u64::from),
@@ -168,6 +168,7 @@ fn refused(of: Of, folder: &str, unasked: Unasked) -> Box<Refused> {
         found: None,
         nearest,
         posed,
+        offered: Vec::new(),
     })
 }
 

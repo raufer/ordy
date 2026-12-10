@@ -35,6 +35,35 @@ fn project(path: &str) -> Option<String> {
     }
 }
 
+/// The name of the file that makes its folder an environment.
+const PYVENV: &[u8] = b"pyvenv.cfg";
+
+/// Returns the folders of the environments that `through` holds (1.80 of `docs/spec/graph.md`): each folder beneath the top in which a file named `pyvenv.cfg` stands, the outermost alone where one stands in another, in the order of the paths.
+fn environments(through: &ReadThrough<'_>) -> Vec<Vec<u8>> {
+    let folders: BTreeSet<&[u8]> = through
+        .files
+        .iter()
+        .filter_map(|file| {
+            let mut parts = file.path.as_bytes().rsplitn(2, |byte| *byte == b'/');
+            let name = parts.next()?;
+            parts.next().filter(|_| name == PYVENV)
+        })
+        .collect();
+    let mut outermost: Vec<Vec<u8>> = Vec::new();
+    for folder in folders {
+        if !outermost.iter().any(|outer| beneath(folder, outer)) {
+            outermost.push(folder.to_vec());
+        }
+    }
+    outermost
+}
+
+/// Returns whether `path` stands beneath the folder `folder`.
+fn beneath(path: &[u8], folder: &[u8]) -> bool {
+    path.strip_prefix(folder)
+        .is_some_and(|rest| rest.first() == Some(&b'/'))
+}
+
 /// Returns what stands beside the file of the project at `folder` once the tree is read through its links, as `read` gives it: each file that stands in that folder itself, of any ending, at its own path or at a path at which a link is read through, as a file, and each link that is left out there, as a link, each by its name where that is text, in the order of the names; the project's own file is left aside. A nested tree is neither, and nor is a link that is read through to a folder; what stands in a folder of the project's is not beside its file (1.31 and 1.78 of `docs/spec/graph.md`).
 pub(super) fn beside(read: &ReadThrough<'_>, folder: &str) -> Vec<Beside> {
     let named = |path: &TreePath| -> Option<String> {
@@ -111,18 +140,29 @@ pub(crate) struct Listed<'t> {
 
 /// Returns what `through`, a tree read through its links, lists, as [`read`](super::read) reads it: the codebase's files and the projects' files, in the order of the paths, and what the codebase leaves out.
 pub(crate) fn listed<'t>(through: &'t ReadThrough<'_>) -> Listed<'t> {
+    let environments = environments(through);
+    let outside = |path: &TreePath| {
+        !environments
+            .iter()
+            .any(|folder| beneath(path.as_bytes(), folder))
+    };
     let mut held = BTreeSet::new();
     let codebase = through.files.iter().filter(|file| {
-        python(file.path.as_bytes()) && file.path.text().is_some() && held.insert(file.bytes_of)
+        python(file.path.as_bytes())
+            && file.path.text().is_some()
+            && outside(&file.path)
+            && held.insert(file.bytes_of)
     });
     let files: Vec<&TreePath> = codebase.map(|file| file.bytes_of).collect();
     let standing: Vec<String> = through
         .files
         .iter()
+        .filter(|file| outside(&file.path))
         .filter_map(|file| file.path.text().map(str::to_owned))
         .collect();
     let (mut wanted, mut not_text, mut unfounded) = (Vec::new(), Vec::new(), Vec::new());
-    for Standing { path, bytes_of: of } in &through.files {
+    let read = through.files.iter().filter(|file| outside(&file.path));
+    for Standing { path, bytes_of: of } in read {
         if python(path.as_bytes()) {
             match path.text() {
                 Some(text) => wanted.push(Wanted::Code {
@@ -145,14 +185,21 @@ pub(crate) fn listed<'t>(through: &'t ReadThrough<'_>) -> Listed<'t> {
             }
         }
     }
-    let links = through.left_out.iter();
+    let links = through.left_out.iter().filter(|left| outside(&left.path));
     let links = links.map(|left| (left.path.to_string(), not_through(left.why)));
-    let nested = through.nested.iter().map(ToString::to_string);
+    let nested = through.nested.iter().filter(|path| outside(path));
+    let nested = nested.map(ToString::to_string);
+    // A folder of a path that the tree lists is a path that it may list.
+    let environments = environments.iter().filter_map(|folder| {
+        TreePath::new(folder.clone())
+            .ok()
+            .map(|path| path.to_string())
+    });
     Listed {
         wanted,
         files,
         standing,
-        left_out: LeftOut::new(links, nested, not_text),
+        left_out: LeftOut::new(links, nested, not_text).with_environments(environments),
         cut: through.cut,
         unfounded,
     }
@@ -188,8 +235,13 @@ impl<'t> Listed<'t> {
             .collect()
     }
 
-    /// Returns what the codebase listed says, with `projects`, what each project's file states, and the files that `unread` names, those not admitted and those capped.
-    pub(crate) fn said(&self, projects: Vec<Stated>, unread: (Vec<String>, Vec<String>)) -> Said {
+    /// Returns what the codebase listed says, with `projects`, what each project's file states, the files that `unread` names, those not admitted and those capped, and `installers`, the files that install names.
+    pub(crate) fn said(
+        &self,
+        projects: Vec<Stated>,
+        unread: (Vec<String>, Vec<String>),
+        installers: Vec<String>,
+    ) -> Said {
         let (not_admitted, capped) = unread;
         Said {
             bytes_of: self.bytes_of(),
@@ -199,6 +251,7 @@ impl<'t> Listed<'t> {
             unfounded: self.unfounded.clone(),
             not_admitted,
             capped,
+            installers,
         }
     }
 }
@@ -220,6 +273,8 @@ pub(crate) struct Said {
     pub(crate) not_admitted: Vec<String>,
     /// The paths of the capped files, in the order of the paths.
     pub(crate) capped: Vec<String>,
+    /// The paths of the files that install names (2.62 of `docs/spec/graph.md`), in the order of the paths.
+    pub(crate) installers: Vec<String>,
 }
 
 impl Said {

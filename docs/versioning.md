@@ -62,7 +62,7 @@ A stable surface is promised from the first release on, and a pre-release is a r
 | `output.v1` | the one line of JSON that every command prints | `crates/formats/schemas/output.v1.json` | stable |
 | `description.v1` | what `ordy describe` returns | `crates/formats/schemas/description.v1.json` | stable |
 | `registry.v1` | the registry as data: the exit classes, the codes with the exit class that each sets, and the reasons | `crates/formats/registry.v1.json`, `crates/formats/schemas/registry.v1.json` | stable |
-| `record.v0` | the record that a run leaves for a program to read: its rules, each with its verdict, and its findings | `crates/formats/schemas/record.v0.json` | preview |
+| `record.v0` | the record that a run leaves for a program to read: its rules, each with its verdict, and its findings; what `ordy check` returns in its native reading | `crates/formats/schemas/record.v0.json` | preview |
 | `import ordy` | the names that the Python package gives a caller | `python/src/ordy/__init__.py` | preview |
 | `profile.v0` | what `ordy profile` returns: how many files of each kind a codebase's graph holds, the roots it was read under and each project with its own roots, what its statements name outside it, its cycles at import, and what was not read whole | `crates/formats/schemas/profile.v0.json` | preview |
 | `ordy profile` | the command that profiles the graph of a folder's files: how many files of each kind it holds, the roots it was read under and each project with its own roots, what its statements name outside it, its cycles at import, and what was not read whole | `crates/faces/cli/tests/it/goldens/profile/json/*.json` | preview |
@@ -72,8 +72,8 @@ A stable surface is promised from the first release on, and a pre-release is a r
 | `ordy reach` | the command that lists what a set of files can load, each member with its certainty | `crates/faces/cli/tests/it/goldens/questions/json/reach*.json` | preview |
 | `ordy dependents` | the command that lists what can load a set of files, each member with its certainty | `crates/faces/cli/tests/it/goldens/questions/json/dependents*.json` | preview |
 | `decision.v0` | the record of what a run answers of one change: the test files that it owes, each with why it is owed, or every test | `crates/formats/schemas/decision.v0.json` | preview |
-| `compatible.v0` | what `ordy check` returns: each of import-linter's contracts with its verdict, its ignored imports and the pairs of modules that break it, with their chains | `crates/formats/schemas/compatible.v0.json` | preview |
-| `ordy check` | the command that checks a repository's import-linter contracts in the compatible reading, which its switch `--compat` chooses, as import-linter 2.15 judges them | `crates/faces/cli/tests/it/goldens/check/json/*.json` | preview |
+| `compatible.v0` | what `ordy check --compat` returns: each of import-linter's contracts with its verdict, its ignored imports and the pairs of modules that break it, with their chains | `crates/formats/schemas/compatible.v0.json` | preview |
+| `ordy check` | the command that checks a change in its native reading, as [`spec/check.md`](spec/check.md) states, and a repository's import-linter contracts in the compatible reading, which its switch `--compat` chooses, as import-linter 2.15 judges them | `crates/faces/cli/tests/it/goldens/check/json/*.json` | preview |
 
 A change names the surfaces it touches by the names in the first column. A command's surface is named `ordy` and the command's path, a format's by its name and its version, and the Python package's by the statement that brings it. Every command that `ordy describe` lists has its row. `tools/xtask/surfaces.toml` holds this table as data.
 

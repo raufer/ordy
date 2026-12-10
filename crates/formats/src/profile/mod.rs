@@ -25,8 +25,10 @@ pub use imports::{External, Imports, Missing, Package, Several, StandardLibrary}
 pub use links::{LeftLink, NotThrough};
 pub use listed::{Bounded, LISTED, Listed};
 pub use parts::{DroppedRoot, PassedOver, RootSource, Roots, UsedRoot, Why};
+pub(crate) use parts::{bounded, used_root, used_value};
 pub use projects::Project;
 pub use read::ProfileError;
+pub(crate) use read::{count, cycles, listed, object};
 pub use result::{
     Cycles, Files, LeftOut, PROFILE_VERSION, Possible, Profile, Revision, Unread, WHEN,
 };

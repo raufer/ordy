@@ -72,10 +72,9 @@ The answers are sketches:
 
 - **Sketch, [`rules.md`](../rules.md) 9:** the two forbids as tables of a rule file at the repository's top.
 - **Sketch, [`output.md`](../output.md) 6.1:** each answer below, and each command below but `ordy why`, which section 1 of [`questions.md`](../questions.md) states; no other leaf of the output page's tree is a command below.
-- **Sketch, [`output.md`](../output.md) 9:** the exit status of a check whose result holds a new breach of a rule in `hold` mode (3.1 of [`record.md`](../record.md)), here written as `4`.
 
 ```toml layer-2
-waits_for = ["rules.md 9", "output.md 6.1", "output.md 9"]
+waits_for = ["rules.md 9", "output.md 6.1"]
 
 [tree]
 "ordy.toml" = '''

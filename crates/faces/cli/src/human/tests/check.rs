@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The rendering of a check in the native reading: the base and the configuration, the profile's lines, each new breach with its cause, each rule's counts, and the exit's word.
+
+use formats::{Outcome, Output};
+use serde_json::{Map, Value, json};
+
+use crate::render;
+
+/// The page of the check, whose example result is rendered.
+const PAGE: &str = include_str!("../../../../../../docs/spec/check.md");
+
+/// Returns the result of the page's example of a check's result.
+fn example() -> Value {
+    let line = PAGE
+        .lines()
+        .find(|line| line.starts_with(r#"{"format_version":1,"ok":true,"command":"ordy check""#))
+        .unwrap();
+    serde_json::from_str::<Value>(line).unwrap()["result"].clone()
+}
+
+/// A check's record is rendered as a few lines, the exit's word last before the commands that may follow, and `--exit-zero` turns that word.
+///
+/// Scenario: the page's example result, a new cycle at import, is rendered with no argument, and again with `exit_zero`; and the result is rendered once more with its profile counting two cycles at import.
+///
+/// Expected behavior:
+/// - the first is exactly the text below it: the base and its merge base, the profile's two lines, the breach with each hop of its cause marked and its fix, each rule's counts and the undecided imports, and `refused`;
+/// - the second ends with `passed`;
+/// - the third says `2 cycles at import`, each counted word in its plural.
+#[test]
+fn a_check_s_record_is_rendered_as_a_few_lines_and_its_exit_s_word() {
+    let rendered = |args: Map<String, Value>, cycles: u64| {
+        let mut result = example();
+        result["profile"]["cycles"]["count"] = json!(cycles);
+        let outcome = Outcome::Result { args, result };
+        render(&Output::new("ordy check", outcome, Vec::new()))
+    };
+    let mut zero = Map::new();
+    zero.insert("exit_zero".to_owned(), json!(true));
+
+    let (plain, passed) = (rendered(Map::new(), 1), rendered(zero, 1));
+    let two = rendered(Map::new(), 2);
+
+    assert_eq!(
+        plain,
+        "\
+checked the working tree over 5e1f9b2c0d4a against origin/main, the remote's default branch, at 9a0b1c2d3e4f, with no configuration
+  3 source files, 0 test files; 1 cycle at import, the largest of 2; 0 statements writing 0 missing imports
+  not read whole: 0 files not admitted, 0 files capped; 0 environments left out
+BROKEN ordy/no-cycle-at-import: shop/vouchers.py and shop/wallet.py now load each other at import.
+  shop/vouchers.py:1 imports shop/wallet.py (at import, import statement)  (added by the change)
+  shop/wallet.py:1 imports shop/vouchers.py (at import, import statement)
+  fix: Move what both files need into a module that imports neither, or import it where it is used.
+  ordy/no-cycle-at-import: 1 new, 0 owed, 0 paid
+  ordy/no-missing-import: 0 new, 0 owed, 0 paid
+    0 missing imports left undecided: 0 installed, 0 caught, 0 looked up in a module, 0 by a file with no module name
+refused: a held rule has a new breach, or was not judged
+"
+    );
+    assert!(passed.ends_with("passed\n"));
+    assert!(
+        two.contains("; 2 cycles at import, the largest of 2;"),
+        "{two}"
+    );
+}

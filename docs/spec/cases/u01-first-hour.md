@@ -2,17 +2,15 @@
 
 **For** a maintainer of a large, old codebase who installs the program and writes no rule. **They want** the first `check` to find something true, and never to turn the first day red for what the codebase already owes.
 
-This case's central claim waits on a page: the two rules held with no configuration, one of cycles **at import** over import statements alone and one of a **missing** import, and [`graph.md`](../graph.md) section 5 and [`rules.md`](../rules.md) section 9 state neither rule. Its first layer holds what the pages state: an acyclic rule that follows the edges up to `at-import` and of the import statement alone (1.9 of [`rules.md`](../rules.md)), judged as pairs, compared between a base and a head.
+The program holds two rules with no configuration, the default rules of section 11 of [`rules.md`](../rules.md): one of cycles **at import** over import statements alone, and one of a **missing** import. Its first layer declares the two as the pages write any rule, each judged on a base and on a head and compared (section 7 there). Its second layer is the first minute itself: the program run on the head's tree, over a history that states its base and its remote's default branch, as [`check.md`](../check.md) states a check.
 
 ## Layer 1: the graph and its rule
 
 The codebase is a shop of seven files and its package's `__init__.py`, which imports `cart`. Its base already holds a cycle of three files, `invoice`, `ledger` and `totals`: that cycle is owed. `ledger` loads `report` at import, and `report` loads `ledger` inside a function, later (2.6 of [`graph.md`](../graph.md)): up to `at-import` that route back is not followed, so `ledger` and `report` are no pair, on the base or on the head (3.8). Every module of the shop that imports another loads `shop/__init__.py` on the way, by a parent package (2.22), and so reaches `cart` through it; the rule names the import statement alone, so those edges are not followed, and `cart` is in no pair. The head adds two imports: `wallet` imports `vouchers`, which closes a second cycle beside the owed one, and `invoice` imports `totals` directly, a second route inside the owed cycle.
 
-The rule is acyclic over every file, at the grain of files: a breach is a pair of files each of which reaches the other (2.1 of [`rules.md`](../rules.md)), compared by its identity alone (7.4). So the second cycle is one new pair, which comes after the owed pairs in the order of their names, and the route inside the owed cycle makes no new pair: its pairs are owed, though one of their chains is shorter on the head.
+`ordy/no-cycle-at-import` is acyclic over the source files, at the grain of files, up to `at-import` and of the import statement alone (11.2 of [`rules.md`](../rules.md)): a breach is a pair of files each of which reaches the other (2.1), compared by its identity alone (7.4). So the second cycle is one new pair, which comes after the owed pairs in the order of their names, and the route inside the owed cycle makes no new pair: its pairs are owed, though one of their chains is shorter on the head. `ordy/no-missing-import` is a forbid with `direct = true` from the source files into `missing:` (11.3): no statement of the shop writes a missing import, on the base or on the head (2.27 of [`graph.md`](../graph.md)), so it is kept on both.
 
-- **Sketch, [`rules.md`](../rules.md) 9:** the rule's id, `new-cycle`, and that it is held with no configuration.
-- **Sketch, [`graph.md`](../graph.md) 5:** the second rule held with no configuration, no new missing import: the graph as read keeps each missing import (2.27), and what one does to a rule's verdict is not stated.
-- **Sketch, [`graph.md`](../graph.md) 5:** how a file's text is read into its statements; here each statement is written out, with the hop word that the order of 2.6 gives where it stands, and the edges are read from them (2.21, 2.22).
+Each statement below is the second layer's text as [`graph.md`](../graph.md) reads it: written out, with the hop word that the order of 2.6 gives where it stands, and the edges read from it (2.21, 2.22).
 
 ```toml layer-1
 [graphs.base]
@@ -43,16 +41,24 @@ written = [
 ]
 
 [[rules]]
-id = "new-cycle"
+id = "ordy/no-cycle-at-import"
 form = "acyclic"
-subject = ["shop/cart.py", "shop/invoice.py", "shop/ledger.py", "shop/report.py", "shop/totals.py", "shop/vouchers.py", "shop/wallet.py"]
+subject = { kind = "source" }
 grain = "files"
 when = "at-import"
 mechanisms = ["import statement"]
 
+[[rules]]
+id = "ordy/no-missing-import"
+form = "forbid"
+subject = { kind = "source" }
+to = "missing:"
+direct = true
+grain = "files"
+
 # The base owes the three pairs of its one cycle.
 [[judged]]
-rule = "new-cycle"
+rule = "ordy/no-cycle-at-import"
 on = "base"
 verdict = "broken"
 breaches = [
@@ -63,7 +69,7 @@ breaches = [
 
 # The second cycle is one new pair, last by name; the shorter route inside the owed cycle is owed.
 [[judged]]
-rule = "new-cycle"
+rule = "ordy/no-cycle-at-import"
 on = "head"
 against = "base"
 verdict = "broken"
@@ -73,17 +79,30 @@ breaches = [
   { first = "shop/ledger.py", second = "shop/totals.py", there = ["shop/ledger.py", "shop/totals.py"], back = ["shop/totals.py", "shop/invoice.py", "shop/ledger.py"], certainty = "certain", state = "owed" },
   { first = "shop/vouchers.py", second = "shop/wallet.py", there = ["shop/vouchers.py", "shop/wallet.py"], back = ["shop/wallet.py", "shop/vouchers.py"], certainty = "certain", state = "new" },
 ]
+
+# No statement writes a missing import, on either side.
+[[judged]]
+rule = "ordy/no-missing-import"
+on = "base"
+verdict = "kept"
+breaches = []
+
+[[judged]]
+rule = "ordy/no-missing-import"
+on = "head"
+against = "base"
+verdict = "kept"
+breaches = []
 ```
 
 ## Layer 2: the first minute
 
-The head's tree, with no rule file and no `[tool.ordy]` table. `ledger.py` imports `report` at the top, and `report.py` imports `ledger` inside a function. The answers are sketches:
+The head is the tree below as it stands, with no rule file and no `[tool.ordy]` table: `ledger.py` imports `report` at the top, and `report.py` imports `ledger` inside a function. Its history is a clone's: one commit, the base, whose files are the first layer's base and which `HEAD` names; the branch `main` of the remote `origin` names it too, and `refs/remotes/origin/HEAD` points at that branch, as `git clone` writes it. The change is the working tree's, recorded in no commit: `invoice.py` imports `totals` too, and `wallet.py`, empty on the base, imports `vouchers`.
 
-- **Sketch, [`output.md`](../output.md) 6.1:** each command below and its answer, since no leaf of the output page's tree is a command below.
-- **Sketch, [`output.md`](../output.md) 9:** the exit status of a check whose result holds a new breach of a rule in `hold` mode (3.1 of [`record.md`](../record.md)). Its line is a result: `ok` is true, since the command ran, and its findings are in the result, each with its state. Whether such a result exits `0` is what the output page does not promise, and here it is written as `4`.
+So `ordy check`, given no base, takes the merge base of `HEAD` and `origin/main` (2.4 of [`check.md`](../check.md)), which is the commit itself, and holds the two default rules on the graph of the working tree and on the graph of that commit (section 3 there). Its one new breach is the second cycle, whose cause is the import that `wallet.py` adds (7.8 of [`rules.md`](../rules.md)), so the result exits `4` (5.1 of [`check.md`](../check.md)). `crates/hosts/ordy/tests/it/checked/first_hour.rs` runs each line over that history, and holds its exit, and the new and owed breaches of its line to the first layer's judgment of the head.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "output.md 9", "graph.md 5", "rules.md 9"]
+waits_for = []
 
 [tree]
 "pyproject.toml" = '''
@@ -100,15 +119,34 @@ version = "1.0.0"
 "shop/wallet.py" = "from shop import vouchers\n"
 "shop/report.py" = "def monthly():\n    from shop import ledger\n    return ledger\n"
 
+[history]
+remote = "origin"
+branch = "main"
+
+[history.commit]
+"pyproject.toml" = '''
+[project]
+name = "shop"
+version = "1.0.0"
+'''
+"shop/__init__.py" = "from shop import cart\n"
+"shop/cart.py" = "from shop import invoice\n"
+"shop/invoice.py" = "from shop import ledger\n"
+"shop/ledger.py" = "from shop import report, totals\n"
+"shop/totals.py" = "from shop import invoice\n"
+"shop/vouchers.py" = "from shop import wallet\n"
+"shop/wallet.py" = ""
+"shop/report.py" = "def monthly():\n    from shop import ledger\n    return ledger\n"
+
 [[commands]]
 line = "ordy check"
 words = ["check"]
 exit = 4
-answer = "Sketch: one line, a result whose four findings are the three owed pairs and one new, and whose one new finding names the pair `shop/vouchers.py` and `shop/wallet.py`, with its cycle."
+answer = "One line, a result: the base `origin/main`, the remote's default branch, at the one commit; `ordy/no-cycle-at-import` broken, by one new breach, the pair `shop/vouchers.py` and `shop/wallet.py` with its cycle and the import that `wallet.py` adds as its cause, and three owed, the pairs of the cycle of `invoice`, `ledger` and `totals`; and `ordy/no-missing-import` kept, with no missing import left undecided."
 
 [[commands]]
 line = "ordy check --human"
 words = ["check", "--human"]
 exit = 4
-answer = "Sketch: the same answer rendered for a person: the new cycle of two files, and the import that this change added."
+answer = "The same answer rendered for a person: the base, the profile's lines, the new cycle of two files with the import that the change added marked, each rule's counts, and the word that the change is refused."
 ```

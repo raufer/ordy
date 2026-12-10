@@ -18,7 +18,8 @@ A crate of the engine's `application`, whose manifest names what it depends on. 
 - **The parser that the host composes, `parse_ruff::Ruff`, is held to the suite's check that a parser reads by content alone from these tests, and its stack by its own unit test,** since `parse-ruff`'s own tests may not take `ports-suite` while it holds a bench (MAP-012). Held by `tests/it/parser.rs` and `the_parser_states_the_stack_that_it_parses_on`.
 - **`InMemory` answers what a test gave it and composes nothing,** so that a face's tests state what the engine answers: a folder that it was given no answer for is not there. Held by `src/engine/tests.rs`.
 - **A question is answered as `docs/spec/questions.md` states, over the possible graph: a set that names nothing is refused with the nearest names (4.5), never answered as empty, and its words are read from the home that the repository holding the folder gives, the refusals in the order of 4.7.** Held by `src/question/tests.rs` and `src/engine/tests/questions.rs`.
-- **The modules depend in one direction: `profile`, `question` and `compatible`, then `build`, then `engine`, then `spell`.** Held by nothing yet.
+- **A native check is judged as `docs/spec/check.md` states.** Held by `src/check/tests/` and the host's `checked.rs`.
+- **The modules depend in one direction: `profile`, `question` and `compatible`, then `build`, then `check`, then `engine`, then `spell`.** Held by nothing yet.
 
 ## Language
 
@@ -29,7 +30,7 @@ Owns:
 - **engine**: what answers a question in the engine's own words, `Engine`.
 - **unanswered**: why the folder asked of gives no graph, `Unanswered`.
 - **question**: what `why`, `reach` and `dependents` ask, in the engine's own words, `Question`, each of its sets named by `Part`.
-- **checked**: `Checked`, a check's answer; `Unchecked`, why none.
+- **checked**: `Checked` and `Judged`, a check's answer in each reading; `Unchecked` and `Unjudged`, why none.
 - **unasked**: why a question has no answer, `Unasked`: its folder's `Unanswered`, a word that reads as nothing, or a set that names nothing.
 - **witness**: the chain that `why` answers, `Witness`, of `Hop`s, and how surely, `Sure`.
 - **members**: what `reach` and `dependents` answer, `Members`, each with how surely.
@@ -46,7 +47,7 @@ Owns:
 
 Reads from below: the report, from `compat`; refusal, reason and the published results, from `formats`; distance, from `spelling`; tree, working tree, entry, parser, reader of projects' files, reading and beside, from `ports`; parse status and cap, from `facts`; linking, kind, root, project, roots found, statement counts, view, component, selector, sign, witness and reached, from `graph`.
 
-Reads from the specification: profile, cycle, size, not admitted, cap, capped and of the standard library, each as [`docs/spec/profile.md`](../../../../../docs/spec/profile.md) defines it; file, kind, nested tree, left out, a path through a link, cut at the bound, invalid, passed over, dropped, judged and missing import, as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) does.
+Reads from the specification: profile, cycle, size, not admitted, cap, capped and of the standard library, each as [`docs/spec/profile.md`](../../../../../docs/spec/profile.md) defines it; file, kind, nested tree, environment, left out, a path through a link, cut at the bound, invalid, passed over, dropped, judged and missing import, as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) does.
 
 Reads from the context: revision and working tree, from [`../../AGENTS.md`](../../AGENTS.md).
 
@@ -61,7 +62,5 @@ cargo test --doc -p ordy-run  # the example in the documentation
 
 ## Pointers
 
-- [`docs/spec/profile.md`](../../../../../docs/spec/profile.md), what `profile` answers
-- [`docs/spec/questions.md`](../../../../../docs/spec/questions.md), what `why`, `reach` and `dependents` answer
 - [`../../../../formats/AGENTS.md`](../../../../formats/AGENTS.md), the published language
 - [`../../../../faces/cli/AGENTS.md`](../../../../faces/cli/AGENTS.md), the face that asks

@@ -11,8 +11,9 @@
 //! tree's files are hashed and measured as they stand on disk, and no
 //! attribute of the repository is read, nor its `core.autocrlf` or
 //! `core.eol`, since an answer that changes with who asks cannot be
-//! compared, cached or replayed: where the repository's attributes or those
-//! settings convert line ends, a move can differ from git's.
+//! compared, cached or replayed: where `core.autocrlf` or the
+//! repository's attributes convert line ends, `core.eol` with them for a
+//! file that the attribute `text` marks, a move can differ from git's.
 //!
 //! `renames.rs` tells what changed, or the moves alone, and pairs what
 //! left the base's paths with what reached the head's: the same bytes

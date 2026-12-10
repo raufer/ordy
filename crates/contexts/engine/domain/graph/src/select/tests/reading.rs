@@ -276,3 +276,23 @@ fn a_selector_that_is_one_package_gives_its_name() {
         assert_eq!(package(other), None, "{other}");
     }
 }
+
+/// The selector of a kind and the selector of every missing name, made with no text, are the ones that their texts write.
+///
+/// Scenario: the selectors of `Kind::Source` and `Kind::Test` and of every missing name are made, and compared with what `kind:source`, `kind:test` and `missing:` read as, from the top.
+///
+/// Expected behavior:
+/// - each is equal to the selector that its text writes, and displays as that text.
+#[test]
+fn the_selectors_made_with_no_text_are_those_that_their_texts_write() {
+    let made = [
+        (Selector::of_kind(crate::Kind::Source), "kind:source"),
+        (Selector::of_kind(crate::Kind::Test), "kind:test"),
+        (Selector::every_missing(), "missing:"),
+    ];
+
+    for (selector, text) in made {
+        assert_eq!(Ok(selector.clone()), Selector::read(text, ""), "{text}");
+        assert_eq!(selector.to_string(), text);
+    }
+}

@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The writer of a record: a record as one JSON value, its fields in the page's order, each optional field written only where it is present.
+
+use serde_json::{Map, Value, json};
+
+use crate::profile::used_value;
+use crate::{
+    Base, Configuration, Counts, Finding, Lines, Paid, RECORD_VERSION, Record, RuleRecord, Shown,
+    Split, Undecided,
+};
+
+/// Returns `shown`, a bounded part of a record, as a JSON value: `count`, `total`, `truncated`, and its items under `key`, each written by `item`.
+fn shown<T>(shown: &Shown<T>, key: &str, item: impl Fn(&T) -> Value) -> Value {
+    let mut fields = Map::new();
+    fields.insert("count".to_owned(), json!(shown.count()));
+    fields.insert("total".to_owned(), json!(shown.total()));
+    fields.insert("truncated".to_owned(), json!(shown.truncated()));
+    fields.insert(
+        key.to_owned(),
+        Value::Array(shown.items().iter().map(item).collect()),
+    );
+    Value::Object(fields)
+}
+
+/// Returns `split` as a JSON value: how many are certain, and how many possible.
+fn split(split: Split) -> Value {
+    json!({ "certain": split.certain, "possible": split.possible })
+}
+
+/// Returns `counts` as the three fields that a rule's record carries them under.
+fn counts_into(fields: &mut Map<String, Value>, counts: Counts) {
+    fields.insert("new".to_owned(), split(counts.new));
+    fields.insert("owed".to_owned(), split(counts.owed));
+    fields.insert("paid".to_owned(), split(counts.paid));
+}
+
+/// Returns `undecided` as a JSON value.
+fn undecided(undecided: &Undecided) -> Value {
+    json!({
+        "total": undecided.total,
+        "installed": undecided.installed,
+        "caught": undecided.caught,
+        "in_a_module": undecided.in_a_module,
+        "no_module_name": undecided.no_module_name,
+        "installers": shown(&undecided.installers, "files", |file| json!(file)),
+    })
+}
+
+/// Returns `rule`'s record as a JSON value.
+fn rule(rule: &RuleRecord) -> Value {
+    let mut fields = Map::new();
+    fields.insert("id".to_owned(), json!(rule.id));
+    fields.insert("mode".to_owned(), json!(rule.mode.name()));
+    fields.insert("verdict".to_owned(), json!(rule.verdict.name()));
+    if let Some(counts) = rule.counts {
+        counts_into(&mut fields, counts);
+    }
+    if let Some(left) = &rule.undecided {
+        fields.insert("undecided".to_owned(), undecided(left));
+    }
+    if let Some(refused) = &rule.refused {
+        fields.insert("refused".to_owned(), json!(refused));
+    }
+    Value::Object(fields)
+}
+
+/// Returns `finding`'s record as a JSON value.
+pub(crate) fn finding(finding: &Finding) -> Value {
+    let mut fields = Map::new();
+    fields.insert("code".to_owned(), json!(finding.code));
+    fields.insert("mode".to_owned(), json!(finding.mode.name()));
+    fields.insert("verdict".to_owned(), json!(finding.verdict.name()));
+    fields.insert("state".to_owned(), json!(finding.state.name()));
+    fields.insert("message".to_owned(), json!(finding.message));
+    fields.insert(
+        "span".to_owned(),
+        json!({ "file": finding.span.file, "line": finding.span.line }),
+    );
+    fields.insert(
+        "chain".to_owned(),
+        Value::Array(finding.chain.iter().map(crate::Hop::value).collect()),
+    );
+    if let Some(cause) = &finding.cause {
+        fields.insert("cause".to_owned(), json!(cause));
+    }
+    if let Some(why) = &finding.why {
+        fields.insert("why".to_owned(), json!(why));
+    }
+    if let Some(fix) = &finding.fix {
+        fields.insert("fix".to_owned(), json!(fix));
+    }
+    fields.insert("fingerprint".to_owned(), json!(finding.fingerprint));
+    Value::Object(fields)
+}
+
+/// Returns `base` as a JSON value.
+fn base(base: &Base) -> Value {
+    json!({
+        "asked": base.asked,
+        "from": base.from.name(),
+        "commits": base.commits,
+        "shallow": base.shallow,
+    })
+}
+
+/// Returns `configuration` as a JSON value: its `file`, and its `table` where it is one.
+fn configuration(configuration: &Configuration) -> Value {
+    let mut fields = Map::new();
+    fields.insert("file".to_owned(), json!(configuration.file));
+    if let Some(table) = &configuration.table {
+        fields.insert("table".to_owned(), json!(table));
+    }
+    Value::Object(fields)
+}
+
+/// Returns `paid` as a JSON value: its code and its fingerprint.
+fn paid(paid: &Paid) -> Value {
+    json!({ "code": paid.code, "fingerprint": paid.fingerprint })
+}
+
+/// Returns `lines` as a JSON value, each part in the shape that a profile gives it.
+fn lines(lines: &Lines) -> Value {
+    json!({
+        "files": {
+            "source": lines.files.source,
+            "test": lines.files.test,
+            "through_links": lines.files.through_links
+        },
+        "roots": { "used": lines.roots.value("roots", used_value) },
+        "imports": {
+            "missing": { "statements": lines.missing.statements, "names": lines.missing.names }
+        },
+        "cycles": lines.cycles.value(),
+        "unread": {
+            "not_admitted": lines.not_admitted.value(),
+            "capped": lines.capped.value(),
+            "left_out": { "environments": lines.environments.value() }
+        }
+    })
+}
+
+impl Record {
+    /// Returns the record as a JSON value, its fields in the page's order: the `result` of `check`.
+    #[must_use]
+    pub fn value(&self) -> Value {
+        let mut fields = Map::new();
+        fields.insert("format_version".to_owned(), json!(RECORD_VERSION));
+        fields.insert("producer".to_owned(), json!(self.producer));
+        fields.insert("commit".to_owned(), json!(self.commit));
+        if self.working {
+            fields.insert("working".to_owned(), json!(true));
+        }
+        if let Some(asked) = &self.base {
+            fields.insert("base".to_owned(), base(asked));
+        }
+        if let Some(read) = &self.configuration {
+            fields.insert("configuration".to_owned(), configuration(read));
+        }
+        fields.insert(
+            "rules".to_owned(),
+            Value::Array(self.rules.iter().map(rule).collect()),
+        );
+        fields.insert(
+            "findings".to_owned(),
+            Value::Array(self.findings.iter().map(finding).collect()),
+        );
+        if let Some(owed) = &self.owed {
+            fields.insert("owed".to_owned(), shown(owed, "findings", finding));
+        }
+        if let Some(cleared) = &self.paid {
+            fields.insert("paid".to_owned(), shown(cleared, "paid", paid));
+        }
+        if let Some(profiled) = &self.profile {
+            fields.insert("profile".to_owned(), lines(profiled));
+        }
+        Value::Object(fields)
+    }
+}

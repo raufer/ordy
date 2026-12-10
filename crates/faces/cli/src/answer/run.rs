@@ -24,7 +24,7 @@ pub enum Stream {
 pub struct Answered {
     output: Output,
     form: Form,
-    failed: bool,
+    failed: Option<ExitClass>,
 }
 
 impl Answered {
@@ -59,13 +59,12 @@ impl Answered {
         }
     }
 
-    /// Returns the status to exit with: the number of the output's exit class, or of the class `generic` where the leaf's result says that what it checks failed, as `check`'s does where a contract is not kept.
+    /// Returns the status to exit with: the number of the output's exit class, or of the class that the leaf's result says it exits with where what it checks failed, as `check`'s does where a held rule has a new breach, or a contract is not kept.
     #[must_use]
     pub const fn exit(&self) -> u8 {
-        if self.failed {
-            ExitClass::Generic.number()
-        } else {
-            self.output.exit_class().number()
+        match self.failed {
+            Some(class) => class.number(),
+            None => self.output.exit_class().number(),
         }
     }
 }
@@ -92,7 +91,8 @@ fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>, version: &str) ->
     } else {
         let mut args = line.command.resolve(&line.words);
         for (name, value) in &line.options {
-            let key = name.trim_start_matches('-').to_owned();
+            // An option's key is its name without its dashes, each dash inside it written `_`, as `--exit-zero` is `exit_zero`.
+            let key = name.trim_start_matches('-').replace('-', "_");
             let value = if line.command.switches().contains(&name.as_str()) {
                 Value::Bool(true)
             } else {
@@ -120,13 +120,13 @@ fn called(tree: &Tree, line: &Line<'_>, setting: Option<&str>, version: &str) ->
             Answered {
                 output: Output::new(command, outcome, Vec::new()),
                 form: form(None),
-                failed: false,
+                failed: None,
             }
         }
         Ok(set) if line.asks == Asks::Version => Answered {
             output: versioned(version),
             form: form(set),
-            failed: false,
+            failed: None,
         },
         Ok(set) => {
             let (outcome, next_actions) = if described {
@@ -183,7 +183,7 @@ fn untold<W: AsRef<OsStr>>(
     Answered {
         output: Output::new(command, outcome, vec![Tree::listing()]),
         form,
-        failed: false,
+        failed: None,
     }
 }
 
@@ -241,7 +241,7 @@ pub fn answer<W: AsRef<OsStr>>(
             Answered {
                 output: Output::new(command, outcome, next_actions),
                 form,
-                failed: false,
+                failed: None,
             }
         }
     }

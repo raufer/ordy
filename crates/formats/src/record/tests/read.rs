@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A record as read: every field, the fields a reader does not know, the version, the values of each set, and what a record holds together.
+//! A record as read: every field, the fields a reader does not know, the version and the values of each set; `held.rs` holds what a record holds together.
 
 use serde_json::{Value, json};
 
@@ -35,14 +35,6 @@ const fn field(field: &'static str, expected: &'static str) -> RecordError {
     RecordError::Field { field, expected }
 }
 
-/// Returns the refusal of statement `statement` of section 6 at `name`.
-fn unheld(statement: &'static str, name: &str) -> RecordError {
-    RecordError::Unheld {
-        statement,
-        name: name.to_owned(),
-    }
-}
-
 /// A record with every field is read as the page states each.
 ///
 /// Scenario: the example record of the page, which holds every field of a record, of a rule's record, of a finding's, of a span and of a hop, is read.
@@ -58,21 +50,36 @@ fn a_record_with_every_field_is_read_as_the_page_states_each() {
 
 /// A record whose optional fields are absent is read, each of them as absent.
 ///
-/// Scenario: the example record is read with no `base`, its finding with no `why`, no `fix` and an empty `chain`, and its state `new` as before.
+/// Scenario: the example record is read with no `base`, and so with no `owed`, no `paid`, no counts in its rules' records and no `cause` in its finding; its finding with no `why`, no `fix` and an empty `chain`, and its state `new` as before.
 ///
 /// Expected behavior:
-/// - the record is the example's with no base, and its finding has no why, no fix and no hop.
+/// - the record is the example's with no base, no owed or paid part and no counts, and its finding has no cause, no why, no fix and no hop.
 #[test]
 fn a_record_whose_optional_fields_are_absent_is_read_with_each_absent() {
     let line = planted(|value| {
-        value.as_object_mut().unwrap().remove("base");
+        let record = value.as_object_mut().unwrap();
+        for key in ["base", "owed", "paid"] {
+            record.remove(key);
+        }
+        for rule in value["rules"].as_array_mut().unwrap() {
+            for key in ["new", "owed", "paid"] {
+                rule.as_object_mut().unwrap().remove(key);
+            }
+        }
         let finding = value["findings"][0].as_object_mut().unwrap();
+        finding.remove("cause");
         finding.remove("why");
         finding.remove("fix");
         finding.insert("chain".to_owned(), json!([]));
     });
     let mut expected = example();
     expected.base = None;
+    expected.owed = None;
+    expected.paid = None;
+    for rule in &mut expected.rules {
+        rule.counts = None;
+    }
+    expected.findings[0].cause = None;
     expected.findings[0].why = None;
     expected.findings[0].fix = None;
     expected.findings[0].chain = Vec::new();
@@ -84,7 +91,7 @@ fn a_record_whose_optional_fields_are_absent_is_read_with_each_absent() {
 
 /// A reader ignores a field that it does not know, in every object of a record.
 ///
-/// Scenario: the example record gains a field `planted` in the record itself, in a rule's record, in its finding, in the finding's span and in its hop.
+/// Scenario: the example record gains a field `planted` in the record itself, in a rule's record and its counts, in its finding, in the finding's span and in its hop, in its base, and in its owed and paid parts and a paid breach.
 ///
 /// Expected behavior:
 /// - the record read is exactly the example's.
@@ -94,9 +101,14 @@ fn a_reader_ignores_a_field_that_it_does_not_know_in_every_object() {
         for pointer in [
             "",
             "/rules/0",
+            "/rules/0/new",
             "/findings/0",
             "/findings/0/span",
             "/findings/0/chain/0",
+            "/base",
+            "/owed",
+            "/paid",
+            "/paid/paid/0",
         ] {
             let object = value.pointer_mut(pointer).unwrap().as_object_mut().unwrap();
             object.insert("planted".to_owned(), json!({ "any": [1] }));
@@ -366,83 +378,9 @@ fn a_value_outside_those_that_the_page_lists_for_a_field_is_refused() {
     }
 }
 
-/// A record that does not hold a statement of section 6 is refused, naming the statement and where it fails, and the example holds them all.
-///
-/// Scenario: the example record is read as it is, and then with one fault planted at a time: a rule listed twice (6.1); a finding whose code is no rule's, and one whose mode is not its rule's (6.2); a kept rule with a finding, a rule not judged with one, a broken rule whose one finding is possible, a possibly broken rule with no finding and one with a broken finding (6.3); a finding given twice (6.4); an owed finding in a record with no base (6.5).
-///
-/// Expected behavior:
-/// - the example is read;
-/// - each of the ten is refused with its statement and the rule's id or the finding's code.
-#[test]
-fn a_record_that_does_not_hold_a_statement_of_section_6_is_refused() {
-    let ledger = "billing/ledger-stays-pure";
-    let cycles = "billing/no-cycles";
-    let rule = |at: usize, key: &'static str, to: Value| {
-        move |value: &mut Value| value["rules"][at][key] = to
-    };
-    let finding =
-        |key: &'static str, to: Value| move |value: &mut Value| value["findings"][0][key] = to;
-    let planted_faults: [(String, RecordError); 10] = [
-        (
-            planted(|value| {
-                let first = value["rules"][0].clone();
-                value["rules"].as_array_mut().unwrap().push(first);
-            }),
-            unheld("6.1", ledger),
-        ),
-        (
-            planted(finding("code", json!("billing/elsewhere"))),
-            unheld("6.2", "billing/elsewhere"),
-        ),
-        (
-            planted(finding("mode", json!("report"))),
-            unheld("6.2", ledger),
-        ),
-        (
-            planted(rule(0, "verdict", json!("kept"))),
-            unheld("6.3", ledger),
-        ),
-        (
-            planted(rule(0, "verdict", json!("not_judged"))),
-            unheld("6.3", ledger),
-        ),
-        (
-            planted(finding("verdict", json!("possibly_broken"))),
-            unheld("6.3", ledger),
-        ),
-        (
-            planted(rule(1, "verdict", json!("possibly_broken"))),
-            unheld("6.3", cycles),
-        ),
-        (
-            planted(rule(0, "verdict", json!("possibly_broken"))),
-            unheld("6.3", ledger),
-        ),
-        (
-            planted(|value| {
-                let first = value["findings"][0].clone();
-                value["findings"].as_array_mut().unwrap().push(first);
-            }),
-            unheld("6.4", ledger),
-        ),
-        (
-            planted(|value| {
-                value.as_object_mut().unwrap().remove("base");
-                value["findings"][0]["state"] = json!("owed");
-            }),
-            unheld("6.5", ledger),
-        ),
-    ];
-
-    assert_eq!(Record::read(EXAMPLE), Ok(example()));
-    for (line, refused) in planted_faults {
-        assert_eq!(Record::read(&line), Err(refused.clone()), "{refused}");
-    }
-}
-
 /// Two records that list the same rules and findings in two orders are read as one record.
 ///
-/// Scenario: the example record gains a second finding of its broken rule, one that is possible; the record is read with its rules and its findings as given, and again with each list reversed.
+/// Scenario: the example record gains a second finding of its broken rule, one that is possible, which the rule counts; the record is read with its rules and its findings as given, and again with each list reversed.
 ///
 /// Expected behavior:
 /// - both are read, and the two records are equal;
@@ -455,6 +393,7 @@ fn two_orders_of_the_same_rules_and_findings_are_read_as_one_record() {
             second["verdict"] = json!("possibly_broken");
             second["fingerprint"] = json!(["billing/ledger", "billing/audit.py"]);
             value["findings"].as_array_mut().unwrap().push(second);
+            value["rules"][0]["new"]["possible"] = json!(1);
             if reversed {
                 value["findings"].as_array_mut().unwrap().reverse();
                 value["rules"].as_array_mut().unwrap().reverse();

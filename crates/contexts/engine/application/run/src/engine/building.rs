@@ -6,16 +6,19 @@ use std::path::Path;
 use compat::{FILES, Given, Options};
 use graph::{BuildError, Builder, Direction, Graph, Head, Snapshot};
 use ports::{
-    Cache, Caches, NotATree, Parser, Projects, Revisions, Tree, TreeError, TreePath, WorkingTrees,
-    read_through,
+    Cache, Caches, Entry, NotATree, Parser, Projects, ReadThrough, Revisions, Tree, TreeError,
+    TreePath, WorkingTrees, read_through,
 };
 
 use super::asked::Asked;
 use super::port::Engine;
 use crate::build::{self, AsRead, Here, Linked, NotRead, Said, Threads};
+use crate::check::{Judged, Unjudged};
 use crate::compatible::{Checked, Unchecked};
 use crate::profile::Profile;
-use crate::question::{self as questions, Chain, Members, Question, Read, Unanswered, Unasked};
+use crate::question::{
+    self as questions, Chain, Members, Question, Read, Unanswered, Unasked, unanswered,
+};
 
 /// Holds what the engine reads the outside through: `trees`, which give the working tree at a folder, `parser`, which reads a file's bytes into its facts, `projects`, which reads a project's file into what it states of its roots, and `caches`, which give what an earlier run kept of a tree; and on how many `threads` a codebase's files are read, which the host gives, one where none is given.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -47,50 +50,10 @@ impl<W, P, J, C> Building<W, P, J, C> {
     pub const fn new(outside: Outside<W, P, J, C>) -> Self {
         Self { outside }
     }
-}
 
-/// Returns why the question of the graph under `folder` has no answer, when its tree refused as `refused` says.
-fn unanswered(folder: &str, refused: TreeError) -> Unanswered {
-    let folder = folder.to_owned();
-    match refused {
-        TreeError::NoSuchFolder { .. } | TreeError::NotAFolder { .. } => {
-            Unanswered::NoSuchFolder { folder }
-        }
-        TreeError::NoRepository { .. } => Unanswered::NoRepository { folder },
-        TreeError::InsideRepository { top, resolved, .. } => Unanswered::InsideRepository {
-            folder,
-            top,
-            resolved,
-        },
-        TreeError::NoWorkingTree { .. } => Unanswered::BareRepository { folder },
-        TreeError::Unreadable { what, why } => Unanswered::Unreadable {
-            folder,
-            why: format!("{what}: {why}"),
-        },
-        TreeError::NoSuchRevision { revision } => Unanswered::NoSuchRevision { folder, revision },
-        TreeError::Shallow { revision } => Unanswered::ShallowHistory { folder, revision },
-        TreeError::MissingObjects { revision, path } => Unanswered::MissingObjects {
-            folder,
-            revision,
-            path: path.map(|path| path.to_string()),
-        },
-        TreeError::InvalidPath {
-            revision,
-            path,
-            why,
-        } => Unanswered::InvalidPath {
-            folder,
-            revision,
-            path,
-            why,
-        },
-        refused @ (TreeError::Outside { .. }
-        | TreeError::NoSuchFile { .. }
-        | TreeError::NotAFile { .. }
-        | TreeError::Beneath { .. }) => Unanswered::Unreadable {
-            folder,
-            why: refused.to_string(),
-        },
+    /// Returns what the engine reads the outside through.
+    pub(super) const fn outside(&self) -> &Outside<W, P, J, C> {
+        &self.outside
     }
 }
 
@@ -106,6 +69,18 @@ fn not_read(folder: &str, refused: NotRead) -> Unanswered {
         path: path.to_string(),
         twice,
     }
+}
+
+/// Returns `entries`, those of the tree at `folder`, read through their links (1.33 of `docs/spec/graph.md`).
+///
+/// # Errors
+///
+/// Those of [`not_read`], where the entries are no tree's.
+pub(super) fn through<'e>(
+    folder: &str,
+    entries: &'e [Entry],
+) -> Result<ReadThrough<'e>, Unanswered> {
+    read_through(entries).map_err(|error| not_read(folder, error.into()))
 }
 
 /// Returns why the question of the graph under `folder` has no answer, when what was read makes no graph for the reason `why`.
@@ -164,7 +139,7 @@ const TOOL: &str = "importlinter";
 /// [`Unchecked::NoFile`], where none holds them; [`Unchecked::Unread`],
 /// where the first that holds them does not read; and the refusal of the
 /// folder, where a file cannot be read.
-fn contracts(
+pub(super) fn contracts(
     tree: &impl Tree,
     projects: &impl Projects,
     folder: &str,
@@ -255,7 +230,7 @@ where
     /// # Errors
     ///
     /// The tree's refusal.
-    fn listed_of(&self, tree: &impl Tree) -> Result<Vec<ports::Entry>, TreeError> {
+    fn listed_of(&self, tree: &impl Tree) -> Result<Vec<Entry>, TreeError> {
         let (caches, extractor) = (&self.outside.caches, self.outside.parser.extractor());
         let begun = caches.begun();
         let place = tree.place().filter(|_| tree.files_id().is_none());
@@ -281,27 +256,56 @@ where
     /// fault of the engine's own, a root given that holds no file or a
     /// project's folder found twice, neither of which a command line
     /// gives, or when what it links makes no graph.
-    fn built<T: Tree + Sync>(
+    pub(super) fn built<T: Tree + Sync>(
         &self,
         folder: &str,
         tree: &T,
         given: &[String],
     ) -> Result<(Snapshot, Said, Linked), Unanswered> {
+        let entries = self.entries_of(folder, tree)?;
+        let through = through(folder, &entries)?;
+        self.built_through(folder, tree, (&entries, &through), given)
+    }
+
+    /// Returns the entries that `tree`, the tree at `folder`, lists, as
+    /// [`Building::built`] lists them.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`not_read`], with the tree's refusal.
+    pub(super) fn entries_of(
+        &self,
+        folder: &str,
+        tree: &impl Tree,
+    ) -> Result<Vec<Entry>, Unanswered> {
+        self.listed_of(tree)
+            .map_err(|error| not_read(folder, error.into()))
+    }
+
+    /// Returns the graph of [`Building::built`] of the tree `tree`, whose
+    /// entries are `entries`, read through their links as `through`.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Building::built`], save those of its listing.
+    pub(super) fn built_through<T: Tree + Sync>(
+        &self,
+        folder: &str,
+        tree: &T,
+        (entries, through): (&[Entry], &ReadThrough<'_>),
+        given: &[String],
+    ) -> Result<(Snapshot, Said, Linked), Unanswered> {
         let outside = &self.outside;
         let refused = |refused: NotRead| not_read(folder, refused);
         let (place, files) = (tree.place(), tree.files_id());
-        let entries = self
-            .listed_of(tree)
-            .map_err(|error| refused(error.into()))?;
-        let through = read_through(&entries).map_err(|error| refused(error.into()))?;
-        let listed = build::listed(&through);
+        let listed = build::listed(through);
         let context = build::context(outside.parser.extractor(), outside.projects.reader(), given);
         let here = place.as_ref().map(|place| Here {
             place,
             files: files.as_deref(),
             context: &context,
             tree,
-            entries: &entries,
+            entries,
             listed: &listed,
             threads: outside.threads,
         });
@@ -313,7 +317,7 @@ where
             Some(Err(hashed)) => hashed,
             None => build::Read::new(),
             Some(Ok(taken)) => {
-                let said = listed.said(taken.projects, taken.unread);
+                let said = listed.said(taken.projects, taken.unread, taken.installers);
                 let files: Vec<&str> = said
                     .bytes_of
                     .iter()
@@ -329,7 +333,7 @@ where
         let (parser, projects) = (&outside.parser, &outside.projects);
         let read = build::read_listed(
             &listed,
-            &through,
+            through,
             tree,
             parser,
             projects,
@@ -439,5 +443,9 @@ where
                 why,
             })?;
         Ok(Checked { file, report })
+    }
+
+    fn judge(&self, asked: &Asked, base: Option<&str>) -> Result<Judged, Unjudged> {
+        self.judged(asked, base)
     }
 }

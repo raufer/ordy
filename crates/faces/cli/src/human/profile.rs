@@ -259,9 +259,10 @@ fn unread(text: &mut String, profile: &Profile) {
     let left_out = &unread.left_out;
     let _ = writeln!(
         text,
-        "  left out: {}, {}, {}",
+        "  left out: {}, {}, {}, {}",
         counted(left_out.links.total(), "link", "links"),
         counted(left_out.nested.total(), "nested tree", "nested trees"),
+        counted(left_out.environments.total(), "environment", "environments"),
         counted(
             left_out.not_text.total(),
             "file whose path is no text",

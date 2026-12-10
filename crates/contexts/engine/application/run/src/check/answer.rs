@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! A check's answer and its refusals, in the engine's own words (`docs/spec/check.md`).
+
+use crate::profile::Profile;
+use crate::question::{Hop, Sure, Unanswered};
+
+/// Which revision of a check a refusal of a revision is of: the one that
+/// `--at` names, or would, and the one that `--base` names, or would.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    /// The head.
+    Head,
+    /// The base.
+    Base,
+}
+
+/// The base that a check compared its head with (2.3 to 2.8 of
+/// `docs/spec/check.md`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BaseAsked {
+    /// The revision whose merge bases with the head are the base, as it
+    /// was given, or as the history shows its remote's default branch.
+    pub asked: String,
+    /// Whether it is the remote's default branch, no base having been
+    /// named.
+    pub default: bool,
+    /// The id of each merge base, in the order of the ids: one at least.
+    pub commits: Vec<String>,
+    /// Whether the history is cut, as a shallow clone's is.
+    pub shallow: bool,
+}
+
+/// The configuration that a check read (section 3 of `docs/spec/check.md`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Configured {
+    /// The file, by its path from the top.
+    pub file: String,
+    /// The table of it, where the configuration is one table of the file.
+    pub table: Option<String>,
+}
+
+/// How many breaches of one standing a rule has, certain and possible.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Split {
+    /// The certain ones.
+    pub certain: usize,
+    /// The possible ones.
+    pub possible: usize,
+}
+
+impl Split {
+    /// Returns the split with one more breach, certain where `sure` is.
+    #[must_use]
+    pub const fn and(self, sure: Sure) -> Self {
+        match sure {
+            Sure::Certain => Self {
+                certain: self.certain.saturating_add(1),
+                ..self
+            },
+            Sure::Possible => Self {
+                possible: self.possible.saturating_add(1),
+                ..self
+            },
+        }
+    }
+}
+
+/// The missing imports of a rule's subject that the rule leaves undecided,
+/// each counted once in `total` and under each reason that holds of it
+/// (3.4 of `docs/spec/record.md`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Undecided {
+    /// How many are left undecided.
+    pub total: usize,
+    /// How many have a file on their way that reaches a file that
+    /// installs names.
+    pub installed: usize,
+    /// How many are caught.
+    pub caught: usize,
+    /// How many are looked up in a module.
+    pub in_a_module: usize,
+    /// How many stand in a file with no module name.
+    pub no_module_name: usize,
+    /// The head's files that install names, in the order of their paths.
+    pub installers: Vec<String>,
+}
+
+/// What a check says of one rule.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Judgement {
+    /// The rule's id.
+    pub id: String,
+    /// Its verdict on the head; none where it was refused, judged on no
+    /// graph.
+    pub verdict: Option<Verdict>,
+    /// Its breaches of the head that are new.
+    pub new: Split,
+    /// Its breaches of the head that are owed.
+    pub owed: Split,
+    /// The base's breaches that the head pays.
+    pub paid: Split,
+    /// The missing imports that it leaves undecided, where its second set
+    /// holds missing names.
+    pub undecided: Option<Undecided>,
+    /// Why it was refused, where it was.
+    pub refused: Option<String>,
+}
+
+/// A rule's verdict on the head (5.3 of `docs/spec/rules.md`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    /// No breach.
+    Kept,
+    /// Possible breaches alone.
+    PossiblyBroken,
+    /// A certain breach.
+    Broken,
+}
+
+/// One breach of the head as one diagnostic (section 4 of
+/// `docs/spec/record.md`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Finding {
+    /// The id of the rule that it breaks.
+    pub code: String,
+    /// Whether it is certain.
+    pub sure: Sure,
+    /// Whether it is new; owed where it is not.
+    pub new: bool,
+    /// What was found, as one line.
+    pub message: String,
+    /// Where the author acts: a file, and its line where the hop there
+    /// keeps one.
+    pub span: (String, Option<u32>),
+    /// Its chain's hops, in the route's order.
+    pub chain: Vec<Hop>,
+    /// The places in `chain` of its cause's hops, in order, for a new
+    /// breach.
+    pub cause: Option<Vec<usize>>,
+    /// Why the rule holds.
+    pub why: String,
+    /// What to do with a breach.
+    pub fix: String,
+    /// With `code`, its identity.
+    pub fingerprint: [String; 2],
+}
+
+/// A base's breach that the head pays, by its identity.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Paid {
+    /// The id of the rule that it broke.
+    pub code: String,
+    /// With `code`, its identity.
+    pub fingerprint: [String; 2],
+}
+
+/// What a check answers: the head's commit and whether its working tree was
+/// read, the base, the configuration read, each rule's judgement, the
+/// head's breaches, new and owed, the base's breaches that it pays, the
+/// head's profile, and whether the top holds import-linter's contracts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Judged {
+    /// The head's commit.
+    pub commit: String,
+    /// Whether the head is the working tree's files over `commit`.
+    pub working: bool,
+    /// The base.
+    pub base: BaseAsked,
+    /// The configuration read, where one was.
+    pub configuration: Option<Configured>,
+    /// Each rule's judgement, in the order of the rules.
+    pub rules: Vec<Judgement>,
+    /// The new breaches, in the order of the rules and then of their
+    /// identities.
+    pub new: Vec<Finding>,
+    /// The owed breaches, in the order of their codes and then their
+    /// fingerprints.
+    pub owed: Vec<Finding>,
+    /// The base's breaches that the head pays, in the order of their codes
+    /// and then their fingerprints.
+    pub paid: Vec<Paid>,
+    /// The head's profile.
+    pub profile: Profile,
+    /// Whether the top holds import-linter's contracts, as `--compat` finds
+    /// them, and they read.
+    pub contracts: bool,
+}
+
+/// Why a check gives no answer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Unjudged {
+    /// The folder is refused as `profile` refuses it, or a revision of
+    /// `side` as `profile --at` refuses one.
+    Unanswered {
+        /// Why.
+        unanswered: Unanswered,
+        /// Which revision a refusal of a revision is of.
+        side: Side,
+    },
+    /// No base was named, and the history records no default branch for
+    /// its remote.
+    NoDefaultBase {
+        /// The folder asked of.
+        folder: String,
+        /// The remote.
+        remote: String,
+        /// The branches of the remote named `main`, `master` or `dev` that
+        /// the history holds, as git shows them.
+        branches: Vec<String>,
+    },
+    /// The base and the head share no commit, in a history that is whole.
+    NoMergeBase {
+        /// The folder asked of.
+        folder: String,
+        /// The base asked.
+        revision: String,
+    },
+    /// The top holds both an `ordy.toml` and a `[tool.ordy]` table.
+    TwoConfigurations {
+        /// The folder asked of.
+        folder: String,
+    },
+    /// The file that may hold the configuration, `ordy.toml` or
+    /// `pyproject.toml`, cannot be read for one: it is no TOML, holds
+    /// `tool.ordy` in another shape than a table, is a link left out, or,
+    /// `ordy.toml`, a folder.
+    InvalidConfiguration {
+        /// The file, by its path from the top.
+        file: String,
+        /// Why, in the reader's words.
+        why: String,
+    },
+    /// The configuration holds a key that this version does not know.
+    UnknownKey {
+        /// The file, by its path from the top.
+        file: String,
+        /// The first key, in the file's order.
+        key: String,
+    },
+    /// A file that the change adds or changes is not read whole.
+    UnreadChange {
+        /// The folder asked of.
+        folder: String,
+        /// Each such file, by its path, in the order of the paths.
+        files: Vec<String>,
+    },
+}
+
+impl Unjudged {
+    /// Returns the refusal of a folder or a revision of `side`.
+    pub(crate) const fn of(unanswered: Unanswered, side: Side) -> Self {
+        Self::Unanswered { unanswered, side }
+    }
+}

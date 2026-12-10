@@ -38,6 +38,23 @@ pub trait Projects {
         Ok(None)
     }
 
+    /// Returns the keys of the table that `file`, the bytes of a TOML
+    /// file, holds at the keys `at`, each table under the one before, the
+    /// file's own top where `at` is empty: each key as TOML gives its name,
+    /// in the order in which the file writes them; or none where the file
+    /// holds nothing there, or a value that is no table under a key before
+    /// the last. A reader that reads no TOML answers none.
+    ///
+    /// # Errors
+    ///
+    /// Why the file is invalid, as a text, as [`Projects::tool`] says; and,
+    /// where the last key holds a value that is no table, that value's
+    /// shape, as `` `tool.ordy` is an integer, not a table `` says it.
+    fn keys(&self, file: &[u8], at: &[&str]) -> Result<Option<Vec<String>>, String> {
+        let _ = (file, at);
+        Ok(None)
+    }
+
     /// Returns the number of what this reader gives, which moves with every
     /// change to the reading of some file: a graph kept from its readings
     /// is not this reader's where the number differs.

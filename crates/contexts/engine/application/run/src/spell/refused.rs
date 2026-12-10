@@ -3,9 +3,19 @@
 
 use formats::{Refusal, echo};
 
+use crate::check::{Side, Unjudged};
 use crate::compatible::Unchecked;
 use crate::engine::Unanswered;
 use crate::question::Posed;
+
+/// The option that names the revision of a profile, and the head of a check, as a refusal's `details.option` writes it.
+pub(crate) const AT: &str = "--at";
+
+/// The option that names the revision whose merge bases are a check's base.
+pub(crate) const BASE: &str = "--base";
+
+/// How many of the files of an `unread_change` its `details.files` names.
+const SHOWN_FILES: usize = 10;
 
 /// What a face is handed for a question that is not answered: the refusal, and the folder of the program's own finding that a next action may name.
 ///
@@ -32,6 +42,11 @@ pub struct Refused {
     /// wrote it, which a next action asks again of a name nearest to that
     /// set; nothing otherwise.
     pub posed: Option<Posed>,
+    /// Where a check names no base and the history records no default
+    /// branch, the branches of its remote named `main`, `master` or `dev`
+    /// that the history holds, as git shows them, which a next action
+    /// checks against; none otherwise.
+    pub offered: Vec<String>,
 }
 
 impl Refused {
@@ -46,18 +61,32 @@ impl Refused {
                 Refusal::invalid_contract_file(&echo(&file), &echo(&why))
             }
         };
+        Self::alone(refusal)
+    }
+
+    /// Returns `refusal`, with no folder, name or branch that a next action
+    /// may name.
+    const fn alone(refusal: Refusal) -> Self {
         Self {
             refusal,
             found: None,
             nearest: Vec::new(),
             posed: None,
+            offered: Vec::new(),
         }
     }
 
     /// Returns the refusal of a question of the folder `folder`, as it was
     /// asked, that has no answer as `unanswered` says, with the top that a
-    /// next action may name where the engine gave it resolved.
+    /// next action may name where the engine gave it resolved: a revision
+    /// refused is one that `--at` named.
     pub(crate) fn of(folder: &str, unanswered: Unanswered) -> Self {
+        Self::named(folder, unanswered, AT)
+    }
+
+    /// Returns the refusal of [`Refused::of`], a revision refused being one
+    /// that `option` named, or would have named.
+    pub(crate) fn named(folder: &str, unanswered: Unanswered, option: &str) -> Self {
         let folder = echo(folder);
         let (refusal, found) = match unanswered {
             Unanswered::NoSuchFolder { .. } => (Refusal::unknown_folder(&folder), None),
@@ -77,32 +106,73 @@ impl Refused {
                 let why = if twice { "twice" } else { "beneath" };
                 (Refusal::not_a_tree(&folder, &echo(&path), why), None)
             }
-            Unanswered::NoSuchRevision { revision, .. } => {
-                (Refusal::no_such_revision(&folder, &echo(&revision)), None)
-            }
-            Unanswered::ShallowHistory { revision, .. } => {
-                (Refusal::shallow_history(&folder, &echo(&revision)), None)
-            }
+            Unanswered::NoSuchRevision { revision, .. } => (
+                Refusal::no_such_revision(&folder, &echo(&revision), option),
+                None,
+            ),
+            Unanswered::ShallowHistory { revision, .. } => (
+                Refusal::shallow_history(&folder, &echo(&revision), option),
+                None,
+            ),
             Unanswered::MissingObjects { revision, path, .. } => {
                 let path = echo(path.as_deref().unwrap_or("."));
-                (Refusal::missing_objects(&folder, &revision, &path), None)
+                let refusal = Refusal::missing_objects(&folder, &revision, &path, option);
+                (refusal, None)
             }
             Unanswered::InvalidPath {
                 revision,
                 path,
                 why,
                 ..
-            } => (
-                Refusal::invalid_path(&folder, &revision, &echo(&path), &echo(&why)),
-                None,
-            ),
+            } => {
+                let (path, why) = (echo(&path), echo(&why));
+                let refusal = Refusal::invalid_path(&folder, &revision, &path, &why, option);
+                (refusal, None)
+            }
             Unanswered::Unbuilt { why, .. } => (Refusal::unbuilt_graph(&folder, &echo(&why)), None),
         };
         Self {
-            refusal,
             found,
-            nearest: Vec::new(),
-            posed: None,
+            ..Self::alone(refusal)
         }
+    }
+
+    /// Returns the refusal of a check in the native reading of the folder
+    /// `folder`, as it was asked: a revision refused names the option of
+    /// its side; a check with no base and no default branch offers the
+    /// branches that the history holds.
+    pub(crate) fn unjudged(folder: &str, unjudged: Unjudged) -> Self {
+        let refusal = match unjudged {
+            Unjudged::Unanswered { unanswered, side } => {
+                let option = match side {
+                    Side::Head => AT,
+                    Side::Base => BASE,
+                };
+                return Self::named(folder, unanswered, option);
+            }
+            Unjudged::NoDefaultBase {
+                remote, branches, ..
+            } => {
+                let refusal = Refusal::no_default_base(&echo(folder), &echo(&remote));
+                return Self {
+                    offered: branches,
+                    ..Self::alone(refusal)
+                };
+            }
+            Unjudged::NoMergeBase { revision, .. } => {
+                Refusal::no_merge_base(&echo(folder), &echo(&revision), BASE)
+            }
+            Unjudged::TwoConfigurations { .. } => Refusal::two_configurations(&echo(folder)),
+            Unjudged::InvalidConfiguration { file, why } => {
+                Refusal::invalid_configuration(&echo(&file), &echo(&why))
+            }
+            Unjudged::UnknownKey { file, key } => Refusal::unknown_key(&echo(&file), &echo(&key)),
+            Unjudged::UnreadChange { files, .. } => {
+                let shown: Vec<&str> = files.iter().take(SHOWN_FILES).map(String::as_str).collect();
+                let count = files.len().to_string();
+                Refusal::unread_change(&echo(folder), &shown.join(", "), &count)
+            }
+        };
+        Self::alone(refusal)
     }
 }

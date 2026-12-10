@@ -564,7 +564,7 @@ result:
             - left_out
             - cut_at_bound
         LeftOut:
-          description: What the tree holds and the codebase leaves out: the links that are left out, each at a path at which it stands, with why, its nested trees, and its files whose name ends in `.py` and whose path is no text.
+          description: What the tree holds and the codebase leaves out: the links that are left out, each at a path at which it stands, with why, its nested trees, its environments, and its files whose name ends in `.py` and whose path is no text.
           type: object
           properties:
             links:
@@ -605,11 +605,14 @@ result:
                 - links
             nested:
               $ref: #/$defs/Entries
+            environments:
+              $ref: #/$defs/Entries
             not_text:
               $ref: #/$defs/Entries
           required:
             - links
             - nested
+            - environments
             - not_text
         Entries:
           description: Entries of the tree that the codebase leaves out: how many are named, how many there are, and the first of them in the order of their written paths.
@@ -724,12 +727,12 @@ result:
         reason: no_such_revision
         code: not_found
         exit_class: 3
-        fix: Name a revision that the history holds, as git names it: a branch, a tag, an id or one of their ancestors.
+        fix: Name a revision that the history holds, as git names it: a branch, a tag, an id or one of their ancestors; on a repository with no commit, commit first.
       -
         reason: shallow_history
         code: not_found
         exit_class: 3
-        fix: Fetch the history back to the revision, the whole of it with `git fetch --unshallow` or as far as it with `git fetch --deepen=<n>`, or check the name.
+        fix: Fetch the whole history: `git fetch --unshallow`, or in GitHub Actions `actions/checkout` with `fetch-depth: 0`. On a pull request's test merge, check against its first parent instead: `--base HEAD^1` needs only `fetch-depth: 2`. Or check the name.
       -
         reason: missing_objects
         code: generic

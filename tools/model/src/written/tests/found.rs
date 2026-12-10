@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests of which entries of a tree are the codebase's files, and of how its roots are found, each against a statement of section 1 of `docs/spec/graph.md`.
+//! The tests of which entries of a tree are the codebase's files, and of how its roots are found, each against a statement of section 1 of `docs/spec/graph.md`; and, in `environments.rs`, the environments left out (1.80).
 
 use crate::written::{
     Dropped, Entry, Left, NotThrough, Passed, Project, Root, Source, Stands, States, TOP, Unfound,
@@ -7,6 +7,8 @@ use crate::written::{
 };
 
 use super::{Lists, itself, lists, owned, project, stated};
+
+mod environments;
 
 /// Returns the root `folder`, given.
 fn given(folder: &str) -> Root {

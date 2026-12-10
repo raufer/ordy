@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use super::asked::Asked;
 use super::port::Engine;
+use crate::check::{Judged, Unjudged};
 use crate::compatible::{Checked, Unchecked};
 use crate::profile::Profile;
 use crate::question::{Chain, Members, Question, Unanswered, Unasked};
@@ -32,7 +33,12 @@ pub struct InMemory {
     chains: BTreeMap<(String, Question), Result<Chain, Unasked>>,
     members: BTreeMap<(String, Of, Question), Result<Members, Unasked>>,
     checks: BTreeMap<(String, Option<String>), Result<Checked, Unchecked>>,
+    judged: BTreeMap<Judging, Result<Judged, Unjudged>>,
 }
+
+/// What a check in the native reading is asked of: the folder, the head's
+/// revision where one is named, and the base where one is named.
+type Judging = (String, Option<String>, Option<String>);
 
 impl InMemory {
     /// Returns an engine that holds no folder.
@@ -44,7 +50,27 @@ impl InMemory {
             chains: BTreeMap::new(),
             members: BTreeMap::new(),
             checks: BTreeMap::new(),
+            judged: BTreeMap::new(),
         }
+    }
+
+    /// Returns the engine, which answers the check in the native reading of
+    /// the folder `folder`, at the head that `at` names and against the
+    /// base that `base` names, with `answer`.
+    #[must_use]
+    pub fn with_judged(
+        mut self,
+        folder: impl Into<String>,
+        (at, base): (Option<&str>, Option<&str>),
+        answer: Result<Judged, Unjudged>,
+    ) -> Self {
+        let asked = (
+            folder.into(),
+            at.map(str::to_owned),
+            base.map(str::to_owned),
+        );
+        self.judged.insert(asked, answer);
+        self
     }
 
     /// Returns the engine with `profile` as the profile of the graph under `folder`, in place of what stood there.
@@ -187,6 +213,23 @@ impl Engine for InMemory {
                 .cloned()
                 .unwrap_or_else(|| absent(asked));
             Err(unanswered.into())
+        })
+    }
+
+    fn judge(&self, asked: &Asked, base: Option<&str>) -> Result<Judged, Unjudged> {
+        let key = (
+            asked.folder().to_owned(),
+            asked.revision().map(str::to_owned),
+            base.map(str::to_owned),
+        );
+        self.judged.get(&key).cloned().unwrap_or_else(|| {
+            let unanswered = self
+                .answers
+                .get(asked.folder())
+                .and_then(|answer| answer.as_ref().err())
+                .cloned()
+                .unwrap_or_else(|| absent(asked));
+            Err(Unjudged::of(unanswered, crate::check::Side::Head))
         })
     }
 }

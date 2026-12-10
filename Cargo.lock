@@ -1690,6 +1690,7 @@ dependencies = [
  "ordy-project-files",
  "ordy-run",
  "ordy-tree-git",
+ "toml",
 ]
 
 [[package]]
@@ -1840,6 +1841,7 @@ dependencies = [
  "ordy-parse-ruff",
  "ordy-ports",
  "ordy-ports-suite",
+ "ordy-rules",
  "ordy-spelling",
  "peak_alloc",
 ]

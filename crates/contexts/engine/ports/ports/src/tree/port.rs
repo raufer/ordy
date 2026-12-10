@@ -279,4 +279,97 @@ pub trait Revisions {
     /// a path that no checkout can hold;
     /// [`TreeError::Unreadable`], when the history cannot be read.
     fn tree(&self, name: &str) -> Result<Self::Tree, TreeError>;
+
+    /// Returns the history's own id of the commit that `name` names, as
+    /// [`Revisions::tree`] resolves a name: `HEAD` names the commit that
+    /// the current branch, or a detached head, stands at.
+    ///
+    /// By default the history names no commit, so a whole one refuses
+    /// every name.
+    ///
+    /// # Errors
+    ///
+    /// [`TreeError::NoSuchRevision`] and [`TreeError::Shallow`], as
+    /// [`Revisions::tree`] gives them, a repository whose `HEAD` names no
+    /// commit yet among them; [`TreeError::Unreadable`], when the history
+    /// cannot be read.
+    fn commit(&self, name: &str) -> Result<String, TreeError> {
+        Err(TreeError::NoSuchRevision {
+            revision: name.to_owned(),
+        })
+    }
+
+    /// Returns each merge base of the commits that `one` and `other` name,
+    /// by the history's ids, in the order of the ids: each commit that both
+    /// reach through their parents, itself among them, that no other such
+    /// commit reaches, as `git merge-base --all` gives them. None where the
+    /// two share no commit that the history holds, whether the history is
+    /// whole or cut ([`Revisions::is_cut`]).
+    ///
+    /// By default the history holds no commit, as [`Revisions::commit`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Revisions::commit`], of either name.
+    fn merge_bases(&self, one: &str, other: &str) -> Result<Vec<String>, TreeError> {
+        self.commit(one)?;
+        self.commit(other)?;
+        Ok(Vec::new())
+    }
+
+    /// Returns whether the history is cut, as a shallow clone's is: a commit
+    /// that it holds may have parents that it does not.
+    ///
+    /// By default it is whole.
+    fn is_cut(&self) -> bool {
+        false
+    }
+
+    /// Returns the default branch of the history's remote, the remote of the
+    /// current branch's upstream where it has one and `origin` otherwise: the
+    /// branch that `refs/remotes/<remote>/HEAD` names, or what the history
+    /// holds of that remote where that name is absent.
+    ///
+    /// By default the history records no remote: the default branch of
+    /// `origin` is absent, and no branch of it is held.
+    ///
+    /// # Errors
+    ///
+    /// [`TreeError::Unreadable`], when the history cannot be read.
+    fn default_base(&self) -> Result<DefaultBase, TreeError> {
+        Ok(DefaultBase::Absent {
+            remote: ORIGIN.to_owned(),
+            branches: Vec::new(),
+        })
+    }
 }
+
+/// The remote that a history's default branch is looked for under, where
+/// the current branch has no upstream.
+pub const ORIGIN: &str = "origin";
+
+/// What a history records of its remote's default branch
+/// ([`Revisions::default_base`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DefaultBase {
+    /// `refs/remotes/<remote>/HEAD` names a branch.
+    Found {
+        /// The name that resolves to it, as [`Revisions::commit`] takes a
+        /// name.
+        name: String,
+        /// The branch, as git shows it, such as `origin/main`.
+        shown: String,
+    },
+    /// The history holds no such name.
+    Absent {
+        /// The remote whose default branch was looked for.
+        remote: String,
+        /// The branches of that remote named `main`, `master` or `dev`
+        /// that the history holds, as git shows them, in that order.
+        branches: Vec<String>,
+    },
+}
+
+/// The names of a remote's branches that a check offers as a base where
+/// the remote records no default branch, in the order offered.
+pub const OFFERED: [&str; 3] = ["main", "master", "dev"];

@@ -191,7 +191,7 @@
       "fix": "Give the option once, with its value after it or after `=`, as the command's description says.",
       "details": {
         "option": "The option, as the command's template writes it.",
-        "why": "Which it is: `twice`, or `no_value`."
+        "why": "Which it is: `twice`; `no_value`; or `reading`, an option that the reading chosen by `--compat`, or by its absence, does not take."
       }
     },
     {
@@ -238,20 +238,22 @@
       "name": "no_such_revision",
       "code": "not_found",
       "message": "The repository's history holds no revision of this name.",
-      "fix": "Name a revision that the history holds, as git names it: a branch, a tag, an id or one of their ancestors.",
+      "fix": "Name a revision that the history holds, as git names it: a branch, a tag, an id or one of their ancestors; on a repository with no commit, commit first.",
       "details": {
         "folder": "The path that was asked about, as it was given.",
-        "revision": "The name of the revision, as it was given."
+        "revision": "The name of the revision, as it was given, or as the program named it where none was given.",
+        "option": "The option that named the revision, `--at` for the revision asked at or `--base` for the base, as the command's template writes it."
       }
     },
     {
       "name": "shallow_history",
       "code": "not_found",
       "message": "The repository's history is cut, as a shallow clone's is, and holds no revision of this name.",
-      "fix": "Fetch the history back to the revision, the whole of it with `git fetch --unshallow` or as far as it with `git fetch --deepen=<n>`, or check the name.",
+      "fix": "Fetch the whole history: `git fetch --unshallow`, or in GitHub Actions `actions/checkout` with `fetch-depth: 0`. On a pull request's test merge, check against its first parent instead: `--base HEAD^1` needs only `fetch-depth: 2`. Or check the name.",
       "details": {
         "folder": "The path that was asked about, as it was given.",
-        "revision": "The name of the revision, as it was given."
+        "revision": "The name of the revision, as it was given, or as the program named it where none was given.",
+        "option": "The option that named the revision, `--at` for the revision asked at or `--base` for the base, as the command's template writes it."
       }
     },
     {
@@ -262,19 +264,42 @@
       "details": {
         "folder": "The path that was asked about, as it was given.",
         "revision": "The history's own id of the revision.",
-        "path": "The path whose object the repository does not hold, `.` for the revision's top; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits, and a backslash as two."
+        "path": "The path whose object the repository does not hold, `.` for the revision's top; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits, and a backslash as two.",
+        "option": "The option that named the revision, `--at` for the revision asked at or `--base` for the base, as the command's template writes it."
       }
     },
     {
       "name": "invalid_path",
       "code": "invalid_input",
-      "message": "The revision records a path that no checkout can hold.",
+      "message": "The revision records a path that the program refuses to read, because some checkout of git refuses it.",
       "fix": "Name another revision, one whose every path git can check out.",
       "details": {
         "folder": "The path that was asked about, as it was given.",
         "revision": "The history's own id of the revision.",
-        "path": "The path that no checkout can hold, from the revision's top; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits, and a backslash as two.",
-        "why": "Why no checkout can hold it, as the program says it."
+        "path": "The path that the program refuses to read, from the revision's top; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits, and a backslash as two.",
+        "why": "Why some checkout refuses it, as the program says it.",
+        "option": "The option that named the revision, `--at` for the revision asked at or `--base` for the base, as the command's template writes it."
+      }
+    },
+    {
+      "name": "no_default_base",
+      "code": "not_found",
+      "message": "No base was named, and the history records no default branch for its remote.",
+      "fix": "Name the base, as `--base origin/main` does; in CI, fetch it first: `actions/checkout` with `fetch-depth: 0`, or `--base HEAD^1` on a pull request's test merge with `fetch-depth: 2`.",
+      "details": {
+        "folder": "The path that was asked about, as it was given.",
+        "remote": "The remote whose default branch was looked for: the current branch's upstream remote, or `origin`."
+      }
+    },
+    {
+      "name": "no_merge_base",
+      "code": "not_found",
+      "message": "The base and the head share no commit, and the history is whole.",
+      "fix": "Name a base that shares history with the head.",
+      "details": {
+        "folder": "The path that was asked about, as it was given.",
+        "revision": "The name of the revision, as it was given, or as the program named it where none was given.",
+        "option": "The option that named the revision, `--at` for the revision asked at or `--base` for the base, as the command's template writes it."
       }
     },
     {
@@ -298,12 +323,43 @@
       }
     },
     {
-      "name": "no_reading",
-      "code": "usage",
-      "message": "No reading of the contracts was chosen.",
-      "fix": "Give `--compat` to check the contracts as import-linter 2.15 judges them: this version has no other reading.",
+      "name": "two_configurations",
+      "code": "invalid_input",
+      "message": "The top of the repository holds two configurations: an `ordy.toml` and a `[tool.ordy]` table in `pyproject.toml`.",
+      "fix": "Keep one of the two: remove `ordy.toml`, or the `[tool.ordy]` table of `pyproject.toml`.",
       "details": {
-        "option": "The option that chooses the reading, `--compat`."
+        "folder": "The path that was asked about, as it was given."
+      }
+    },
+    {
+      "name": "invalid_configuration",
+      "code": "invalid_input",
+      "message": "The file at `file`, `ordy.toml` or the project's file `pyproject.toml` that may hold a `[tool.ordy]` table, cannot be read for a configuration.",
+      "fix": "Mend the file as `why` says, and check again.",
+      "details": {
+        "file": "The configuration's file, by its path from the repository's top.",
+        "why": "Why it does not read, as the reader of TOML says it."
+      }
+    },
+    {
+      "name": "unknown_key",
+      "code": "invalid_input",
+      "message": "The configuration holds a key that this version does not know.",
+      "fix": "Remove the key: this version reads no key, and an empty configuration holds the two default rules.",
+      "details": {
+        "file": "The configuration's file, by its path from the repository's top.",
+        "key": "The first key of the configuration in the order of keys, as the file writes it."
+      }
+    },
+    {
+      "name": "unread_change",
+      "code": "invalid_input",
+      "message": "A file that the change added or changed was not read whole, so the graph may lack its imports.",
+      "fix": "Mend each file that `files` names so that it is read whole: UTF-8 text that Python's grammar reads, within the caps; and check again.",
+      "details": {
+        "folder": "The path that was asked about, as it was given.",
+        "files": "The first ten such files by their paths from the top, in the order of the paths, joined by `, `; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits, and a backslash as two.",
+        "count": "How many such files there are, in digits."
       }
     }
   ]

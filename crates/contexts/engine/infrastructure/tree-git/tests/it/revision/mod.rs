@@ -3,12 +3,16 @@
 //! no checkout: `held.rs` what it holds, whatever stands on disk, and by
 //! which ids; `named.rs` how a name is read through tags and with no
 //! replacement; `odd.rs` the names that git records and no checkout of
-//! every system can hold, and those that it refuses; `refused.rs` the
+//! every system can hold, and those that it refuses; `guarded.rs` those
+//! that the program's own list refuses beyond what git refuses on every
+//! machine; `merged.rs` the commits that a check is asked between; `refused.rs` the
 //! histories that are cut, the names that name nothing and the objects
 //! that a repository does not hold. `objects.rs` writes the objects that
 //! `git` itself would not.
 
+mod guarded;
 mod held;
+mod merged;
 mod named;
 mod objects;
 mod odd;

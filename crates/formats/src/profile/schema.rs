@@ -335,7 +335,7 @@ pub fn profile_schema() -> Value {
             ),
             "Unread": unread(),
             "LeftOut": {
-                "description": "What the tree holds and the codebase leaves out: the links that are left out, each at a path at which it stands, with why, its nested trees, and its files whose name ends in `.py` and whose path is no text.",
+                "description": "What the tree holds and the codebase leaves out: the links that are left out, each at a path at which it stands, with why, its nested trees, its environments, and its files whose name ends in `.py` and whose path is no text.",
                 "type": "object",
                 "properties": {
                     "links": bounded(
@@ -344,9 +344,10 @@ pub fn profile_schema() -> Value {
                         &left_link()
                     ),
                     "nested": { "$ref": "#/$defs/Entries" },
+                    "environments": { "$ref": "#/$defs/Entries" },
                     "not_text": { "$ref": "#/$defs/Entries" }
                 },
-                "required": ["links", "nested", "not_text"]
+                "required": ["links", "nested", "environments", "not_text"]
             },
             "Entries": listed(
                 "Entries of the tree that the codebase leaves out: how many are named, how many there are, and the first of them in the order of their written paths.",

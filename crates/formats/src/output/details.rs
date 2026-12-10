@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The keys of the details of a refusal whose reason a leaf's own parts give: its options, its sets, its revision, its base, its file of contracts, its configuration and the change that it checks.
+
+use super::reason::Reason;
+
+/// The key of the folder asked about, which most refusals carry.
+const FOLDER: (&str, &str) = ("folder", "The path that was asked about, as it was given.");
+
+/// The keys of the details of `invalid_selector`.
+const OF_A_SELECTOR: &[(&str, &str)] = &[
+    (
+        "option",
+        "Where the selector was given, as the command's template writes it.",
+    ),
+    (
+        "at",
+        "The byte of the selector at which it is refused, counted from 0.",
+    ),
+    ("why", "Why it does not read."),
+];
+
+/// The key of the option that named the revision that a refusal is of.
+const OPTION: (&str, &str) = (
+    "option",
+    "The option that named the revision, `--at` for the revision asked at or `--base` for the base, as the command's template writes it.",
+);
+
+/// The keys of the details of `no_such_revision`, `shallow_history` and `no_merge_base`.
+const OF_A_NAME: &[(&str, &str)] = &[
+    FOLDER,
+    (
+        "revision",
+        "The name of the revision, as it was given, or as the program named it where none was given.",
+    ),
+    OPTION,
+];
+
+/// The keys of the details of `missing_objects`.
+const OF_AN_OBJECT: &[(&str, &str)] = &[
+    FOLDER,
+    ("revision", "The history's own id of the revision."),
+    (
+        "path",
+        "The path whose object the repository does not hold, `.` for the revision's top; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits, and a backslash as two.",
+    ),
+    OPTION,
+];
+
+/// The keys of the details of `invalid_path`.
+const OF_A_PATH: &[(&str, &str)] = &[
+    FOLDER,
+    ("revision", "The history's own id of the revision."),
+    (
+        "path",
+        "The path that the program refuses to read, from the revision's top; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits, and a backslash as two.",
+    ),
+    (
+        "why",
+        "Why some checkout refuses it, as the program says it.",
+    ),
+    OPTION,
+];
+
+/// The keys of the details of `no_default_base`.
+const OF_A_DEFAULT_BASE: &[(&str, &str)] = &[
+    FOLDER,
+    (
+        "remote",
+        "The remote whose default branch was looked for: the current branch's upstream remote, or `origin`.",
+    ),
+];
+
+/// The keys of the details of `no_contract_file`.
+const OF_NO_CONTRACT_FILE: &[(&str, &str)] = &[
+    ("folder", "The path that was asked about, as it was given."),
+    (
+        "file",
+        "The file that `--config` named, as it was given, or the files looked for, one space apart, in the order looked for.",
+    ),
+];
+
+/// The keys of the details of `invalid_contract_file`.
+const OF_A_CONTRACT_FILE: &[(&str, &str)] = &[
+    (
+        "file",
+        "The file of contracts, by its path from the repository's top.",
+    ),
+    (
+        "why",
+        "Why it does not read, in import-linter's words where it has them.",
+    ),
+];
+
+/// The keys of the details of `invalid_configuration`.
+const OF_A_CONFIGURATION: &[(&str, &str)] = &[
+    (
+        "file",
+        "The configuration's file, by its path from the repository's top.",
+    ),
+    (
+        "why",
+        "Why it does not read, as the reader of TOML says it.",
+    ),
+];
+
+/// The keys of the details of `unknown_key`.
+const OF_A_KEY: &[(&str, &str)] = &[
+    (
+        "file",
+        "The configuration's file, by its path from the repository's top.",
+    ),
+    (
+        "key",
+        "The first key of the configuration in the order of keys, as the file writes it.",
+    ),
+];
+
+/// The keys of the details of `unread_change`.
+const OF_A_CHANGE: &[(&str, &str)] = &[
+    FOLDER,
+    (
+        "files",
+        "The first ten such files by their paths from the top, in the order of the paths, joined by `, `; a byte that is no UTF-8 is written as `\\x` and its two hexadecimal digits, and a backslash as two.",
+    ),
+    ("count", "How many such files there are, in digits."),
+];
+
+impl Reason {
+    /// Returns the keys of the details of a refusal for a reason that a leaf's own parts give: its options, its sets, its revision and its file of contracts.
+    pub(super) const fn asked_details(self) -> &'static [(&'static str, &'static str)] {
+        match self {
+            Self::InvalidOptionUse => &[
+                ("option", "The option, as the command's template writes it."),
+                (
+                    "why",
+                    "Which it is: `twice`; `no_value`; or `reading`, an option that the reading chosen by `--compat`, or by its absence, does not take.",
+                ),
+            ],
+            Self::MissingOption => &[(
+                "option",
+                "What is missing, as the command's template writes it: `<from>`, `<to>` or `--to`.",
+            )],
+            Self::InvalidPoint => &[
+                ("option", "The option, `--when`."),
+                ("value", "The value, as it was given."),
+            ],
+            Self::InvalidSelector => OF_A_SELECTOR,
+            Self::NamesNothing => &[
+                (
+                    "option",
+                    "Where the set was given, as the command's template writes it.",
+                ),
+                ("selector", "The set's canonical form."),
+            ],
+            Self::NoSuchRevision | Self::ShallowHistory | Self::NoMergeBase => OF_A_NAME,
+            Self::NoDefaultBase => OF_A_DEFAULT_BASE,
+            Self::MissingObjects => OF_AN_OBJECT,
+            Self::InvalidPath => OF_A_PATH,
+            Self::NoContractFile => OF_NO_CONTRACT_FILE,
+            Self::InvalidContractFile => OF_A_CONTRACT_FILE,
+            Self::TwoConfigurations => &[FOLDER],
+            Self::InvalidConfiguration => OF_A_CONFIGURATION,
+            Self::UnknownKey => OF_A_KEY,
+            Self::UnreadChange => OF_A_CHANGE,
+            Self::UnknownCommand
+            | Self::UnknownOption
+            | Self::UnknownName
+            | Self::InvalidSetting
+            | Self::InvalidWord
+            | Self::UnknownFolder
+            | Self::NoRepository
+            | Self::InsideRepository
+            | Self::BareRepository
+            | Self::UnreadableFolder
+            | Self::NotATree
+            | Self::UnbuiltGraph => &[],
+        }
+    }
+}

@@ -3,6 +3,8 @@
 
 use std::fmt;
 
+use ports::TreeError;
+
 /// Names why a question has no answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unanswered {
@@ -163,3 +165,48 @@ impl fmt::Display for Unanswered {
 }
 
 impl std::error::Error for Unanswered {}
+
+/// Returns why the question of the graph under `folder` has no answer, when its tree refused as `refused` says.
+pub(crate) fn unanswered(folder: &str, refused: TreeError) -> Unanswered {
+    let folder = folder.to_owned();
+    match refused {
+        TreeError::NoSuchFolder { .. } | TreeError::NotAFolder { .. } => {
+            Unanswered::NoSuchFolder { folder }
+        }
+        TreeError::NoRepository { .. } => Unanswered::NoRepository { folder },
+        TreeError::InsideRepository { top, resolved, .. } => Unanswered::InsideRepository {
+            folder,
+            top,
+            resolved,
+        },
+        TreeError::NoWorkingTree { .. } => Unanswered::BareRepository { folder },
+        TreeError::Unreadable { what, why } => Unanswered::Unreadable {
+            folder,
+            why: format!("{what}: {why}"),
+        },
+        TreeError::NoSuchRevision { revision } => Unanswered::NoSuchRevision { folder, revision },
+        TreeError::Shallow { revision } => Unanswered::ShallowHistory { folder, revision },
+        TreeError::MissingObjects { revision, path } => Unanswered::MissingObjects {
+            folder,
+            revision,
+            path: path.map(|path| path.to_string()),
+        },
+        TreeError::InvalidPath {
+            revision,
+            path,
+            why,
+        } => Unanswered::InvalidPath {
+            folder,
+            revision,
+            path,
+            why,
+        },
+        refused @ (TreeError::Outside { .. }
+        | TreeError::NoSuchFile { .. }
+        | TreeError::NotAFile { .. }
+        | TreeError::Beneath { .. }) => Unanswered::Unreadable {
+            folder,
+            why: refused.to_string(),
+        },
+    }
+}

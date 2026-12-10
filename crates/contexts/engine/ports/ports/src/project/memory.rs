@@ -26,7 +26,16 @@ pub struct MemoryProjects {
     /// The tables given for each file, by the content id of its bytes,
     /// each by its tool's name.
     tools: BTreeMap<ContentId, BTreeMap<String, Tool>>,
+    /// The keys given for each file, by the content id of its bytes, each
+    /// by the keys of its table: none where no table stands there, or why
+    /// the file is invalid.
+    keys: BTreeMap<ContentId, KeysOf>,
 }
+
+/// What a file holds for the keys of its tables, by the keys of each
+/// table: its keys in order, none where no table stands there, or why the
+/// file is invalid, as [`Projects::keys`] answers.
+type KeysOf = BTreeMap<Vec<String>, Result<Option<Vec<String>>, String>>;
 
 impl MemoryProjects {
     /// Returns a form that reads every file as stating nothing.
@@ -36,6 +45,7 @@ impl MemoryProjects {
             given: BTreeMap::new(),
             reader: 0,
             tools: BTreeMap::new(),
+            keys: BTreeMap::new(),
         }
     }
 
@@ -67,6 +77,26 @@ impl MemoryProjects {
     }
 }
 
+impl MemoryProjects {
+    /// Returns the form with `keys` as what the file of `bytes` answers for
+    /// the keys of its table at `at`, as [`Projects::keys`] answers: a table
+    /// that the test gave nothing for stands nowhere.
+    #[must_use]
+    pub fn with_keys(
+        mut self,
+        bytes: &[u8],
+        at: &[&str],
+        keys: Result<Option<Vec<String>>, String>,
+    ) -> Self {
+        let at = at.iter().map(|key| (*key).to_owned()).collect();
+        self.keys
+            .entry(ContentId::of(bytes))
+            .or_default()
+            .insert(at, keys);
+        self
+    }
+}
+
 impl Projects for MemoryProjects {
     fn reading(&self, _: &str, file: &[u8], _: &[String], _: &[Beside]) -> Reading {
         if let Err(refused) = std::str::from_utf8(file) {
@@ -93,6 +123,21 @@ impl Projects for MemoryProjects {
             .get(&ContentId::of(file))
             .and_then(|tools| tools.get(name))
             .cloned())
+    }
+
+    fn keys(&self, file: &[u8], at: &[&str]) -> Result<Option<Vec<String>>, String> {
+        if let Err(refused) = std::str::from_utf8(file) {
+            return Err(format!(
+                "the file is not UTF-8 from its byte at offset {}",
+                refused.valid_up_to()
+            ));
+        }
+        let at: Vec<String> = at.iter().map(|key| (*key).to_owned()).collect();
+        self.keys
+            .get(&ContentId::of(file))
+            .and_then(|tables| tables.get(&at))
+            .cloned()
+            .unwrap_or(Ok(None))
     }
 
     fn reader(&self) -> u32 {

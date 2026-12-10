@@ -1,0 +1,181 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The parts of a record that a check writes beside its rules and its findings: the base and where it came from, the configuration read, each rule's counts and the missing imports that it left undecided, the owed and paid breaches bounded, and the head's profile in a few lines.
+
+use crate::{Bounded, Cycles, Files, Listed, Missing, UsedRoot};
+
+/// How many owed findings, paid breaches and installers a record names at most: it counts the rest.
+pub const SHOWN: usize = 20;
+
+/// The base that a run compared its head with: the name asked, where it came from, each merge base and whether the history is cut (section 2 of `docs/spec/record.md`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Base {
+    /// The revision whose merge bases with the head are the base, as it was asked, or as the program named the remote's default branch.
+    pub asked: String,
+    /// Where that revision came from.
+    pub from: BaseFrom,
+    /// The id of each merge base, in the order of the ids: one at least.
+    pub commits: Vec<String>,
+    /// Whether the repository's history is cut, as a shallow clone's is.
+    pub shallow: bool,
+}
+
+/// Where the revision of a base came from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BaseFrom {
+    /// The caller named it.
+    Option,
+    /// It is the default branch of the history's remote.
+    Default,
+}
+
+impl BaseFrom {
+    /// Every word, in order.
+    pub const ALL: [Self; 2] = [Self::Option, Self::Default];
+
+    /// Returns the word that a record spells it as.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Option => "option",
+            Self::Default => "default",
+        }
+    }
+
+    /// Returns the member that a record spells `name`, or `None`.
+    #[must_use]
+    pub fn named(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|from| from.name() == name)
+    }
+}
+
+/// The configuration that a run read: its file, and the table of it, where the configuration is one table of a file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Configuration {
+    /// The file, by its path from the repository's top.
+    pub file: String,
+    /// The table, where the configuration is one table of the file, as `tool.ordy` of `pyproject.toml`.
+    pub table: Option<String>,
+}
+
+/// How many breaches of one standing a rule has: certain and possible.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Split {
+    /// How many are certain.
+    pub certain: u64,
+    /// How many are possible.
+    pub possible: u64,
+}
+
+impl Split {
+    /// Returns how many there are in all.
+    #[must_use]
+    pub const fn total(self) -> u64 {
+        self.certain.saturating_add(self.possible)
+    }
+}
+
+/// A rule's breaches against the base, counted: the head's new and owed ones, and the base's that the head pays.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Counts {
+    /// The head's new breaches.
+    pub new: Split,
+    /// The head's owed breaches.
+    pub owed: Split,
+    /// The base's breaches that the head pays.
+    pub paid: Split,
+}
+
+/// The missing imports of a rule's subject that the rule leaves undecided, each counted once in `total` and under each reason that holds of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Undecided {
+    /// How many missing imports are left undecided.
+    pub total: u64,
+    /// How many have a file on their way that reaches a file that installs names.
+    pub installed: u64,
+    /// How many are caught.
+    pub caught: u64,
+    /// How many are looked up in a module.
+    pub in_a_module: u64,
+    /// How many stand in a file with no module name.
+    pub no_module_name: u64,
+    /// The files of the head that install names, in the order of their paths.
+    pub installers: Shown<String>,
+}
+
+/// A breach of the base that the head pays, by its identity.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Paid {
+    /// The id of the rule that the breach broke.
+    pub code: String,
+    /// With `code`, the breach's identity.
+    pub fingerprint: Vec<String>,
+}
+
+/// How many items a part of a record counts, and the first of them, [`SHOWN`] at most, in the part's order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shown<T> {
+    total: u64,
+    items: Vec<T>,
+}
+
+impl<T> Shown<T> {
+    /// Returns the part that counts each of `items`, given in the part's order, and names the first [`SHOWN`] of them.
+    #[must_use]
+    pub fn of(items: Vec<T>) -> Self {
+        let total = u64::try_from(items.len()).unwrap_or(u64::MAX);
+        Self {
+            total,
+            items: items.into_iter().take(SHOWN).collect(),
+        }
+    }
+
+    /// Returns the part as a record carried it, or `None` where it does not name exactly its first `count` items, the lesser of `total` and [`SHOWN`].
+    pub(crate) fn read(count: u64, total: u64, items: Vec<T>) -> Option<Self> {
+        let named = u64::try_from(items.len()).ok()?;
+        let bound = u64::try_from(SHOWN).ok()?;
+        (named == count && count == total.min(bound)).then_some(Self { total, items })
+    }
+
+    /// Returns how many items the part counts in all.
+    #[must_use]
+    pub const fn total(&self) -> u64 {
+        self.total
+    }
+
+    /// Returns the items that the part names.
+    #[must_use]
+    pub fn items(&self) -> &[T] {
+        &self.items
+    }
+
+    /// Returns how many items the part names.
+    #[must_use]
+    pub fn count(&self) -> u64 {
+        u64::try_from(self.items.len()).unwrap_or(u64::MAX)
+    }
+
+    /// Returns whether the part counts more items than it names.
+    #[must_use]
+    pub fn truncated(&self) -> bool {
+        self.total > self.count()
+    }
+}
+
+/// The head's profile in a few lines, each part in the shape that it has in a profile (1.6 of `docs/spec/profile.md`'s fields).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Lines {
+    /// How many files of each kind the graph holds.
+    pub files: Files,
+    /// The graph's cycles at import.
+    pub cycles: Cycles,
+    /// The codebase's missing imports, counted two ways.
+    pub missing: Missing,
+    /// The roots that the graph was read under.
+    pub roots: Bounded<UsedRoot>,
+    /// The files that are not admitted.
+    pub not_admitted: Listed,
+    /// The capped files.
+    pub capped: Listed,
+    /// The environments, whose files are not read.
+    pub environments: Listed,
+}

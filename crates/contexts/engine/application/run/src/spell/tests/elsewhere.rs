@@ -2,6 +2,7 @@
 //! The folder of a refusal: the one that was asked of, and never a path that the engine knows the folder by.
 
 use super::AT;
+use crate::check::{Judged, Side, Unjudged};
 use crate::compatible::{Checked, Unchecked};
 use crate::engine::{Asked, Engine, Unanswered};
 use crate::profile::Profile;
@@ -39,6 +40,10 @@ impl Engine for Elsewhere {
 
     fn check(&self, _: &Asked, _: Option<&str>) -> Result<Checked, Unchecked> {
         Err(Self::unknown().into())
+    }
+
+    fn judge(&self, _: &Asked, _: Option<&str>) -> Result<Judged, Unjudged> {
+        Err(Unjudged::of(Self::unknown(), Side::Head))
     }
 }
 

@@ -1,0 +1,248 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The configuration of a check at the top alone, read through a link as the tree reads one, its refusals, and the next action that the top's contracts allow (3.2 to 3.9 and 4.5 of `docs/spec/check.md`).
+
+use ports::{MemoryProjects, Revision, TreePath};
+
+use super::{Checking, FOLDER, engine, engine_of, history, judged, tree};
+use crate::check::{Configured, Judged, Unjudged};
+
+/// A package of one file, beside which each test sets its configuration.
+const CODE: [(&str, &str); 2] = [("shop/__init__.py", ""), ("shop/a.py", "x = 1\n")];
+
+/// The bytes of a `pyproject.toml` with an empty `[tool.ordy]`.
+const TABLE: &str = "[tool.ordy]\n";
+
+/// The bytes of a `pyproject.toml` with no `[tool.ordy]`.
+const PROJECT: &str = "[project]\nname = \"shop\"\n";
+
+/// Returns the engine over `CODE` with `files` beside it in the working tree and both commits, whose projects' keys `projects` reads.
+fn with(files: &[(&'static str, &'static str)], projects: MemoryProjects) -> Checking {
+    let mut code = CODE.to_vec();
+    code.extend_from_slice(files);
+    engine(&code, history(&code, &code), projects)
+}
+
+/// Returns the reader of projects that reads `ordy.toml` of `own` bytes with `keys` at its top, and the `pyproject.toml`s of `TABLE` and of `PROJECT` with no key under `[tool.ordy]`, and none there.
+fn projects(own: &str, keys: Result<Option<Vec<String>>, String>) -> MemoryProjects {
+    MemoryProjects::new()
+        .with_keys(own.as_bytes(), &[], keys)
+        .with_keys(TABLE.as_bytes(), &["tool", "ordy"], Ok(Some(Vec::new())))
+        .with_keys(PROJECT.as_bytes(), &["tool", "ordy"], Ok(None))
+}
+
+/// Returns the configuration that a check read.
+fn read(judged: Result<Judged, Unjudged>) -> Result<Option<Configured>, Unjudged> {
+    judged.map(|judged| judged.configuration)
+}
+
+/// The configuration is `ordy.toml` or the table `[tool.ordy]` of `pyproject.toml` at the top; an empty one is read and the default rules hold as with none.
+///
+/// Scenario: the top holds an empty `ordy.toml`; then a `pyproject.toml` with an empty `[tool.ordy]`; then one with no such table; then neither. The check is asked of each.
+///
+/// Expected behavior:
+/// - `ordy.toml` is read, with no table, and `pyproject.toml` with the table `tool.ordy`;
+/// - with no such table, and with neither file, no configuration is read;
+/// - each judges the two default rules.
+#[test]
+fn the_configuration_is_one_file_at_the_top_and_an_empty_one_is_read() {
+    let own = with(&[("ordy.toml", "")], projects("", Ok(Some(Vec::new()))));
+    let table = with(&[("pyproject.toml", TABLE)], projects("", Ok(None)));
+    let project = with(&[("pyproject.toml", PROJECT)], projects("", Ok(None)));
+    let neither = with(&[], projects("", Ok(None)));
+
+    let configured = |file: &str, table: Option<&str>| {
+        Ok(Some(Configured {
+            file: file.to_owned(),
+            table: table.map(str::to_owned),
+        }))
+    };
+    assert_eq!(read(judged(&own)), configured("ordy.toml", None));
+    assert_eq!(
+        read(judged(&table)),
+        configured("pyproject.toml", Some("tool.ordy"))
+    );
+    assert_eq!(read(judged(&project)), Ok(None));
+    assert_eq!(read(judged(&neither)), Ok(None));
+    for engine in [own, table, project, neither] {
+        assert_eq!(judged(&engine).unwrap().rules.len(), 2);
+    }
+}
+
+/// Both files refuse the check `two_configurations`; a file that is no TOML refuses it `invalid_configuration`; a key refuses it `unknown_key`, the first in the file's order, at each level.
+///
+/// Scenario: the top holds `ordy.toml` and a `pyproject.toml` with `[tool.ordy]`; then an `ordy.toml` that is no TOML; then an `ordy.toml` whose keys are `rules` and `base`; then a `[tool.ordy]` whose key is `base` with no `ordy.toml`.
+///
+/// Expected behavior:
+/// - the first is refused as two configurations of the folder;
+/// - the second as an invalid configuration, `ordy.toml`, with the reader's words;
+/// - the third as an unknown key `rules` of `ordy.toml`, and the fourth as `base` of `pyproject.toml`.
+#[test]
+fn two_files_a_file_that_is_no_toml_and_a_key_each_refuse_the_check() {
+    let both = with(
+        &[("ordy.toml", ""), ("pyproject.toml", TABLE)],
+        projects("", Ok(Some(Vec::new()))),
+    );
+    let broken = with(
+        &[("ordy.toml", "[")],
+        projects("[", Err("expected a table".to_owned())),
+    );
+    let keyed = with(
+        &[("ordy.toml", "rules = 1\nbase = 2\n")],
+        projects(
+            "rules = 1\nbase = 2\n",
+            Ok(Some(vec!["rules".to_owned(), "base".to_owned()])),
+        ),
+    );
+    let under = "[tool.ordy]\nbase = 1\n";
+    let tabled = with(
+        &[("pyproject.toml", under)],
+        MemoryProjects::new().with_keys(
+            under.as_bytes(),
+            &["tool", "ordy"],
+            Ok(Some(vec!["base".to_owned()])),
+        ),
+    );
+
+    let unknown = |file: &str, key: &str| Unjudged::UnknownKey {
+        file: file.to_owned(),
+        key: key.to_owned(),
+    };
+    assert_eq!(
+        read(judged(&both)),
+        Err(Unjudged::TwoConfigurations {
+            folder: FOLDER.to_owned(),
+        })
+    );
+    assert_eq!(
+        read(judged(&broken)),
+        Err(Unjudged::InvalidConfiguration {
+            file: "ordy.toml".to_owned(),
+            why: "expected a table".to_owned(),
+        })
+    );
+    assert_eq!(read(judged(&keyed)), Err(unknown("ordy.toml", "rules")));
+    assert_eq!(
+        read(judged(&tabled)),
+        Err(unknown("pyproject.toml", "base"))
+    );
+}
+
+/// The settings that the links of the top's tests lead to.
+const SETTINGS: [(&str, &str); 2] = [("settings/own.toml", ""), ("settings/project.toml", TABLE)];
+
+/// Returns the engine over `CODE` and `SETTINGS`, in both commits and in the working tree, where the working tree holds beside them `files` and the links `links`, each a path and its target, and whose projects' keys `projects` reads.
+fn linked(files: &[(&str, &str)], links: &[(&str, &str)], projects: MemoryProjects) -> Checking {
+    let code: Vec<(&str, &str)> = CODE.iter().chain(&SETTINGS).copied().collect();
+    let mut working = code.clone();
+    working.extend_from_slice(files);
+    let working = links
+        .iter()
+        .fold(tree(Revision::Working, &working), |tree, (path, target)| {
+            tree.with_link(TreePath::new(*path).unwrap(), *target)
+                .unwrap()
+        });
+    engine_of(working, history(&code, &code), projects)
+}
+
+/// A configuration that is a link is read as the tree reads a link: through, to the file inside the tree that it leads to.
+///
+/// Scenario: the top's `ordy.toml` is a link to `settings/own.toml`, an empty file; then the top's `pyproject.toml` is a link to `settings/project.toml`, which holds an empty `[tool.ordy]`.
+///
+/// Expected behavior:
+/// - the first reads `ordy.toml`, and the second `pyproject.toml` with the table `tool.ordy`, each by the bytes that its link leads to.
+#[test]
+fn a_configuration_that_is_a_link_inside_the_tree_is_read_through_it() {
+    let own = linked(
+        &[],
+        &[("ordy.toml", "settings/own.toml")],
+        projects("", Ok(Some(Vec::new()))),
+    );
+    let project = linked(
+        &[],
+        &[("pyproject.toml", "settings/project.toml")],
+        projects("", Ok(None)),
+    );
+
+    let configured = |file: &str, table: Option<&str>| {
+        Ok(Some(Configured {
+            file: file.to_owned(),
+            table: table.map(str::to_owned),
+        }))
+    };
+    assert_eq!(read(judged(&own)), configured("ordy.toml", None));
+    assert_eq!(
+        read(judged(&project)),
+        configured("pyproject.toml", Some("tool.ordy"))
+    );
+}
+
+/// A configuration that is a link the tree leaves out, or an `ordy.toml` that is a folder or a nested tree, refuses the check `invalid_configuration` with why; a `pyproject.toml` that is a folder holds no configuration.
+///
+/// Scenario: the top's `ordy.toml` is a link to `../outside.toml`, beyond the top; then a link to `settings/gone.toml`, which nothing stands at; then the top's `pyproject.toml` is such a link; then `ordy.toml` is a folder that holds `notes.txt`; then a nested tree; then `pyproject.toml` is a folder.
+///
+/// Expected behavior:
+/// - the first is refused as a link of `ordy.toml` that leads outside the tree, and the second as one that leads to nothing; the third as one of `pyproject.toml` that leads to nothing;
+/// - the folder `ordy.toml`, and the nested tree, are each refused as a folder, not a file;
+/// - the folder `pyproject.toml` is no configuration, and the check reads none.
+#[test]
+fn a_configuration_that_is_a_link_left_out_or_a_folder_refuses_the_check() {
+    let none = || projects("", Ok(None));
+    let outside = linked(&[], &[("ordy.toml", "../outside.toml")], none());
+    let dangling = linked(&[], &[("ordy.toml", "settings/gone.toml")], none());
+    let project = linked(&[], &[("pyproject.toml", "settings/gone.toml")], none());
+    let folder = linked(&[("ordy.toml/notes.txt", "")], &[], none());
+    let code: Vec<(&str, &str)> = CODE.iter().chain(&SETTINGS).copied().collect();
+    let working = tree(Revision::Working, &code).with_nested(TreePath::new("ordy.toml").unwrap());
+    let nested = engine_of(working.unwrap(), history(&code, &code), none());
+    let projects_folder = linked(&[("pyproject.toml/notes.txt", "")], &[], none());
+
+    let invalid = |file: &str, why: &str| {
+        Err(Unjudged::InvalidConfiguration {
+            file: file.to_owned(),
+            why: why.to_owned(),
+        })
+    };
+    assert_eq!(
+        read(judged(&outside)),
+        invalid(
+            "ordy.toml",
+            "`ordy.toml` is a link that leads outside the tree"
+        )
+    );
+    assert_eq!(
+        read(judged(&dangling)),
+        invalid("ordy.toml", "`ordy.toml` is a link that leads to nothing")
+    );
+    assert_eq!(
+        read(judged(&project)),
+        invalid(
+            "pyproject.toml",
+            "`pyproject.toml` is a link that leads to nothing"
+        )
+    );
+    assert_eq!(
+        read(judged(&folder)),
+        invalid("ordy.toml", "`ordy.toml` is a folder, not a file")
+    );
+    assert_eq!(
+        read(judged(&nested)),
+        invalid("ordy.toml", "`ordy.toml` is a folder, not a file")
+    );
+    assert_eq!(read(judged(&projects_folder)), Ok(None));
+}
+
+/// The check says whether the top holds import-linter's contracts, so that its next action may offer the compatible reading.
+///
+/// Scenario: the top holds `.importlinter` with its contracts' section; then it holds none.
+///
+/// Expected behavior:
+/// - the first says that the top holds contracts, and the second that it holds none.
+#[test]
+fn the_check_says_whether_the_top_holds_import_linter_s_contracts() {
+    let contracts = "[importlinter]\nroot_package = shop\n";
+    let held = with(&[(".importlinter", contracts)], projects("", Ok(None)));
+    let none = with(&[], projects("", Ok(None)));
+
+    assert!(judged(&held).unwrap().contracts);
+    assert!(!judged(&none).unwrap().contracts);
+}

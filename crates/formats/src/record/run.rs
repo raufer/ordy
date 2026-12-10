@@ -3,7 +3,9 @@
 
 use serde_json::{Map, Value};
 
-use crate::{Edge, HopWord, Mode, State, Verdict};
+use crate::{
+    Base, Configuration, Counts, Edge, HopWord, Lines, Mode, Paid, Shown, State, Undecided, Verdict,
+};
 
 /// The version of the record's format, which every record carries as `format_version`.
 ///
@@ -17,14 +19,24 @@ pub const RECORD_VERSION: u32 = 0;
 pub struct Record {
     /// What wrote the record: a program's name and its version.
     pub producer: String,
-    /// The revision whose code the run judged.
+    /// The revision whose code the run judged: for a working tree, the commit that its files were read over.
     pub commit: String,
-    /// The revision that each finding's state is against, when the run compared its head with one.
-    pub base: Option<String>,
+    /// Whether the run read a working tree's files over `commit`, work that no commit holds among them.
+    pub working: bool,
+    /// The base that each finding's state is against, when the run compared its head with one.
+    pub base: Option<Base>,
+    /// The configuration that the run read, where it read one.
+    pub configuration: Option<Configuration>,
     /// Each rule that the run was asked to judge, in the order of their ids.
     pub rules: Vec<RuleRecord>,
-    /// Each breach that the run found, in the order of their codes and then their fingerprints.
+    /// Each breach that the run found and that is not owed, in the order of their codes and then their fingerprints.
     pub findings: Vec<Finding>,
+    /// The owed breaches, the first [`SHOWN`](crate::SHOWN) of them named in the order of their codes and then their fingerprints, where the run compared its head with a base.
+    pub owed: Option<Shown<Finding>>,
+    /// The base's breaches that the head pays, named likewise, where the run compared its head with a base.
+    pub paid: Option<Shown<Paid>>,
+    /// The head's profile in a few lines, where the run is a check.
+    pub profile: Option<Lines>,
 }
 
 /// One rule that a run was asked to judge, and its verdict.
@@ -36,6 +48,12 @@ pub struct RuleRecord {
     pub mode: Mode,
     /// Whether the rule held, or that the run could not judge it.
     pub verdict: Verdict,
+    /// The rule's breaches counted against the base, where the run compared its head with one.
+    pub counts: Option<Counts>,
+    /// The missing imports of the rule's subject that it leaves undecided, for a rule that judges missing names.
+    pub undecided: Option<Undecided>,
+    /// Why the run refused the rule, judging it on no graph, as the program says it, where it did.
+    pub refused: Option<String>,
 }
 
 /// One breach that a run found, as one diagnostic.
@@ -61,6 +79,8 @@ pub struct Finding {
     pub fix: Option<String>,
     /// With [`Finding::code`], the breach's identity: the names that its form gives it.
     pub fingerprint: Vec<String>,
+    /// For a new breach of a run that compared its head with a base, the places in `chain`, from 0, of the hops whose edges no base holds, in order.
+    pub cause: Option<Vec<u64>>,
 }
 
 /// A place in a file: its path and a line of it.

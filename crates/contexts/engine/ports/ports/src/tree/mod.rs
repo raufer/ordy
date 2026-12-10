@@ -29,6 +29,6 @@ pub use error::TreeError;
 pub use memory::{MemoryFolders, MemoryRevisions, MemoryTree};
 pub use path::TreePath;
 pub use place::{Place, SETTLED, Stamp, nanoseconds};
-pub use port::{Revisions, Tree, WorkingTrees};
+pub use port::{DefaultBase, OFFERED, ORIGIN, Revisions, Tree, WorkingTrees};
 pub use revision::Revision;
 pub use through::{LeftOut, NotATree, NotThrough, ReadThrough, Standing, read_through};

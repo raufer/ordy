@@ -14,6 +14,7 @@ publish = false
 workspace = true
 
 # import-linter's contracts, read and judged in the compatible reading;
+# the rules, whose default ones a check judges on two graphs and compares;
 # the published language, which every answer that leaves this crate is
 # spelled in; the engine's ports, whose word for which state of the files a
 # tree is the engine's own profile holds, and through which a tree is read;
@@ -30,6 +31,7 @@ facts.workspace = true
 formats.workspace = true
 graph.workspace = true
 ports.workspace = true
+rules.workspace = true
 spelling.workspace = true
 
 # The parser that the host composes, held from these tests to the suite

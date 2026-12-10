@@ -73,7 +73,7 @@ fn what_stands_through_links_is_rendered_with_its_counts_and_each_link_left_out_
     );
     assert!(
         text.contains(
-            "  left out: 4 links, 0 nested trees, 0 files whose path is no text
+            "  left out: 4 links, 0 nested trees, 0 environments, 0 files whose path is no text
   links left out:
     gone, leads to nothing
     late, past the bound

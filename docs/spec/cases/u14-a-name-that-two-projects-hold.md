@@ -65,7 +65,7 @@ breaches = [
 The answers are sketches:
 
 - **Sketch, [`rules.md`](../rules.md) 9:** the two forbids as tables of a rule file at the repository's top.
-- **Sketch, [`output.md`](../output.md) 6.1:** the answer below of `ordy why`, which section 1 of [`questions.md`](../questions.md) states. No page states what a check answers, or how it exits, where every breach that it finds is possible: the case writes no command for it.
+- **Sketch, [`output.md`](../output.md) 6.1:** the answer below of `ordy why`, which section 1 of [`questions.md`](../questions.md) states. No page states a check of rules that a file declares, so the case writes no command for one.
 
 ```toml layer-2
 waits_for = ["rules.md 9", "output.md 6.1"]

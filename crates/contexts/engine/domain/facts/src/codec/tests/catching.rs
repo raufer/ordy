@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What minor 3 appends: the `try` clauses that catch an import's failure,
 //! their bytes written out by hand from postcard's wire format, after
-//! minor 0's bytes of the same file as `golden.rs` writes them out; minor
-//! 2's bytes of the same file read with the list of minor 3 empty; and the
+//! minor 0's bytes of the same file as `golden.rs` writes them out, and
+//! before the empty list of minor 4; minor 2's bytes of the same file read
+//! with the list of minor 3 empty; and the
 //! one check of coherence over what the list holds. The seal is the first 8
 //! bytes of the SHA-256 of the version and of every byte after the seal, as
 //! Python's `hashlib` gives it for the bytes written out here.
@@ -11,13 +12,13 @@ use super::golden::plugin_bytes;
 use super::plugin::{PLUGIN, hex, latin, plugin, sealed};
 use crate::{Catches, Catching, Clause, DecodeError, Enclosure, EncodeError, Facts, Guard, Within};
 
-/// The seal of [`PLUGIN`]'s facts under version 2.3, where its `try` clause
+/// The seal of [`PLUGIN`]'s facts under version 2.4, where its `try` clause
 /// catches.
-const CATCHING_SEAL: &str = "61fd4b31ad9bdd27";
+const CATCHING_SEAL: &str = "7ebf7ab7ed53e232";
 
 /// What the writer and the reader say of facts of a file whose text was not
 /// read that say anything.
-const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request, a pragma, a folded string, a clause that catches or names installed at load";
+const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request, a pragma, a folded string, a clause that catches, names installed at load or a main guard";
 
 /// What the writer and the reader say of a clause said to catch that is no
 /// `try` clause that the facts hold, or of clauses not each once and in
@@ -56,17 +57,18 @@ fn through_minor_2() -> Vec<u8> {
 ///
 /// Expected behavior:
 /// - the module holds 663 bytes;
-/// - the bytes are exactly the version 2.3, the seal, minor 0's fields, seven empty lists, then one clause, enclosure 3, catching every failure, then true: 409 bytes;
+/// - the bytes are exactly the version 2.4, the seal, minor 0's fields, seven empty lists, then one clause, enclosure 3, catching every failure, then true, then the empty list of minor 4: 410 bytes;
 /// - they read back as the facts that wrote them.
 #[test]
 fn minor_3_appends_the_clauses_that_catch_after_the_whole_of_minor_2_s_list() {
     let facts = catching();
     let expected = [
-        &[0x02, 0x03][..],
+        &[0x02, 0x04][..],
         &hex(CATCHING_SEAL),
         &through_minor_2(),
         &[0x01, 0x03, 0x00], // one clause: enclosure 3, catching every failure
         &[0x01],             // the file installs names at load
+        &[0x00],             // no main guard
     ]
     .concat();
 
@@ -74,7 +76,7 @@ fn minor_3_appends_the_clauses_that_catch_after_the_whole_of_minor_2_s_list() {
 
     assert_eq!(PLUGIN.len(), 663);
     assert_eq!(encoded, expected);
-    assert_eq!(encoded.len(), 409);
+    assert_eq!(encoded.len(), 410);
     assert_eq!(Facts::decode(&encoded), Ok(facts));
 }
 
@@ -101,10 +103,10 @@ fn a_reader_of_minor_3_reads_minor_2_s_bytes_with_the_clauses_empty() {
 }
 
 /// Returns the bytes of `facts` in the wire format, sealed under version
-/// 2.3, with no check: what the crate's own writer writes of no facts that
+/// 2.4, with no check: what the crate's own writer writes of no facts that
 /// do not hold together.
 fn unchecked(facts: &Facts) -> Vec<u8> {
-    sealed(&[0x02, 0x03], &postcard::to_allocvec(facts).unwrap())
+    sealed(&[0x02, 0x04], &postcard::to_allocvec(facts).unwrap())
 }
 
 /// Returns the members that the writer and the reader refuse, each with

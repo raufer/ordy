@@ -25,6 +25,9 @@ pub(crate) enum Stands {
     Top,
     /// In a top-level `if` block.
     If,
+    /// In the body of a top-level `if __name__ == "__main__":`, a main
+    /// guard.
+    Main,
     /// In a top-level `with` block.
     With,
     /// In the `try` clause of a top-level `try` statement.
@@ -45,10 +48,11 @@ pub(crate) enum Stands {
     TypeCheckingInFunction,
 }
 
-/// The eleven places where a statement is drawn to stand.
-const STANDS: [Stands; 11] = [
+/// The twelve places where a statement is drawn to stand.
+const STANDS: [Stands; 12] = [
     Stands::Top,
     Stands::If,
+    Stands::Main,
     Stands::With,
     Stands::Try,
     Stands::Class,
@@ -70,7 +74,7 @@ impl Stands {
         let checking = Within::Guard(Guard::TypeChecking);
         match self {
             Self::Top => Vec::new(),
-            Self::If => vec![Within::Guard(Guard::If)],
+            Self::If | Self::Main => vec![Within::Guard(Guard::If)],
             Self::With => vec![Within::Guard(Guard::With)],
             Self::Try => vec![Within::Guard(Guard::Try(Clause::Try { finally: false }))],
             Self::Class => vec![class()],
@@ -84,10 +88,13 @@ impl Stands {
     }
 
     /// Returns whether a statement that stands so binds a name of its
-    /// module: at the top level or in a top-level block, and not in the
-    /// body of an `if TYPE_CHECKING:`.
+    /// module: at the top level or in a top-level block, a main guard
+    /// among them, and not in the body of an `if TYPE_CHECKING:`.
     pub(super) const fn binds_in_the_module(self) -> bool {
-        matches!(self, Self::Top | Self::If | Self::With | Self::Try)
+        matches!(
+            self,
+            Self::Top | Self::If | Self::Main | Self::With | Self::Try
+        )
     }
 }
 

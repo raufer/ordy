@@ -1,17 +1,64 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The hop word of each place where a statement stands, as it is written and where something outside it makes it lazy (2.6 of `docs/spec/graph.md`).
+//! The hop word of each place where a statement stands, as it is written, in a main guard's body and where something outside it makes it lazy (2.6 of `docs/spec/graph.md`).
 
-use facts::{Body, Clause, Guard, Import, Within};
+use facts::{Body, Clause, Enclosure, Guard, Import, Within};
 
-use super::super::hop::{Made, hop_word};
+use super::super::hop::{Made, MainGuard, hop_word};
+use super::super::{IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::{PLACE, Placed, module, standing, star};
-use crate::Loads;
+use crate::{Certainty, Loads};
 
 /// Returns the hop word of `import` where it stands, with `made` saying
 /// whether something outside its statement makes it lazy.
 fn read_as(import: &Placed<Import>, made: Made) -> Loads {
     let within: Vec<&Within> = import.within.iter().collect();
-    hop_word(&import.item, &within, made)
+    hop_word(&import.item, &within, MainGuard::Outside, made)
+}
+
+/// An import in a main guard's body loads later, at any depth, lazy or made lazy or neither and its name used or not, save under an `if TYPE_CHECKING:`, which comes first.
+///
+/// Scenario: the members are 7 imports of one module in a main guard's body: directly, in an `if` block and a `try` clause inside it, in a class body inside it, in a function inside it, written `lazy` with its bound name used while its module loads, and made lazy by the run; and one in an `if TYPE_CHECKING:` inside it.
+///
+/// Expected behavior:
+/// - each of the first seven is later;
+/// - the one under `TYPE_CHECKING` is for types only.
+#[test]
+fn an_import_in_a_main_guard_s_body_loads_later_save_for_types_only() {
+    let guard = Within::Guard;
+    let class = Within::Body(Body::Class { name: "C".into() });
+    let function = Within::Body(Body::Function { name: "f".into() });
+    let guarded = |within: &[Within], lazy, made| {
+        let mut import = standing(module("a"), within);
+        import.item.lazy = lazy;
+        import.item.used_while_loading = lazy.then_some(PLACE);
+        let within: Vec<&Within> = import.within.iter().collect();
+        hop_word(&import.item, &within, MainGuard::Within, made)
+    };
+    let main = guard(Guard::If);
+    let members = [
+        (vec![main.clone()], false, Made::AsWritten),
+        (vec![main.clone(), guard(Guard::If)], false, Made::AsWritten),
+        (
+            vec![
+                main.clone(),
+                guard(Guard::Try(Clause::Try { finally: false })),
+            ],
+            false,
+            Made::AsWritten,
+        ),
+        (vec![main.clone(), class], false, Made::AsWritten),
+        (vec![main.clone(), function], false, Made::AsWritten),
+        (vec![main.clone()], true, Made::AsWritten),
+        (vec![main.clone()], false, Made::Lazy),
+    ];
+
+    for (within, lazy, made) in &members {
+        assert_eq!(guarded(within, *lazy, *made), Loads::Later, "{within:?}");
+    }
+    assert_eq!(
+        guarded(&[main, guard(Guard::TypeChecking)], false, Made::AsWritten),
+        Loads::ForTypes
+    );
 }
 
 /// The hop word of an import is read from where its statement stands: for types only, else later, else at import.
@@ -141,4 +188,72 @@ fn an_import_made_lazy_loads_later_save_where_python_keeps_it_eager() {
     used.item.used_while_loading = Some(PLACE);
     assert_eq!(read_as(&used, Made::Lazy), Loads::AtImport);
     assert_eq!(read(&[function], Made::Lazy), Loads::Later);
+}
+
+/// Linking reads an import in a main guard's body, as the facts keep one, as later: its edges, by the import statement and by a parent package alike, load later, and an `if` that the facts keep as no main guard loads at import.
+///
+/// Scenario: a codebase of the package `app`, whose `app/cli.py` imports `app.core` at its top level, and whose `app/core.py` imports `app.cli` in the body of an `if` that its facts keep as a main guard and `app.util` in another top-level `if` that they do not. The edges of `app/core.py` are read from the frozen graph.
+///
+/// Expected behavior:
+/// - the edge to `app/cli.py` is certain and later, by the import statement, and so are the parent package's edge to `app/__init__.py` from that statement;
+/// - the edge to `app/util.py` loads at import, as does the parent package's edge from that statement, so that `app/__init__.py` keeps one edge of each hop word.
+#[test]
+fn linking_reads_an_import_in_a_main_guard_as_later() {
+    let empty = || super::says(Vec::new(), Vec::new());
+    let cli = super::says(vec![module("app.core")], Vec::new());
+    let mut core = super::says(vec![module("app.cli"), module("app.util")], Vec::new());
+    core.enclosures = vec![
+        Enclosure {
+            within: Within::Guard(Guard::If),
+            inside: None,
+        },
+        Enclosure {
+            within: Within::Guard(Guard::If),
+            inside: None,
+        },
+    ];
+    core.imports[0].within = Some(0);
+    core.imports[1].within = Some(1);
+    core.main_guards = vec![0];
+    let snapshot = super::linked(
+        &[
+            ("app/__init__.py", empty()),
+            ("app/cli.py", cli),
+            ("app/core.py", core),
+            ("app/util.py", empty()),
+        ],
+        &["."],
+    );
+
+    let graph = crate::Graph::of(&snapshot);
+
+    assert_eq!(
+        super::loaded(&graph, "app/core.py"),
+        [
+            (
+                "app/__init__.py",
+                Certainty::Certain,
+                Loads::AtImport,
+                PARENT_PACKAGE
+            ),
+            (
+                "app/__init__.py",
+                Certainty::Certain,
+                Loads::Later,
+                PARENT_PACKAGE
+            ),
+            (
+                "app/cli.py",
+                Certainty::Certain,
+                Loads::Later,
+                IMPORT_STATEMENT
+            ),
+            (
+                "app/util.py",
+                Certainty::Certain,
+                Loads::AtImport,
+                IMPORT_STATEMENT
+            ),
+        ]
+    );
 }

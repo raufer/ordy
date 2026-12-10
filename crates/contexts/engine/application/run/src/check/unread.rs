@@ -33,21 +33,23 @@ fn bytes_of(said: &Said) -> BTreeMap<&str, &TreePath> {
 
 /// Returns the head's files that are not read whole and that the change
 /// adds or changes, in the order of their paths: each file not admitted or
-/// capped on the head, `tree` and what `said` says of its codebase, that a
-/// graph of `bases`, each a base's tree with what is said of its codebase,
-/// lacks at its path, or holds other bytes there once each CRLF of either
-/// side is read as LF, as Python reads it. A file whose bytes either tree
-/// cannot give is taken as changed, so that a check never passes a file
-/// that it could not compare.
+/// capped on the head, `tree` and what `said` says of its codebase, that
+/// `judged` says a held rule could judge, and that a graph of `bases`, each
+/// a base's tree with what is said of its codebase, lacks at its path, or
+/// holds other bytes there once each CRLF of either side is read as LF, as
+/// Python reads it. A file whose bytes either tree cannot give is taken as
+/// changed, so that a check never passes a file that it could not compare.
 pub(crate) fn changed<T: Tree, B: Tree>(
     (tree, said): (&T, &Said),
     bases: &[(B, Said)],
+    judged: impl Fn(&str) -> bool,
 ) -> Vec<String> {
     let unread: BTreeSet<&str> = said
         .not_admitted
         .iter()
         .chain(&said.capped)
         .map(String::as_str)
+        .filter(|path| judged(path))
         .collect();
     if unread.is_empty() {
         return Vec::new();

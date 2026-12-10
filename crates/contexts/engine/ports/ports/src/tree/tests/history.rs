@@ -137,3 +137,43 @@ fn a_history_in_memory_gives_its_remote_s_default_branch_where_it_records_one() 
         absent("origin", &[])
     );
 }
+
+/// The branches that a history in memory offers where it records no default branch are the nearest to `HEAD` first: by the fewest commits from a merge base of the branch and `HEAD` to `HEAD`; one that shares no commit with `HEAD` comes last, and branches as near as each other keep the order of the three names.
+///
+/// Scenario: a line of commits `c1` to `c5`, `HEAD` at `c5`, with `origin/master` at `c2`, `origin/dev` at `c4` and `origin/main` at `s1`, a child of `c3`; the default branch is asked. Then `origin/dev` is moved to an orphan commit `o1`, and it is asked again; then of a history whose `HEAD` names no commit.
+///
+/// Expected behavior:
+/// - first, `origin/dev` (one commit to `HEAD`), `origin/main` (two, from `c3`) and `origin/master` (three);
+/// - with `origin/dev` an orphan, `origin/main`, `origin/master` and then `origin/dev`;
+/// - with no `HEAD`, the three in the order of their names.
+#[test]
+fn a_history_in_memory_offers_the_branches_nearest_to_head_first() {
+    let one = files(&[("a.py", "")]);
+    let mut line = MemoryRevisions::new().with("c1", one.clone());
+    for (commit, parent) in [
+        ("c2", "c1"),
+        ("c3", "c2"),
+        ("c4", "c3"),
+        ("c5", "c4"),
+        ("s1", "c3"),
+    ] {
+        line = line.with_parents(commit, one.clone(), &[parent]);
+    }
+    let line = line
+        .with("o1", one)
+        .named("origin/master", "c2")
+        .named("origin/main", "s1");
+    let headed = line.clone().named("HEAD", "c5");
+    let offered = |history: &MemoryRevisions| match history.default_base() {
+        Ok(DefaultBase::Absent { branches, .. }) => branches,
+        other => panic!("no default branch is recorded, and {other:?} was given"),
+    };
+
+    let near = offered(&headed.clone().named("origin/dev", "c4"));
+    let orphan = offered(&headed.named("origin/dev", "o1"));
+    let headless = offered(&line.named("origin/dev", "c4"));
+
+    assert_eq!(near, ["origin/dev", "origin/main", "origin/master"]);
+    assert_eq!(orphan, ["origin/main", "origin/master", "origin/dev"]);
+    assert_eq!(headless, ["origin/main", "origin/master", "origin/dev"]);
+}

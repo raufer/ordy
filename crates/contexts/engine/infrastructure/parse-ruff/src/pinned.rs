@@ -35,7 +35,7 @@ use facts::seal;
 use crate::extract::{EXTRACTOR, PINNED, extract};
 
 /// The cases: each a text written to give a part of the facts.
-const CASES: [&str; 25] = [
+const CASES: [&str; 26] = [
     "import os.path\nimport a.b as c\nfrom x import y\nfrom x import y as z\nfrom . import w\nfrom ..p import *\nlazy import heavy\nos.path.join(p)\nc.d.e\n",
     "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import typed\n",
     "try:\n    import t1\nexcept (ImportError, errors.Bad):\n    import t2\nelse:\n    import t3\nfinally:\n    import t4\n",
@@ -60,6 +60,7 @@ const CASES: [&str; 25] = [
     "import sys as s\nfrom sys import modules as m\nhooks = s.meta_path\nm[\"virt\"] = s\nhooks.append(None)\n",
     "import plugins\nKIND = \"csv\"\nNAME = f\"plugins.{KIND}\"\nLOADER = \"%s.loader\" % __name__\nPARENT = f\"{__package__}.sub\"\nFOUND = f\"{plugins.__name__}.{KIND}\"\nTEXT = \"plugins.\" + str(KIND)\nWHICH = f\"{KIND if flag else \"tsv\"}.kind\"\n",
     "def make(kind, mode=\"r\"):\n    if kind:\n        route = \"app.{}\".format(kind)\n    path = \".\".join((\"app\", mode))\n    return \"{}.{}\".format(path, kind or \"x\")\n",
+    "import tool\nif __name__ == \"__main__\":\n    import run\nelif '__main__' == __name__:\n    import other\nif '__main__' == __name__:\n    from . import cli\nelse:\n    import kept\n",
     "X = \"outer.a\"\ndef f():\n    X = \"inner.b\"\n    return f\"{X}.c\"\nclass C:\n    Y = \"c.y\"\n    Z = f\"{Y}.z\" + \"\" + f\"{X}.d\"\n",
 ];
 
@@ -186,7 +187,7 @@ fn digest(written: &[String]) -> String {
 
 /// What each list of the facts and each alternative of their sums is
 /// written as, one of which some input's facts must hold.
-const CENSUS: [&str; 61] = [
+const CENSUS: [&str; 62] = [
     "parse: Valid",
     "parse: NotUtf8",
     "parse: Invalid(",
@@ -248,6 +249,7 @@ const CENSUS: [&str; 61] = [
     "value: Open {",
     "catching: [Catching { clause: 0, catches: ImportError",
     "installs: true",
+    "main_guards: [",
 ];
 
 /// What each guard of a body is written as, one of which some input's
@@ -264,7 +266,7 @@ const GUARDS: [&str; 7] = [
 
 /// What the extractor gives over the fixed inputs moves only with the extractor's number, as the pin beside `EXTRACTOR` holds them.
 ///
-/// Scenario: the inputs are the three goldens, the benchmark's sample, 25 cases each written to give a part of the facts (a `try` clause that catches and one whose handler names a built-in that the file binds, a `for` loop's `else`, a file that installs names, a column past a character of two bytes, `utf-8` and `utf8` declared, `\r\n` line ends, and a folded string of each form, anchor and scope among them), bytes that are not UTF-8, a declared encoding, a statement past the bound of depth, a well-formed statement that holds every kind of token that weighs something at the bound and one unit past it, a statement that is not well formed that holds every character and word that weighs something at the bound and one unit past it, and 200 texts that seed 10 draws from the cases; the facts of each are written as Rust writes them for debugging, and sealed, each after its length.
+/// Scenario: the inputs are the three goldens, the benchmark's sample, 26 cases each written to give a part of the facts (a main guard, its `elif` and its `else`, a `try` clause that catches and one whose handler names a built-in that the file binds, a `for` loop's `else`, a file that installs names, a column past a character of two bytes, `utf-8` and `utf8` declared, `\r\n` line ends, and a folded string of each form, anchor and scope among them), bytes that are not UTF-8, a declared encoding, a statement past the bound of depth, a well-formed statement that holds every kind of token that weighs something at the bound and one unit past it, a statement that is not well formed that holds every character and word that weighs something at the bound and one unit past it, and 200 texts that seed 10 draws from the cases; the facts of each are written as Rust writes them for debugging, and sealed, each after its length.
 ///
 /// Expected behavior:
 /// - where the digest differs from the pin's and `EXTRACTOR` is the pin's number, the test fails, naming both digests and the number, and gives the two ways on: a raise where a reading changed, or the line to write at the same number where none did, with the reason in the change;

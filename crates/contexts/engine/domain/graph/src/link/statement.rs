@@ -4,7 +4,7 @@
 use facts::{Facts, Import, Imported, Origin, Raised, Within};
 
 use super::codebase::LazyMode;
-use super::hop::{Made, hop_word};
+use super::hop::{Made, MainGuard, hop_word};
 use super::lazy::LazyModules;
 use super::names::Named;
 use crate::edge::Loads;
@@ -161,7 +161,16 @@ impl<'given> Statement<'given> {
         let within = reader.facts.within(import.within);
         Self {
             import,
-            loads: hop_word(import, &within, reader.makes_lazy(import)),
+            loads: hop_word(
+                import,
+                &within,
+                if reader.facts.in_main_guard(import.within) {
+                    MainGuard::Within
+                } else {
+                    MainGuard::Outside
+                },
+                reader.makes_lazy(import),
+            ),
             binds: import.binds(),
             star: matches!(import.imported, Imported::Star { .. }),
             at: (import.place.line.get(), import.place.column.get()),

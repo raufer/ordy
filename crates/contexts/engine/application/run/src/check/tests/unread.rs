@@ -142,3 +142,44 @@ fn the_refusal_names_the_first_ten_files_whole_and_counts_them_all() {
     assert_eq!(spelled.details()["files"], paths[..10].join(", "));
     assert_eq!(spelled.details()["count"], "12");
 }
+
+/// A file that the change touches and that is not read whole refuses the check only where a held rule could judge it: a file with a module name, for the two default rules. One with no module name, such as a template whose folder's name holds braces, can be in no cycle and writes no missing name, so it refuses nothing, and the profile counts it as not admitted.
+///
+/// Scenario: the base holds a package `shop` and a template `templates/{{ name }}/conf.py`, plain; the head changes the template into one that the grammar refuses, as a template's own syntax is. Then a head that changes `shop/conf.py` the same way beside it. The check is asked of each.
+///
+/// Expected behavior:
+/// - the first runs, and its profile counts the template as not admitted;
+/// - the second is refused as an unread change naming `shop/conf.py` alone.
+#[test]
+fn a_touched_file_with_no_module_name_refuses_nothing_and_is_counted() {
+    let template = "templates/{{ name }}/conf.py";
+    let base = [
+        ("shop/__init__.py", ""),
+        ("shop/conf.py", "x = 1\n"),
+        (template, "x = 1\n"),
+    ];
+    let head = [
+        ("shop/__init__.py", ""),
+        ("shop/conf.py", "x = 1\n"),
+        (template, "from {{ name }} import x\n"),
+    ];
+    let both = [
+        ("shop/__init__.py", ""),
+        ("shop/conf.py", "from {{ name }} import x\n"),
+        (template, "from {{ name }} import x\n"),
+    ];
+    let asked =
+        |head: &[(&str, &str)]| judged(&engine(head, history(&base, head), MemoryProjects::new()));
+
+    let profile = asked(&head).unwrap().profile;
+    let refused = asked(&both).unwrap_err();
+
+    assert_eq!(profile.unread().not_admitted(), [template]);
+    assert_eq!(
+        refused,
+        Unjudged::UnreadChange {
+            folder: FOLDER.to_owned(),
+            files: vec!["shop/conf.py".to_owned()],
+        }
+    );
+}

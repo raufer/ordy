@@ -34,7 +34,7 @@ const CUT: u64 = 50;
 /// strings out of order, a clause said to catch that is no `try` clause
 /// held, and each number of [`super::random::NUMBERS`] and
 /// [`super::random::OFFSETS`], in the order of their bytes.
-const DRAWN: [&str; 135] = [
+const DRAWN: [&str; 136] = [
     "a character of width 1",
     "a character of width 2",
     "a character of width 3",
@@ -144,6 +144,7 @@ const DRAWN: [&str; 135] = [
     "some imports",
     "some known strings of a folded string",
     "some lazy modules",
+    "some main guards",
     "some names of a name list",
     "some names of a usefixtures",
     "some places refused",
@@ -199,9 +200,9 @@ fn resealed(bytes: &mut [u8]) {
 
 /// Returns a byte string of up to 127 bytes, of one of three kinds, each a
 /// third of the draws: bytes of any value; such bytes opened with major 2
-/// and a minor of 0, 1, 2 or 3 and sealed, so that they reach the facts; and
-/// bytes opened with major 2 and minor 4, a later minor whose bytes past
-/// those of minor 3 are read past, and sealed so, whose extractor and
+/// and a minor of 0, 1, 2, 3 or 4 and sealed, so that they reach the facts;
+/// and bytes opened with major 2 and minor 5, a later minor whose bytes past
+/// those of minor 4 are read past, and sealed so, whose extractor and
 /// whose every byte after the content id, from offset 43 on, are of
 /// [`LOW`], so that many read as facts.
 fn byte_string(random: &mut Random) -> Vec<u8> {
@@ -219,9 +220,9 @@ fn byte_string(random: &mut Random) -> Vec<u8> {
     if kind > 0 && bytes.len() >= 2 {
         bytes[0] = 2;
         bytes[1] = if kind == 1 {
-            u8::try_from(random.below(4)).unwrap()
+            u8::try_from(random.below(5)).unwrap()
         } else {
-            4
+            5
         };
         resealed(&mut bytes);
     }

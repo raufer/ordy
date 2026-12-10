@@ -137,5 +137,35 @@ pub(crate) fn default_base(repository: &gix::Repository) -> Result<DefaultBase, 
             branches.push(format!("{remote}/{branch}"));
         }
     }
-    Ok(DefaultBase::Absent { remote, branches })
+    Ok(DefaultBase::Absent {
+        branches: nearest_first(repository, branches),
+        remote,
+    })
+}
+
+/// Returns `branches`, each as git shows a remote's branch, the nearest to
+/// `HEAD` first, as [`DefaultBase::Absent`] orders them: by the fewest
+/// commits that `HEAD` reaches and a merge base of the branch and `HEAD`
+/// does not, as `git rev-list --count <base>..HEAD` counts them; a branch
+/// with no merge base, or whose distance cannot be read, and each where
+/// `HEAD` names no commit, last; and those as near as each other in their
+/// order. No replacement or graft is followed, as for the merge bases.
+fn nearest_first(repository: &gix::Repository, mut branches: Vec<String>) -> Vec<String> {
+    let repository = unreplaced(repository);
+    let head = resolved(&repository, "HEAD").ok().map(|(head, _)| head);
+    let distance = |branch: &String| {
+        let head = head?;
+        let (tip, _) = resolved(&repository, &format!("refs/remotes/{branch}")).ok()?;
+        let bases = repository.merge_bases_many(tip, &[head]).ok()?;
+        bases
+            .into_iter()
+            .filter_map(|base| {
+                let walk = repository.rev_walk([head]).with_hidden([base]).all().ok()?;
+                walk.map(|commit| commit.ok().map(|_| 1))
+                    .sum::<Option<usize>>()
+            })
+            .min()
+    };
+    branches.sort_by_cached_key(|branch| distance(branch).unwrap_or(usize::MAX));
+    branches
 }

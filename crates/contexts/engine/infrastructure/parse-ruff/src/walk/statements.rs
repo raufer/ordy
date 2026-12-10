@@ -22,6 +22,7 @@ use super::shape::{Shape, shape, start};
 use super::spelled::{Scope, Spelled};
 use super::strings::Once;
 use super::uses::Step;
+use super::within::main_test;
 use crate::folded::Folds;
 use crate::text::Lines;
 
@@ -63,6 +64,9 @@ pub(crate) struct Read {
     pub(crate) catching: Vec<facts::Catching>,
     /// Whether the module installs names at load (`installs.rs`).
     pub(crate) installs: bool,
+    /// Each main guard kept as an enclosure, in the order of their indices
+    /// (`within.rs`).
+    pub(crate) main_guards: Vec<u32>,
 }
 
 /// The reading of one module: where it stands, and what it has found.
@@ -361,7 +365,12 @@ impl<'a> Walk<'a> {
     fn branches(&mut self, branches: &'a StmtIf) {
         self.loaded(&branches.test);
         self.every(&branches.test);
-        self.guarded(self.tested(&branches.test), &branches.body);
+        let top = self.within.is_empty();
+        let guard = self.tested(&branches.test);
+        let kept = self.guarded(guard, &branches.body);
+        if let Some(index) = kept.filter(|_| top && main_test(&branches.test)) {
+            self.found.main_guards.push(index);
+        }
         for clause in &branches.elif_else_clauses {
             self.statement = clause.range.start().to_usize();
             let guard = match &clause.test {

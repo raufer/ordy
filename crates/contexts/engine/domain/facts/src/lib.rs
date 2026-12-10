@@ -22,7 +22,9 @@
 //! which failures it catches ([`Catches`]), from which [`Facts::caught`]
 //! says whether a statement is caught, by the class that its failure
 //! raises ([`Raised`]), and then whether the file installs names at load
-//! ([`Facts::installs`]).
+//! ([`Facts::installs`]). Minor 4 appends each main guard, the body of a
+//! top-level `if __name__ == "__main__":` ([`Facts::main_guards`]), from
+//! which [`Facts::in_main_guard`] says whether a statement stands in one.
 //! They are a function of the file's bytes and of the extractor alone, so a
 //! store keys them by the content id, the SHA-256 of the bytes, and by
 //! nothing else.
@@ -73,11 +75,12 @@
 //!     folded: Vec::new(),
 //!     catching: Vec::new(),
 //!     installs: false,
+//!     main_guards: Vec::new(),
 //! };
 //!
 //! let encoded = facts.encode()?;
 //!
-//! assert_eq!(encoded.get(..2), Some(&[2, 3][..]));
+//! assert_eq!(encoded.get(..2), Some(&[2, 4][..]));
 //! assert_eq!(Facts::decode(&encoded)?, facts);
 //! assert_eq!(facts.imports[0].binds(), Some("json"));
 //! # Ok::<(), Box<dyn std::error::Error>>(())

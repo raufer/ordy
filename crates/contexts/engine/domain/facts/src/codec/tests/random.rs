@@ -7,6 +7,7 @@
 use std::num::NonZeroU32;
 
 use super::catching::is_try;
+use super::guarded::is_main_branch;
 use super::silenced::{not_read, silence};
 use crate::{
     Anchor, Autouse, Body, Cap, Catches, Catching, Chain, Change, Clause, ContentId, Defined,
@@ -35,8 +36,8 @@ pub(super) const OFFSETS: [u64; 5] = [0, 1, 127, 128, u64::MAX];
 
 /// Small bytes, 0 thirteen times in sixteen: drawn from them, the bytes after a
 /// content id often read as facts, a length as 0 and an index as one that
-/// its sum has, even with the six lists of minor 1 and the lists of minor 2
-/// and minor 3 to read past minor 0's.
+/// its sum has, even with the six lists of minor 1 and the lists of minor
+/// 2, minor 3 and minor 4 to read past minor 0's.
 pub(super) const LOW: [u8; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3];
 
 /// A source of random draws, fixed by its seed.
@@ -347,8 +348,9 @@ impl Random {
     /// [`TEXTS`], whose every definition and import stands at the top or in
     /// an enclosure that the facts hold, and each of whose `try` clauses is
     /// said to catch half the time, every failure or `ModuleNotFoundError`
-    /// alone as likely, and which install names at load half the time, whether or not a file whose text was
-    /// not read says something.
+    /// alone as likely, each of whose `if` branches at the top level is a
+    /// main guard half the time, and which install names at load half the
+    /// time, whether or not a file whose text was not read says something.
     fn shaped(&mut self) -> Facts {
         let bytes = self.text();
         let mut facts = Facts {
@@ -375,6 +377,7 @@ impl Random {
             folded: self.some(Self::folded),
             catching: Vec::new(),
             installs: self.below(2) == 0,
+            main_guards: Vec::new(),
         };
         let tries = facts.enclosures.iter().zip(0_u32..);
         let caught = tries.filter(|(held, _)| is_try(held)).map(|(_, at)| at);
@@ -389,6 +392,7 @@ impl Random {
             }
         }
         facts.catching = catching;
+        facts.main_guards = self.main_guards(&facts.enclosures);
         let held = facts.enclosures.len();
         if held > 0 {
             facts.fixtures = self.some(Self::fixture);
@@ -424,6 +428,20 @@ impl Random {
             }
         }
         facts
+    }
+
+    /// Returns the main guards of facts whose enclosures are `enclosures`:
+    /// each branch of an `if` at the top level among them, half the time.
+    fn main_guards(&mut self, enclosures: &[Enclosure]) -> Vec<u32> {
+        let ifs = enclosures.iter().zip(0_u32..);
+        let tops = ifs.filter(|(held, _)| is_main_branch(held));
+        let mut main_guards = Vec::new();
+        for (_, branch) in tops {
+            if self.below(2) == 0 {
+                main_guards.push(branch);
+            }
+        }
+        main_guards
     }
 
     /// Returns facts of any shape that holds together: those of a file

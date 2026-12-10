@@ -4,7 +4,8 @@
 //! of the codec appends: its dotted strings, its chains, what pytest reads
 //! of it, and its pragmas; then what minor 2 appends: the values of its
 //! computed strings; then what minor 3 appends: the `try` clauses whose
-//! statements catch an import's failure.
+//! statements catch an import's failure; then what minor 4 appends: the
+//! main guards.
 
 use serde::{Deserialize, Serialize};
 
@@ -26,7 +27,8 @@ use super::within::{Body, Catching, Clause, Enclosure, Guard, Raised, Within};
 /// same bytes give the same facts whatever reads them, and in whatever
 /// order a tree's files are read. The lists from `strings` to `pragmas` are
 /// those that minor 1 of the codec appends, `folded` the one that minor 2
-/// appends, and `catching` the one that minor 3 appends: facts read from the
+/// appends, `catching` the one that minor 3 appends, and `main_guards` the
+/// one that minor 4 appends: facts read from the
 /// bytes of an earlier minor hold none of what a later one appends, and are
 /// not [`Facts::whole`] for an extractor that reads them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,6 +82,13 @@ pub struct Facts {
     /// imports or a name that it binds to one of the three. Such a file may
     /// make a module that no file gives (2.62 of `docs/spec/graph.md`).
     pub installs: bool,
+    /// Each enclosure that is a **main guard**: the body of an `if`
+    /// statement at the module's top level whose test is, whole, the
+    /// comparison `__name__ == "__main__"`, either way round and in either
+    /// quote; not its `elif` or `else`. Python runs that body only where
+    /// the file runs as the program, never where its module is imported.
+    /// In the order of their indices.
+    pub main_guards: Vec<u32>,
 }
 
 impl Facts {
@@ -119,6 +128,7 @@ impl Facts {
     ///     folded: Vec::new(),
     ///     catching: Vec::new(),
     ///     installs: false,
+    ///     main_guards: Vec::new(),
     /// };
     ///
     /// assert_eq!(facts.within(Some(1)), [&class, &Within::Guard(Guard::If)]);
@@ -183,6 +193,7 @@ impl Facts {
     ///     folded: Vec::new(),
     ///     catching: vec![Catching { clause: 0, catches: Catches::ModuleNotFoundError }],
     ///     installs: false,
+    ///     main_guards: Vec::new(),
     /// };
     ///
     /// assert!(facts.caught(Some(1), Raised::ModuleNotFoundError));
@@ -220,6 +231,65 @@ impl Facts {
             .ok()
             .and_then(|at| self.catching.get(at))
             .is_some_and(|catching| catching.catches.covers(raised))
+    }
+
+    /// Returns whether a statement whose innermost enclosure is `innermost`,
+    /// as a definition or an import names it, stands in a main guard's body
+    /// ([`Facts::main_guards`]), at any depth: none at the top level of its
+    /// module, nor where the facts do not hold its enclosures.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ordy_facts::{Body, ContentId, Enclosure, Extractor, Facts, Guard, Header, ParseStatus, Within};
+    ///
+    /// let function = Within::Body(Body::Function { name: "run".to_owned() });
+    /// let facts = Facts {
+    ///     header: Header {
+    ///         extractor: Extractor::new(1),
+    ///         content: ContentId::of(b""),
+    ///         parse: ParseStatus::Valid,
+    ///         caps: Vec::new(),
+    ///     },
+    ///     enclosures: vec![
+    ///         Enclosure { within: Within::Guard(Guard::If), inside: None },
+    ///         Enclosure { within: function, inside: Some(0) },
+    ///         Enclosure { within: Within::Guard(Guard::If), inside: None },
+    ///     ],
+    ///     definitions: Vec::new(),
+    ///     imports: Vec::new(),
+    ///     lazy_modules: Vec::new(),
+    ///     all: Vec::new(),
+    ///     strings: Vec::new(),
+    ///     chains: Vec::new(),
+    ///     fixtures: Vec::new(),
+    ///     requests: Vec::new(),
+    ///     pytest_plugins: Vec::new(),
+    ///     pragmas: Vec::new(),
+    ///     folded: Vec::new(),
+    ///     catching: Vec::new(),
+    ///     installs: false,
+    ///     main_guards: vec![0],
+    /// };
+    ///
+    /// assert!(facts.in_main_guard(Some(0)));
+    /// assert!(facts.in_main_guard(Some(1)));
+    /// assert!(!facts.in_main_guard(Some(2)));
+    /// assert!(!facts.in_main_guard(None));
+    /// ```
+    #[must_use]
+    pub fn in_main_guard(&self, innermost: Option<u32>) -> bool {
+        let mut at = innermost;
+        while let Some(index) = at {
+            if self.main_guards.binary_search(&index).is_ok() {
+                return true;
+            }
+            let held = usize::try_from(index)
+                .ok()
+                .and_then(|index| self.enclosures.get(index));
+            at = held.and_then(|enclosure| enclosure.inside.filter(|inside| *inside < index));
+        }
+        false
     }
 
     /// Returns whether the facts are the whole of what `extractor` reads of

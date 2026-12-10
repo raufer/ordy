@@ -316,7 +316,8 @@ fn of_installing() -> Input {
 /// Returns the case written by hand of what pytest loads (2.63 to 2.67):
 /// a package `pkg` whose folder `tests` is a package with a conftest, a
 /// helper and a test module, which imports the helper, and whose packages
-/// pytest loads on the way.
+/// pytest loads on the way; and a test module in a folder of `tests` that
+/// holds no `__init__.py`, which loads them too.
 fn of_pytest() -> Input {
     let none = || holding(&[], &[]);
     case(
@@ -329,6 +330,7 @@ fn of_pytest() -> Input {
                 "pkg/tests/test_a.py",
                 holding(&[module("pkg.tests.helpers")], &[]),
             ),
+            ("pkg/tests/deep/test_b.py", none()),
         ],
         &["."],
         Vec::new(),

@@ -307,9 +307,10 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
 
     /// Returns the hop from `file` to `next`: of the followed edges that
     /// join them, the first by hop word, at import before later before for
-    /// types only, then a certain one before a possible one, then by the
-    /// mechanism's label; into a package, the edge of the first hop word
-    /// (3.11, 3.17). On the certain view every edge is certain.
+    /// types only, then a certain one before a possible one, then one that
+    /// keeps a line before one that keeps none, then by the mechanism's
+    /// label; into a package, the edge of the first hop word (3.11, 3.17).
+    /// On the certain view every edge is certain.
     fn shown(&self, file: FileId<R>, next: Node<R>) -> Option<Hop<R>> {
         let view = &self.ways.view;
         match next {
@@ -317,23 +318,25 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
                 if !(view.holds(file) && view.holds(to)) || view.cuts(file, to) {
                     return None;
                 }
+                let graph = view.graph();
                 self.rows
                     .rows(file)
                     .filter(|(manner, target)| {
                         counted();
                         view.reads_manner(*manner) && self.rows.goes_to(*target, to)
                     })
-                    .map(|(manner, _)| (manner.loads, manner.certainty, manner.mechanism))
-                    .min()
-                    .map(|(loads, certainty, mechanism)| {
-                        Hop::File(Edge {
-                            from: file,
-                            to,
-                            mechanism: MechanismId::new(u32::from(mechanism)),
-                            loads,
-                            certainty,
-                        })
+                    .map(|(manner, _)| Edge {
+                        from: file,
+                        to,
+                        mechanism: MechanismId::new(u32::from(manner.mechanism)),
+                        loads: manner.loads,
+                        certainty: manner.certainty,
                     })
+                    .min_by_key(|edge| {
+                        let lineless = graph.line(*edge).is_none();
+                        (edge.loads, edge.certainty, lineless, edge.mechanism.index())
+                    })
+                    .map(Hop::File)
             }
             Node::External(package) => self
                 .ways

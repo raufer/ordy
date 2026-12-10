@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What pytest loads for a file, by hand: each conftest whose folder holds it, the packages on the way of pytest's import of a test module and of a conftest, and how those edges meet the edges of the file's statements (2.63 to 2.67 of `docs/spec/graph.md`).
+//! What pytest loads for a file, by hand: each conftest whose folder holds it, every package above a test module, the packages on the way of pytest's import of a conftest, and how those edges meet the edges of the file's statements (2.63 to 2.67 of `docs/spec/graph.md`).
 
 use std::num::NonZeroU32;
 
@@ -164,64 +164,99 @@ fn each_file_beneath_a_conftest_s_folder_has_an_edge_to_it() {
     assert_eq!(read(&graph, "conftest.py"), (vec![], true));
 }
 
-/// A test module and a conftest each have an edge to the `__init__.py` of each folder whose package pytest loads on the way to it, up to the first folder that holds none, whose name is no identifier, or that is the top.
+/// The paths of the codebase of the test of the packages that pytest
+/// imports.
+const PACKAGED: [&str; 23] = [
+    "pkg/__init__.py",
+    "pkg/tests/__init__.py",
+    "pkg/tests/conftest.py",
+    "pkg/tests/unit/__init__.py",
+    "pkg/tests/unit/test_a.py",
+    "pkg/tests/unit/a_test.py",
+    "pkg/tests/unit/helpers.py",
+    "deep/__init__.py",
+    "deep/a/b/test_g.py",
+    "top/__init__.py",
+    "top/gap/inner/__init__.py",
+    "top/gap/inner/conftest.py",
+    "top/gap/inner/test_b.py",
+    "my-app/__init__.py",
+    "my-app/tests/__init__.py",
+    "my-app/tests/conftest.py",
+    "my-app/tests/test_c.py",
+    "api-sdk/tests/__init__.py",
+    "api-sdk/tests/attributes/test_f.py",
+    "class/__init__.py",
+    "class/test_d.py",
+    "__init__.py",
+    "test_e.py",
+];
+
+/// A test module has an edge to the `__init__.py` of every folder above it that holds one, whatever stands between and whatever the folder's name, the top's apart; a conftest, to those of the packages on the way of the name by which pytest imports it; a helper, to none.
 ///
-/// Scenario: a codebase holds a package `pkg` whose folder `tests` and its folder `unit` are packages too, with a test module of each of the two shapes, a helper and a conftest; a test module in a package `inner` under a folder `gap` that holds no `__init__.py`, under a package `top`; a test module in a package `tests` under a folder `my-app` that holds an `__init__.py` and whose name is no identifier; a test module in a package `class`, a keyword; and a test module and an `__init__.py` at the top. No file holds a statement; the edges that go from each file are read.
+/// Scenario: a codebase holds a package `pkg` whose folder `tests` and its folder `unit` are packages too, with a test module of each of the two shapes, a helper and a conftest; a folder `deep` whose `__init__.py` stands two folders above a test module, the two between holding none; a test module and a conftest in a package `inner` under a folder `gap` that holds none, under a package `top`; a test module and a conftest in a package `tests` under a package `my-app`, whose name is no identifier; a test module in a folder `attributes` that holds no `__init__.py`, under a package `tests` under a folder `api-sdk` that holds none either; a test module in a package `class`, a keyword; and a test module and an `__init__.py` in the top. No file holds a statement; the edges that go from each file are read.
 ///
 /// Expected behavior:
-/// - `pkg/tests/unit/test_a.py` and `pkg/tests/unit/a_test.py` each have an edge by `parent package` to the `__init__.py` of `pkg/tests/unit`, `pkg/tests` and `pkg`, beside an edge to the conftest of `pkg/tests`;
-/// - `pkg/tests/conftest.py` has one to the `__init__.py` of `pkg/tests` and of `pkg`;
-/// - the helper `pkg/tests/unit/helpers.py`, no test module, has its edge to the conftest alone;
-/// - `top/gap/inner/test_b.py` has one to the `__init__.py` of `top/gap/inner` alone, and `my-app/tests/test_c.py` to that of `my-app/tests` alone;
-/// - `class/test_d.py` has one to `class/__init__.py`, a keyword being an identifier here;
-/// - `test_e.py`, at the top, has none, though an `__init__.py` stands in the top;
+/// - `pkg/tests/unit/test_a.py` and `pkg/tests/unit/a_test.py` each have an edge by `parent package` to the `__init__.py` of `pkg/tests/unit`, `pkg/tests` and `pkg`, beside an edge to the conftest of `pkg/tests`; that conftest has one to the `__init__.py` of `pkg/tests` and of `pkg`; the helper `pkg/tests/unit/helpers.py` has its edge to the conftest alone;
+/// - `deep/a/b/test_g.py` has one to `deep/__init__.py`, across the two folders between;
+/// - `top/gap/inner/test_b.py` has one to the `__init__.py` of `top/gap/inner` and of `top`, across `gap`, and the conftest beside it to that of `top/gap/inner` alone, which pytest imports as `inner.conftest`;
+/// - `my-app/tests/test_c.py` has one to the `__init__.py` of `my-app/tests` and of `my-app`, and the conftest beside it to that of `my-app/tests` alone;
+/// - `api-sdk/tests/attributes/test_f.py` has one to `api-sdk/tests/__init__.py`;
+/// - `class/test_d.py` has one to `class/__init__.py`, and none to the top's;
+/// - `test_e.py`, in the top, has none, though an `__init__.py` stands there;
 /// - each edge is certain, at import, and keeps no line.
 #[test]
-fn a_test_module_and_a_conftest_load_the_packages_on_the_way_of_pytest_s_import() {
-    let snapshot = of_paths(&[
-        "pkg/__init__.py",
-        "pkg/tests/__init__.py",
-        "pkg/tests/conftest.py",
-        "pkg/tests/unit/__init__.py",
-        "pkg/tests/unit/test_a.py",
-        "pkg/tests/unit/a_test.py",
-        "pkg/tests/unit/helpers.py",
-        "top/__init__.py",
-        "top/gap/inner/__init__.py",
-        "top/gap/inner/test_b.py",
-        "my-app/__init__.py",
-        "my-app/tests/__init__.py",
-        "my-app/tests/test_c.py",
-        "class/__init__.py",
-        "class/test_d.py",
-        "__init__.py",
-        "test_e.py",
-    ]);
+fn a_test_module_loads_every_package_above_it_and_a_conftest_those_of_its_name() {
+    let snapshot = of_paths(&PACKAGED);
 
     let graph: Graph<'_, Head> = Graph::of(&snapshot);
     let package = |path| (path, "parent package", 0);
-    let conftest = ("pkg/tests/conftest.py", "conftest", 0);
+    let conftest = |path| (path, "conftest", 0);
     let unit = vec![
         package("pkg/__init__.py"),
         package("pkg/tests/__init__.py"),
-        conftest,
+        conftest("pkg/tests/conftest.py"),
         package("pkg/tests/unit/__init__.py"),
     ];
-    let expected: [(&str, Vec<Read<'_>>); 9] = [
+    let expected: [(&str, Vec<Read<'_>>); 13] = [
         ("pkg/tests/unit/test_a.py", unit.clone()),
         ("pkg/tests/unit/a_test.py", unit),
         (
             "pkg/tests/conftest.py",
             vec![package("pkg/__init__.py"), package("pkg/tests/__init__.py")],
         ),
-        ("pkg/tests/unit/helpers.py", vec![conftest]),
+        (
+            "pkg/tests/unit/helpers.py",
+            vec![conftest("pkg/tests/conftest.py")],
+        ),
+        ("deep/a/b/test_g.py", vec![package("deep/__init__.py")]),
         (
             "top/gap/inner/test_b.py",
+            vec![
+                package("top/__init__.py"),
+                package("top/gap/inner/__init__.py"),
+                conftest("top/gap/inner/conftest.py"),
+            ],
+        ),
+        (
+            "top/gap/inner/conftest.py",
             vec![package("top/gap/inner/__init__.py")],
         ),
         (
             "my-app/tests/test_c.py",
+            vec![
+                package("my-app/__init__.py"),
+                package("my-app/tests/__init__.py"),
+                conftest("my-app/tests/conftest.py"),
+            ],
+        ),
+        (
+            "my-app/tests/conftest.py",
             vec![package("my-app/tests/__init__.py")],
+        ),
+        (
+            "api-sdk/tests/attributes/test_f.py",
+            vec![package("api-sdk/tests/__init__.py")],
         ),
         ("class/test_d.py", vec![package("class/__init__.py")]),
         ("test_e.py", vec![]),

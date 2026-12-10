@@ -62,22 +62,25 @@ impl<'given> Folders<'given> {
     }
 
     /// Returns the `__init__.py` of each folder whose package pytest
-    /// loads on the way to the file at `path` (2.65): none for a file
-    /// that is neither a test module nor a conftest; else its own
-    /// folder's, and each folder's above it, up to the first folder that
-    /// holds none, whose name is no identifier, or that is the top.
+    /// imports for the file at `path` (2.65). For a test module, that of
+    /// each folder above it that holds one, its own among them, whatever
+    /// the folder's name and whatever stands between, the top apart: pytest
+    /// imports each as it sets up the tests beneath it. For a conftest,
+    /// that of its own folder and of each folder above it, up to the first
+    /// folder that holds none or whose name is no identifier, the top's
+    /// being none: the packages of the name by which pytest imports it.
+    /// None for any other file.
     pub(super) fn packages(&self, path: &str) -> Vec<&'given str> {
         let (folder, name) = split(path);
-        let loaded = name == kind::CONFTEST
-            || name.starts_with(kind::PREFIX)
-            || name.ends_with(kind::SUFFIX);
-        if !loaded {
-            return Vec::new();
+        let held = |folder| self.packages.get(folder).copied();
+        if name == kind::CONFTEST {
+            let named = |folder: &&str| facts::identifier(split(folder).1);
+            upward(folder).take_while(named).map_while(held).collect()
+        } else if name.starts_with(kind::PREFIX) || name.ends_with(kind::SUFFIX) {
+            let below_top = |folder: &&str| !folder.is_empty();
+            upward(folder).filter(below_top).filter_map(held).collect()
+        } else {
+            Vec::new()
         }
-        let named = |folder: &&str| !folder.is_empty() && facts::identifier(split(folder).1);
-        let walked = upward(folder).take_while(named);
-        walked
-            .map_while(|folder| self.packages.get(folder).copied())
-            .collect()
     }
 }

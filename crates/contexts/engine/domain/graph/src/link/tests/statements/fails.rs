@@ -39,6 +39,7 @@ fn blank() -> Facts {
 fn installer() -> Facts {
     Facts {
         installs: true,
+        main_guards: Vec::new(),
         ..blank()
     }
 }

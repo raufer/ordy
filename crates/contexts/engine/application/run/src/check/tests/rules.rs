@@ -115,6 +115,40 @@ fn the_default_rules_find_their_breaches_and_count_what_is_left_undecided() {
     assert_eq!(judged.profile.unread().left_out().environments(), ["venv"]);
 }
 
+/// An import in a main guard's body closes no cycle at import, written either way round; one in that `if`'s `else` does.
+///
+/// Scenario: the base, `c1`, holds `README.md` alone; the head holds a package `shop` whose `a.py` and `c.py` import `shop.b` at their top level, and whose `b.py` imports `shop.a` in the body of `if __name__ == "__main__":`, `shop.c` in that `if`'s `else`, and `shop.a` again under `if '__main__' == __name__:`. The check is asked.
+///
+/// Expected behavior:
+/// - the cycle rule is broken by the cycle of `b` and `c` alone, new;
+/// - `a` and `b`, which load each other only through the main guards, are no breach.
+#[test]
+fn an_import_in_a_main_guard_closes_no_cycle_at_import() {
+    let head = [
+        ("shop/__init__.py", ""),
+        ("shop/a.py", "import shop.b\n"),
+        (
+            "shop/b.py",
+            "if __name__ == \"__main__\":\n    import shop.a\nelse:\n    import shop.c\nif '__main__' == __name__:\n    import shop.a\n",
+        ),
+        ("shop/c.py", "import shop.b\n"),
+    ];
+    let engine = engine(
+        &head,
+        history(&[("README.md", "# shop\n")], &head),
+        MemoryProjects::new(),
+    );
+
+    let judged = judged(&engine).unwrap();
+
+    let fingerprints: Vec<[String; 2]> = judged
+        .new
+        .iter()
+        .map(|breach| breach.fingerprint.clone())
+        .collect();
+    assert_eq!(fingerprints, [["shop/b.py", "shop/c.py"]]);
+}
+
 /// Returns the graph of one source file, frozen.
 fn one_file() -> Snapshot {
     let mut builder = Builder::default();

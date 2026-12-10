@@ -64,6 +64,7 @@ fn blank() -> Facts {
         folded: Vec::new(),
         catching: Vec::new(),
         installs: false,
+        main_guards: Vec::new(),
     }
 }
 

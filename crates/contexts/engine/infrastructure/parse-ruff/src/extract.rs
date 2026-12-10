@@ -19,7 +19,7 @@ use crate::walk::{Read, read};
 /// to what is read, to the parser's pin, to the version of one of Unicode's
 /// tables that the parser reads names with, to the grammar that a file is
 /// read under, or to a bound.
-pub const EXTRACTOR: Extractor = Extractor::new(7);
+pub const EXTRACTOR: Extractor = Extractor::new(9);
 
 /// What [`extract`] gives over the fixed inputs of `src/pinned.rs`, as a
 /// digest, with the number of the extractor that gave it. A change to what
@@ -29,7 +29,7 @@ pub const EXTRACTOR: Extractor = Extractor::new(7);
 /// changed, by the toolchain, the random generator, the seal or the inputs,
 /// is written again at the same number, with the reason in that change.
 #[cfg(test)]
-pub(crate) const PINNED: (u32, &str) = (7, "4c20b5f0af2dc19d");
+pub(crate) const PINNED: (u32, &str) = (9, "62ab937810575663");
 
 /// The crates of Unicode's tables that the parser reads names with, each at
 /// the version that [`EXTRACTOR`] was made with: which characters a name
@@ -223,5 +223,6 @@ fn facts(content: ContentId, parse: ParseStatus, caps: Vec<Cap>, said: Read) -> 
         folded: said.folded,
         catching: said.catching,
         installs: said.installs,
+        main_guards: said.main_guards,
     }
 }

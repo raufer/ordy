@@ -17,8 +17,8 @@ use serde::{Deserialize, Serialize};
 /// other change, a field or an alternative added to a value of minor 0
 /// among them, is a new major, which a reader of another major refuses.
 /// The facts are a cache, so a new major costs one extraction of each file.
-/// The goldens of the codec's tests hold what minor 0, minor 1 and minor 2
-/// wrote and what minor 3 writes, and a test whose matches name every
+/// The goldens of the codec's tests hold what minor 0, minor 1, minor 2 and
+/// minor 3 wrote and what minor 4 writes, and a test whose matches name every
 /// alternative stops building where one is added.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Version {
@@ -28,12 +28,12 @@ pub struct Version {
     pub minor: u32,
 }
 
-/// The version that this crate writes, and the major that it reads: 2.3.
+/// The version that this crate writes, and the major that it reads: 2.4.
 /// Major 1 wrote, with each definition and each import, the whole list of
 /// what it stands in, and no enclosures. Minor 1 appends, after the name
 /// lists of minor 0, the strings, the chains, the fixtures, the requests,
 /// the list of `pytest_plugins` and the pragmas, in that order; minor 2
 /// appends, after them, the folded strings; minor 3 appends, after those,
 /// the `try` clauses that catch an import's failure, then whether the file
-/// installs names.
-pub const VERSION: Version = Version { major: 2, minor: 3 };
+/// installs names; minor 4 appends, after those, the main guards.
+pub const VERSION: Version = Version { major: 2, minor: 4 };

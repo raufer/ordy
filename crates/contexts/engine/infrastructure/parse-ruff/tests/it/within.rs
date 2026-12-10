@@ -2,11 +2,14 @@
 //! The bodies and the guards that a statement stands in, from the outside
 //! in. Each expected list is read off the source by Python's own block
 //! structure: a body for each `class` and `def` around the statement, and a
-//! guard for each branch, clause and loop.
+//! guard for each branch, clause and loop. `within/guarded.rs` holds the
+//! main guards.
 
 use facts::{Clause, Guard, Within};
 
 use crate::given::{class, function, guard, method, read, stands, tried};
+
+mod guarded;
 
 /// Returns `name` with what an import of it stands in.
 fn within(name: &str, within: Vec<Within>) -> (String, Vec<Within>) {

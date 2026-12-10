@@ -217,6 +217,7 @@ fn says(imports: Vec<Placed<Import>>, definitions: Vec<Placed<Definition>>) -> F
         folded: Vec::new(),
         catching: Vec::new(),
         installs: false,
+        main_guards: Vec::new(),
     }
 }
 

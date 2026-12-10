@@ -328,7 +328,8 @@ pub trait Revisions {
     /// Returns the default branch of the history's remote, the remote of the
     /// current branch's upstream where it has one and `origin` otherwise: the
     /// branch that `refs/remotes/<remote>/HEAD` names, or what the history
-    /// holds of that remote where that name is absent.
+    /// holds of that remote where that name is absent, the nearest branch
+    /// first ([`DefaultBase::Absent`]).
     ///
     /// By default the history records no remote: the default branch of
     /// `origin` is absent, and no branch of it is held.
@@ -365,7 +366,12 @@ pub enum DefaultBase {
         /// The remote whose default branch was looked for.
         remote: String,
         /// The branches of that remote named `main`, `master` or `dev`
-        /// that the history holds, as git shows them, in that order.
+        /// that the history holds, as git shows them, the nearest first:
+        /// by the fewest commits that `HEAD` reaches and a merge base of
+        /// the branch and `HEAD` does not, so that a branch that the head
+        /// left last comes before a stale one; a branch that shares no
+        /// commit with `HEAD`, or each where `HEAD` names none, after them;
+        /// and branches as near as each other in that order.
         branches: Vec<String>,
     },
 }

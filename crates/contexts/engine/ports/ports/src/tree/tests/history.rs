@@ -137,3 +137,83 @@ fn a_history_in_memory_gives_its_remote_s_default_branch_where_it_records_one() 
         absent("origin", &[])
     );
 }
+
+/// The branches that a history in memory offers where it records no default branch are the nearest to `HEAD` first: by the fewest commits from a merge base of the branch and `HEAD` to `HEAD`; one that shares no commit with `HEAD` comes last, and branches as near as each other keep the order of the three names.
+///
+/// Scenario: a line of commits `c1` to `c5`, `HEAD` at `c5`, with `origin/master` at `c2`, `origin/dev` at `c4` and `origin/main` at `s1`, a child of `c3`; the default branch is asked. Then `origin/dev` is moved to an orphan commit `o1`, and it is asked again; then of a history whose `HEAD` names no commit.
+///
+/// Expected behavior:
+/// - first, `origin/dev` (one commit to `HEAD`), `origin/main` (two, from `c3`) and `origin/master` (three);
+/// - with `origin/dev` an orphan, `origin/main`, `origin/master` and then `origin/dev`;
+/// - with no `HEAD`, the three in the order of their names.
+#[test]
+fn a_history_in_memory_offers_the_branches_nearest_to_head_first() {
+    let one = files(&[("a.py", "")]);
+    let mut line = MemoryRevisions::new().with("c1", one.clone());
+    for (commit, parent) in [
+        ("c2", "c1"),
+        ("c3", "c2"),
+        ("c4", "c3"),
+        ("c5", "c4"),
+        ("s1", "c3"),
+    ] {
+        line = line.with_parents(commit, one.clone(), &[parent]);
+    }
+    let line = line
+        .with("o1", one)
+        .named("origin/master", "c2")
+        .named("origin/main", "s1");
+    let headed = line.clone().named("HEAD", "c5");
+    let offered = |history: &MemoryRevisions| match history.default_base() {
+        Ok(DefaultBase::Absent { branches, .. }) => branches,
+        other => panic!("no default branch is recorded, and {other:?} was given"),
+    };
+
+    let near = offered(&headed.clone().named("origin/dev", "c4"));
+    let orphan = offered(&headed.named("origin/dev", "o1"));
+    let headless = offered(&line.named("origin/dev", "c4"));
+
+    assert_eq!(near, ["origin/dev", "origin/main", "origin/master"]);
+    assert_eq!(orphan, ["origin/main", "origin/master", "origin/dev"]);
+    assert_eq!(headless, ["origin/main", "origin/master", "origin/dev"]);
+}
+
+/// A branch with several merge bases with `HEAD` is as near as the nearest of them.
+///
+/// Scenario: from `c1`, a commit `a1` and a line `b1` to `b3` leave; `HEAD` is at `m1`, a merge of `b3` and `a1`; `origin/master` at `x1`, a merge of `a1` and `b3`, whose merge bases with `HEAD` are `a1` and `b3`; and `origin/main` at `y1`, a child of `b2`. The default branch is asked.
+///
+/// Expected behavior:
+/// - `origin/master` and `HEAD` have two merge bases, two commits from `b3` to `HEAD` and four from `a1`; `origin/main` has one, `b2`, three commits from `HEAD`;
+/// - `origin/master` comes before `origin/main`, as it would not by its farther merge base.
+#[test]
+fn a_branch_with_several_merge_bases_is_as_near_as_the_nearest() {
+    let one = files(&[("a.py", "")]);
+    let mut history = MemoryRevisions::new().with("c1", one.clone());
+    for (commit, parents) in [
+        ("a1", &["c1"][..]),
+        ("b1", &["c1"]),
+        ("b2", &["b1"]),
+        ("b3", &["b2"]),
+        ("m1", &["b3", "a1"]),
+        ("x1", &["a1", "b3"]),
+        ("y1", &["b2"]),
+    ] {
+        history = history.with_parents(commit, one.clone(), parents);
+    }
+    let history = history
+        .named("HEAD", "m1")
+        .named("origin/master", "x1")
+        .named("origin/main", "y1");
+
+    let bases = history.merge_bases("origin/master", "HEAD");
+    let offered = history.default_base();
+
+    assert_eq!(bases, Ok(vec!["a1".to_owned(), "b3".to_owned()]));
+    assert_eq!(
+        offered,
+        Ok(DefaultBase::Absent {
+            remote: "origin".to_owned(),
+            branches: vec!["origin/master".to_owned(), "origin/main".to_owned()],
+        })
+    );
+}

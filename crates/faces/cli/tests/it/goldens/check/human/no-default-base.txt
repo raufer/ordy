@@ -9,7 +9,7 @@ error:
   details:
     folder: .
     remote: origin
-fix: Name the base, as `--base origin/main` does; in CI, fetch it first: `actions/checkout` with `fetch-depth: 0`, or `--base HEAD^1` on a pull request's test merge with `fetch-depth: 2`.
+fix: Name the base, as `--base origin/<default branch>` does, or one that a next action offers; in CI, fetch it first: `actions/checkout` with `fetch-depth: 0`, or `--base HEAD^1` on a pull request's test merge with `fetch-depth: 2`.
 next_actions:
   -
     command: ordy check --base origin/main

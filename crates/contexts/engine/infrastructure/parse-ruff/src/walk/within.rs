@@ -12,12 +12,21 @@
 //! whose imports run.
 //!
 //! Where a spelling holds, scope by scope, is `spelled.rs`'s.
+//!
+//! A branch is a main guard where its `if` stands at the module's top level,
+//! its test is, whole, `__name__ == "__main__"`, either way round, the text
+//! in either quote, and no statement written before the `if` binds
+//! `__name__` in the module's scope, as `spelled.rs` keeps it: a module whose
+//! own statements make `__name__` the text runs that body while it loads.
+//! An `elif` or an `else` of it is no main guard, and no other test is read
+//! so, as `__name__ != "__main__"`, a comparison joined with `and`, or a
+//! name rebound to the text.
 
 use facts::{Body, Enclosure, Guard, Within};
-use ruff_python_ast::{Expr, Identifier};
+use ruff_python_ast::{CmpOp, Expr, Identifier};
 
 use super::shape::{Shape, shape};
-use super::spelled::TYPE_CHECKING;
+use super::spelled::{NAME, TYPE_CHECKING};
 use super::statements::Walk;
 
 impl Walk<'_> {
@@ -115,4 +124,20 @@ impl Walk<'_> {
             | Shape::Other => false,
         }
     }
+}
+
+/// Returns whether `test`, the test of an `if`, is the main guard's:
+/// `__name__ == "__main__"` or `"__main__" == __name__`, whole, the text a
+/// plain string in either quote.
+pub(super) fn main_test(test: &Expr) -> bool {
+    let Expr::Compare(compare) = test else {
+        return false;
+    };
+    let ([CmpOp::Eq], [left, right]) = (&*compare.ops, &*compare.operands) else {
+        return false;
+    };
+    let dunder =
+        |side: &Expr| matches!(shape(side), Shape::Name(written) if written.id.as_str() == NAME);
+    let program = |side: &Expr| matches!(shape(side), Shape::Text(literal) if literal.value.to_str() == "__main__");
+    (dunder(left) && program(right)) || (program(left) && dunder(right))
 }

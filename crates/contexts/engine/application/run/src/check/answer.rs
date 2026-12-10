@@ -237,7 +237,8 @@ pub enum Unjudged {
         /// The first key, in the file's order.
         key: String,
     },
-    /// A file that the change adds or changes is not read whole.
+    /// A file that the change adds or changes, and that a held rule could
+    /// judge, is not read whole.
     UnreadChange {
         /// The folder asked of.
         folder: String,

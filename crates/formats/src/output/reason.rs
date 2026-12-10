@@ -321,7 +321,7 @@ impl Reason {
                 "Mend the file as `why` says, and check again."
             }
             Self::NoDefaultBase => {
-                "Name the base, as `--base origin/main` does; in CI, fetch it first: `actions/checkout` with `fetch-depth: 0`, or `--base HEAD^1` on a pull request's test merge with `fetch-depth: 2`."
+                "Name the base, as `--base origin/<default branch>` does, or one that a next action offers; in CI, fetch it first: `actions/checkout` with `fetch-depth: 0`, or `--base HEAD^1` on a pull request's test merge with `fetch-depth: 2`."
             }
             Self::NoMergeBase => "Name a base that shares history with the head.",
             Self::TwoConfigurations => {

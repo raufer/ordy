@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "fixed"
+breaks = false
+surfaces = ["ordy check", "ordy profile", "ordy why", "ordy reach", "ordy dependents"]
+text = "An import in the body of a top-level `if __name__ == \"__main__\":`, which Python runs where its file runs as the program and not where it is imported, loads later and no longer at import, so that it closes no cycle at import, while the `elif` and `else` of that `if` still load at import. A file whose top level binds `__name__` before that `if` has no main guard there."

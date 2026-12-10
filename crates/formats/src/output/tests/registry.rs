@@ -301,3 +301,26 @@ fn every_text_of_the_registry_is_a_full_sentence_and_no_fix_repeats_its_message(
         assert_eq!(said, Vec::<&str>::new(), "{text}");
     }
 }
+
+/// No fix names a branch by its own name, which the history may not hold.
+///
+/// Scenario: the fix of every reason is read, and each name after a `/` taken up to its first character that is no letter.
+///
+/// Expected behavior:
+/// - none of those names is `main`, `master` or `dev`, the names of the branches that a next action offers where the history holds them.
+#[test]
+fn no_fix_names_a_branch_by_its_own_name() {
+    for reason in Reason::ALL {
+        let named: Vec<&str> = reason
+            .fix()
+            .split('/')
+            .skip(1)
+            .map(|after| {
+                let end = after.find(|character: char| !character.is_alphabetic());
+                after.get(..end.unwrap_or(after.len())).unwrap_or_default()
+            })
+            .filter(|name| ["main", "master", "dev"].contains(name))
+            .collect();
+        assert_eq!(named, Vec::<&str>::new(), "{reason:?}");
+    }
+}

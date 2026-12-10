@@ -104,15 +104,22 @@ where
             bases.push((at_base, said));
             snapshots.push(snapshot);
         }
-        check::unread_refused(folder, check::changed((tree, &said), &bases))?;
+        let head = Graph::of(&snapshot);
+        let base_graphs: Vec<Graph<'_, Base>> = snapshots.iter().map(Graph::of).collect();
+        // A file with no module name is no member of a default rule and no
+        // file of a route, so reading it whole could change no breach of
+        // either; one that a base names otherwise, or not at all, is moved
+        // into what they judge (4.3 of `docs/spec/check.md`).
+        let named = |path: &str| head.file(path).and_then(|file| head.module(file));
+        let named_at = |at: usize, path: &str| {
+            let graph = base_graphs.get(at)?;
+            graph.file(path).and_then(|file| graph.module(file))
+        };
+        let changed = check::changed((tree, &said), &bases, named, named_at);
+        check::unread_refused(folder, changed)?;
         let graphs: Vec<(Graph<'_, Base>, &check::Moves)> =
-            snapshots.iter().map(Graph::of).zip(&moved).collect();
-        let ruled = check::ruled(
-            &Graph::of(&snapshot),
-            &graphs,
-            &rules::defaults(),
-            &said.installers,
-        );
+            base_graphs.into_iter().zip(&moved).collect();
+        let ruled = check::ruled(&head, &graphs, &rules::defaults(), &said.installers);
         Ok(Judged {
             commit: resolved.head,
             working: asked.revision().is_none(),

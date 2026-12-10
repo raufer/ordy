@@ -90,6 +90,7 @@ pub trait Engine: Send + Sync {
     /// history records no default branch; a cut history's refusal, or
     /// [`Unjudged::NoMergeBase`], where the head and the base share no
     /// commit; and [`Unjudged::UnreadChange`], where a file that the change
-    /// adds or changes is not read whole on the head: in this order.
+    /// adds or changes, and that a held rule could judge, is not read whole
+    /// on the head: in this order.
     fn judge(&self, asked: &Asked, base: Option<&str>) -> Result<Judged, Unjudged>;
 }

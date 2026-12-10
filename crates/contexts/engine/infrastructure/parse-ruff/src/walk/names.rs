@@ -25,13 +25,18 @@
 //! nesting, which sets the three lists so where it stands. What is not
 //! seen: a change through another name of the list, a call that is a part
 //! of a larger expression, and a star import that brings the name.
+//!
+//! Beside the lists, `globals()["__name__"]` among the targets of any of
+//! these statements binds the module's `__name__` (`spelled.rs`).
 
 use facts::{Change, Extent, Guard, Names, Within};
 use ruff_python_ast::{
-    Arguments, Expr, Operator, StmtAnnAssign, StmtAssign, StmtAugAssign, StmtDelete, StmtExpr,
+    Arguments, Expr, ExprSubscript, Operator, StmtAnnAssign, StmtAssign, StmtAugAssign, StmtDelete,
+    StmtExpr,
 };
 
 use super::shape::{Shape, bound, shape};
+use super::spelled::NAME;
 use super::statements::Walk;
 
 /// The names that a statement gives as string literals, and whether they
@@ -219,7 +224,8 @@ impl Walk<'_> {
     /// Keeps the statement being read as one that binds each name of
     /// `target` otherwise: the target of a `for` or of a `with`, or one
     /// among the targets of an unpacking. An item or a slice of a name that
-    /// is the target changes the name's list too.
+    /// is the target changes the name's list too, and `globals()["__name__"]`
+    /// among the targets binds the module's `__name__`.
     pub(super) fn rebound(&mut self, target: &Expr) {
         let mut names = Vec::new();
         bound(target, &mut names);
@@ -227,6 +233,28 @@ impl Walk<'_> {
             self.rebinds(name.id.as_str());
         }
         self.reaches(target);
+        self.keyed(target);
+    }
+
+    /// Keeps the statement being read as one that binds `__name__` in the
+    /// module's scope, where `target`, or a target that it unpacks, is
+    /// `globals()["__name__"]`.
+    fn keyed(&mut self, target: &Expr) {
+        let mut targets = vec![target];
+        while let Some(target) = targets.pop() {
+            match shape(target) {
+                Shape::Item(item) if module_name(item) => self.spelled.rebinds_module_name(),
+                Shape::Several(elements) | Shape::Set(elements) => targets.extend(elements),
+                Shape::Starred(starred) => targets.push(starred),
+                Shape::Name(_)
+                | Shape::Attribute(_)
+                | Shape::Item(_)
+                | Shape::Call(_)
+                | Shape::Text(_)
+                | Shape::Joined(_)
+                | Shape::Other => {}
+            }
+        }
     }
 
     /// Keeps the statement being read as one that changes the list of each
@@ -275,6 +303,7 @@ impl Walk<'_> {
         let offset = assign.range.start().to_usize();
         let Shape::Name(name) = shape(&assign.target) else {
             self.reaches(&assign.target);
+            self.keyed(&assign.target);
             return;
         };
         self.spelled.ends(name.id.as_str());
@@ -309,7 +338,10 @@ impl Walk<'_> {
                 Shape::Several(elements) | Shape::Set(elements) => {
                     targets.extend(elements.iter().rev());
                 }
-                Shape::Item(_) => self.reaches(target),
+                Shape::Item(_) => {
+                    self.reaches(target);
+                    self.keyed(target);
+                }
                 Shape::Attribute(_)
                 | Shape::Call(_)
                 | Shape::Text(_)
@@ -349,4 +381,15 @@ impl Walk<'_> {
         let offset = statement.range.start().to_usize();
         self.lists(list.id.as_str(), offset, change, given);
     }
+}
+
+/// Returns whether `item` is `globals()["__name__"]`: the item keyed by the
+/// text `"__name__"` of a call of the name `globals` with no argument.
+fn module_name(item: &ExprSubscript) -> bool {
+    let Shape::Call(call) = shape(&item.value) else {
+        return false;
+    };
+    let globals = matches!(shape(&call.func), Shape::Name(name) if name.id.as_str() == "globals");
+    let keyed = matches!(shape(&item.slice), Shape::Text(key) if key.value.to_str() == NAME);
+    globals && call.arguments.is_empty() && keyed
 }

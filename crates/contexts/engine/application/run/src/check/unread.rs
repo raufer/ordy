@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The files that a change adds or changes and that the head does not read whole, which refuse a check (4.3 of `docs/spec/check.md`).
+//! The files that a change adds, changes or names otherwise and that the head does not read whole, which refuse a check (4.3 of `docs/spec/check.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -32,22 +32,27 @@ fn bytes_of(said: &Said) -> BTreeMap<&str, &TreePath> {
 }
 
 /// Returns the head's files that are not read whole and that the change
-/// adds or changes, in the order of their paths: each file not admitted or
-/// capped on the head, `tree` and what `said` says of its codebase, that a
-/// graph of `bases`, each a base's tree with what is said of its codebase,
-/// lacks at its path, or holds other bytes there once each CRLF of either
-/// side is read as LF, as Python reads it. A file whose bytes either tree
-/// cannot give is taken as changed, so that a check never passes a file
-/// that it could not compare.
-pub(crate) fn changed<T: Tree, B: Tree>(
+/// touches, in the order of their paths: each file not admitted or capped on
+/// the head, `tree` and what `said` says of its codebase, to which `named`
+/// gives a module name on the head, so that a held rule could judge it, and
+/// that a graph of `bases`, each a base's tree with what is said of its
+/// codebase, lacks at its path, holds other bytes there once each CRLF of
+/// either side is read as LF, as Python reads it, or gives another module
+/// name or none, as `named_at` gives it for the base at its place among
+/// `bases`. A file whose bytes either tree cannot give is taken as changed,
+/// so that a check never passes a file that it could not compare.
+pub(crate) fn changed<'head, 'base, T: Tree, B: Tree>(
     (tree, said): (&T, &Said),
     bases: &[(B, Said)],
+    named: impl Fn(&str) -> Option<&'head str>,
+    named_at: impl Fn(usize, &str) -> Option<&'base str>,
 ) -> Vec<String> {
     let unread: BTreeSet<&str> = said
         .not_admitted
         .iter()
         .chain(&said.capped)
         .map(String::as_str)
+        .filter(|path| named(path).is_some())
         .collect();
     if unread.is_empty() {
         return Vec::new();
@@ -64,12 +69,13 @@ pub(crate) fn changed<T: Tree, B: Tree>(
                 .get(path)
                 .and_then(|of| tree.bytes(of).ok())
                 .map(|bytes| lf(&bytes));
-            bases.iter().any(|(base, theirs)| {
+            bases.iter().enumerate().any(|(at, (base, theirs))| {
                 let theirs = theirs
                     .get(path)
                     .and_then(|of| base.bytes(of).ok())
                     .map(|bytes| lf(&bytes));
-                ours.is_none() || theirs.is_none() || ours != theirs
+                let moved = named_at(at, path) != named(path);
+                ours.is_none() || theirs.is_none() || ours != theirs || moved
             })
         })
         .map(str::to_owned)

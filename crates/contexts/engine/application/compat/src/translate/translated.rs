@@ -59,6 +59,9 @@ pub(crate) enum Translated<R: Role> {
         ignored: usize,
         /// Its warnings, each a line.
         warnings: Vec<String>,
+        /// The children of an exhaustive contract's containers that no
+        /// layer declares, in order; none for any other contract.
+        undeclared: Vec<String>,
     },
     /// Packages whose children are judged for cycles, as import-linter's
     /// `acyclic_siblings` judges them.
@@ -224,14 +227,19 @@ pub(crate) fn translated<R: Role>(
         Ok(read) => read,
         Err(why) => return Translated::NotJudged(why),
     };
+    let alone = |rules: Vec<Paired>| (rules, Vec::new());
     let rules = match &contract.form {
         Declared::NotJudged(why) => Err(why.clone()),
-        Declared::Forbidden(form) => super::forbidden::rules(modules, session, &contract.id, form),
+        Declared::Forbidden(form) => {
+            super::forbidden::rules(modules, session, &contract.id, form).map(alone)
+        }
         Declared::Layers(form) => super::layers::layered(modules, session, &contract.id, form),
         Declared::Independence(form) => {
-            super::layers::independent(modules, session, &contract.id, form)
+            super::layers::independent(modules, session, &contract.id, form).map(alone)
         }
-        Declared::Protected(form) => super::protected::rules(modules, session, &contract.id, form),
+        Declared::Protected(form) => {
+            super::protected::rules(modules, session, &contract.id, form).map(alone)
+        }
         Declared::Siblings(form) => {
             return match crate::nominate::packages(modules, form) {
                 Ok(packages) => Translated::Siblings {
@@ -245,11 +253,12 @@ pub(crate) fn translated<R: Role>(
         }
     };
     match rules {
-        Ok(rules) => Translated::Rules {
+        Ok((rules, undeclared)) => Translated::Rules {
             rules,
             cut: read.cut,
             ignored: read.count,
             warnings: read.warnings,
+            undeclared,
         },
         Err(why) => Translated::NotJudged(why),
     }

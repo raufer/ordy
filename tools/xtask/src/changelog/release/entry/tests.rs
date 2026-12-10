@@ -14,6 +14,7 @@ fn entry() -> Entry {
             major: 0,
             minor: 2,
             patch: 0,
+            alpha: None,
         },
         day: "2026-12-01".to_owned(),
         changes: vec![
@@ -71,6 +72,7 @@ fn an_entry_is_written_as_its_version_its_day_and_one_table_for_each_change() {
             major: 0,
             minor: 1,
             patch: 1,
+            alpha: None,
         },
         day: "2026-11-28".to_owned(),
         changes: Vec::new(),
@@ -88,18 +90,27 @@ fn an_entry_is_written_as_its_version_its_day_and_one_table_for_each_change() {
 
 /// An entry's text reads back to the same entry.
 ///
-/// Scenario: the text written out for the entry of `0.2.0` is read under the name `0.2.0.toml`; then the text that is written for an entry whose change's text holds a tab and the character U+007F.
+/// Scenario: the text written out for the entry of `0.2.0` is read under the name `0.2.0.toml`; then the text that is written for an entry whose change's text holds a tab and the character U+007F; then the text written for the same entry as the alpha `0.2.0-alpha.1`, under the name `0.2.0-alpha.1.toml`, and under the name `0.2.0.toml`.
 ///
 /// Expected behavior:
 /// - the first reads as the entry of `0.2.0`, with its two changes;
-/// - the second reads back to the entry that was written, the tab and the character kept.
+/// - the second reads back to the entry that was written, the tab and the character kept;
+/// - the alpha's text states `version = "0.2.0-alpha.1"`, and reads back to the alpha under its own name, and under the name of its release not at all.
 #[test]
 fn an_entry_s_text_reads_back_to_the_same_entry() {
     let mut control = entry();
     control.changes[0].text = "A tab\tand \u{7f} are kept.".to_owned();
+    let mut alpha = entry();
+    alpha.version.alpha = Some(1);
 
     assert_eq!(read("0.2.0.toml", TEXT), Ok(entry()));
     assert_eq!(read("0.2.0.toml", &written(&control)), Ok(control));
+    assert!(written(&alpha).contains("\nversion = \"0.2.0-alpha.1\"\n"));
+    assert_eq!(
+        read("0.2.0-alpha.1.toml", &written(&alpha)),
+        Ok(alpha.clone())
+    );
+    assert!(read("0.2.0.toml", &written(&alpha)).is_err());
 }
 
 /// An entry is one line of JSON: the form's version, the release's version and day, and each change.

@@ -109,6 +109,60 @@ fn a_patch_writes_each_number_where_it_is_stated_and_brings_the_lock_files_in_li
     );
 }
 
+/// An alpha is written as a release is, with the product's version in Cargo's spelling in the manifest and in Python's in the Python package, and the page says that it is an alpha.
+///
+/// Scenario: the tree is the one of the patch above, with the Python member; `release --day 2026-11-28 --alpha` runs.
+///
+/// Expected behavior:
+/// - it exits clean and prints the entry of `0.1.1-alpha.1`, which gathered the one waiting file;
+/// - it writes `releases/0.1.1-alpha.1.toml`, then the page, whose heading of `0.1.1-alpha.1` is followed by the line that says what an alpha promises, written out here;
+/// - the root's manifest states the product at `0.1.1-alpha.1` and the requirement at `0.0.2`, and the Python package's two files state `0.1.1a1`;
+/// - it removes the one waiting file.
+#[test]
+fn an_alpha_is_written_as_a_release_with_each_place_in_its_own_spelling() {
+    let fake = with_python(tree());
+    let machine = Watched::over(&fake);
+
+    let run = ran("release --day 2026-11-28 --alpha", &machine);
+
+    assert_eq!(run.exit, Exit::Clean);
+    assert_eq!(
+        run.out,
+        [
+            "{\"format_version\":1,\"version\":\"0.1.1-alpha.1\",\"day\":\"2026-11-28\",\"changes\":[{\"name\":\"a-fix\",\"kind\":\"fixed\",\"breaks\":false,\"surfaces\":[\"output.v1\"],\"text\":\"A refusal names its option.\"}]}"
+        ]
+    );
+    let wrote = machine.wrote();
+    let paths: Vec<&str> = wrote.iter().map(|(path, _)| path.as_str()).collect();
+    assert_eq!(
+        paths,
+        [
+            "/r/releases/0.1.1-alpha.1.toml",
+            "/r/CHANGELOG.md",
+            "/r/Cargo.toml",
+            "/r/crates/faces/cli/Cargo.toml",
+            "/r/python/pyproject.toml",
+            "/r/python/src/ordy/version.py"
+        ]
+    );
+    assert_eq!(
+        wrote[1].1,
+        format!(
+            "{TOP}\n## 0.1.1-alpha.1 - 2026-11-28\n\nAn alpha: it promises nothing beyond what its reference pages state, and every surface is in preview.\n\n### Fixed\n\n- A refusal names its option. [`output.v1`]\n\n## 0.1.0 - 2026-11-21\n\nNo surface changed.\n"
+        )
+    );
+    assert_eq!(
+        wrote[2].1,
+        "[workspace]\nmembers = []\n\n[workspace.package]\nversion = \"0.1.1-alpha.1\"\n\n[workspace.dependencies]\ncli = { package = \"ordy-cli\", path = \"crates/faces/cli\", version = \"0.0.2\" }\n"
+    );
+    assert_eq!(
+        wrote[4].1,
+        "[project]\nname = \"ordy-api\"\nversion = \"0.1.1a1\"\ndependencies = [\"ordy==0.1.1a1\"]\n"
+    );
+    assert_eq!(wrote[5].1, "VERSION: Final = \"0.1.1a1\"\n");
+    assert_eq!(machine.removed(), ["/r/changes/a-fix.toml"]);
+}
+
 /// A tree with no Python member starts cargo alone, and a minor raises N by one as a patch does.
 ///
 /// Scenario: the tree is the same without the Python member, and its waiting file states `breaks = true`; `release --day 2026-11-28` runs.

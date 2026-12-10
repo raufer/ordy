@@ -10,3 +10,8 @@
 # this repository. A copy's pin alone is this repository's own file.
 upstream/*/** -text linguist-vendored
 upstream/*/PIN.toml !text !linguist-vendored
+
+# The agents' link to their skills is no source of the program: an archive
+# of the tree, as the release's source archive, leaves it out, and so holds
+# no link.
+.claude/skills export-ignore

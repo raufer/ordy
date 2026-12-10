@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The rendering of a check in the compatible reading: import-linter's own report, its contracts each `KEPT`, `BROKEN` or `NOT JUDGED`, its counts, and each broken contract's pairs with their chains (5.3 of `docs/spec/compat.md`), made from the output alone.
+//! The rendering of a check in the compatible reading: import-linter's own report, its contracts each `KEPT`, `BROKEN` or `NOT JUDGED`, its counts, and each broken contract's pairs with their chains and the children that it leaves undeclared (5.3 of `docs/spec/compat.md`), made from the output alone.
 
 use std::fmt::Write as _;
 
@@ -57,7 +57,7 @@ fn contract(rendering: &mut String, contract: &Value) -> Option<()> {
     Some(())
 }
 
-/// Writes what breaks one broken contract to `rendering`: its name, underlined, then each pair with its chains, and each nominated import between a package's children.
+/// Writes what breaks one broken contract to `rendering`: its name, underlined, then each pair with its chains, the children that no layer declares, in import-linter's words, and each nominated import between a package's children.
 fn broken(rendering: &mut String, contract: &Value) -> Option<()> {
     let name = text(contract, "name")?;
     let _ = write!(
@@ -78,6 +78,17 @@ fn broken(rendering: &mut String, contract: &Value) -> Option<()> {
             let _ = writeln!(rendering, "- {}", modules.join(" -> "));
         }
         rendering.push('\n');
+    }
+    let undeclared: Vec<String> = items(contract, "undeclared")
+        .filter_map(Value::as_str)
+        .map(plain)
+        .collect();
+    if !undeclared.is_empty() {
+        rendering.push_str("The following modules are not listed as layers:\n\n");
+        for module in undeclared {
+            let _ = writeln!(rendering, "- {module}");
+        }
+        rendering.push_str("\n(Since this contract is marked as 'exhaustive', every child of every container must be declared as a layer.)\n\n");
     }
     for cycle in items(contract, "cycles") {
         let imports: Vec<&Value> = items(cycle, "imports").collect();

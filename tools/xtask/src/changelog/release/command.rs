@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `cargo xtask release --day YYYY-MM-DD [--minor] [--empty]`: the command
-//! that prepares a release.
+//! `cargo xtask release --day YYYY-MM-DD [--minor] [--empty] [--alpha]`: the
+//! command that prepares a release.
 //!
 //! It first reads, and refuses with findings, having written nothing, when
 //! a waiting file, the table of surfaces, an entry or one of the tree's
@@ -9,11 +9,14 @@
 //! commit holds it ([`steps::differing`]), or when the release has no
 //! number ([`version`]):
 //!
-//! - the first release, with no entry yet, carries the version that the
+//! - the first release, with no entry yet, is the release that the
 //!   program's manifest states;
 //! - every later one is the next minor when a waiting file states `breaks =
-//!   true`, and else the next patch, counted from the program's version;
+//!   true`, and else the next patch, counted from the program's version, as
+//!   [`Version::next`] counts them after an alpha;
 //! - `--minor` makes any release the next minor, and nothing lowers one;
+//! - `--alpha` makes it an alpha of the release that it would be, one above
+//!   the newest alpha of that release among the entries, or its first;
 //! - a release is numbered above every entry, and is of no earlier day than
 //!   the newest of them;
 //! - from 1.0 on the command numbers no release;
@@ -21,9 +24,9 @@
 //!   one that gathers none; with `--empty`, a file that waits is refused.
 //!
 //! Then it writes ([`steps::prepare`]), and prints the entry as one line of
-//! JSON. The day is the one that `--day` gives. A pre-release is not
-//! prepared here: it gathers nothing, and its files wait for the release
-//! itself.
+//! JSON. The day is the one that `--day` gives. An alpha gathers the waiting
+//! files as a release does; no beta and no release candidate is prepared
+//! here.
 
 use crate::changelog::form::{self, Left, Read};
 use crate::changelog::release::day::is_day;
@@ -49,10 +52,12 @@ pub struct Ask {
     pub minor: bool,
     /// Whether the release gathers no file.
     pub empty: bool,
+    /// Whether the release is an alpha of the release that it would be.
+    pub alpha: bool,
 }
 
 /// The instruction that every refused `release` command line gets.
-const USAGE: &str = "Run `cargo xtask release --day YYYY-MM-DD [--minor] [--empty]`: `--day` gives the day of the release, `--minor` makes it the next minor whatever the waiting files ask, and `--empty` makes a release that gathers no file. Each is given once.";
+const USAGE: &str = "Run `cargo xtask release --day YYYY-MM-DD [--minor] [--empty] [--alpha]`: `--day` gives the day of the release, `--minor` makes it the next minor whatever the waiting files ask, `--empty` makes a release that gathers no file, and `--alpha` makes it an alpha of the release that it would be. Each is given once.";
 
 /// Reads the arguments that follow `cargo xtask release`.
 ///
@@ -66,12 +71,14 @@ pub fn parse(args: &[String]) -> Result<Ask, ToolFailure> {
     let mut day = None;
     let mut minor = false;
     let mut empty = false;
+    let mut alpha = false;
     let mut words = args.iter();
     while let Some(word) = words.next() {
         let twice = match word.as_str() {
             "--day" => day.is_some(),
             "--minor" => minor,
             "--empty" => empty,
+            "--alpha" => alpha,
             other => {
                 return Err(refused(&format!("`release` takes no argument `{other}`.")));
             }
@@ -82,6 +89,7 @@ pub fn parse(args: &[String]) -> Result<Ask, ToolFailure> {
         match word.as_str() {
             "--minor" => minor = true,
             "--empty" => empty = true,
+            "--alpha" => alpha = true,
             _ => {
                 day = match words.next() {
                     Some(given) if is_day(given) => Some(given.clone()),
@@ -98,7 +106,12 @@ pub fn parse(args: &[String]) -> Result<Ask, ToolFailure> {
     let Some(day) = day else {
         return Err(refused("`release` is given no `--day`."));
     };
-    Ok(Ask { day, minor, empty })
+    Ok(Ask {
+        day,
+        minor,
+        empty,
+        alpha,
+    })
 }
 
 /// Returns each waiting file as the change that an entry holds, in the
@@ -146,6 +159,21 @@ fn gathers(ask: &Ask, changes: &[Change]) -> Result<(), Finding> {
     }
 }
 
+/// Returns the alpha of `release` that follows every alpha of it among
+/// `entries`: its first where there is none.
+fn alpha(release: Version, entries: &[Entry]) -> Version {
+    let newest = entries
+        .iter()
+        .filter(|entry| entry.version.release() == release)
+        .filter_map(|entry| entry.version.alpha)
+        .max()
+        .unwrap_or(0);
+    Version {
+        alpha: Some(newest.saturating_add(1)),
+        ..release
+    }
+}
+
 /// Returns the version of the release of `ask` that gathers `changes`, for
 /// a program whose version is `program.0`, stated in the manifest
 /// `program.1`, after `entries`.
@@ -181,10 +209,15 @@ pub fn version(
             "Keep the program below 1.0 until that numbering is built: `docs/versioning.md` lists it under \"Not built yet\".",
         ));
     };
-    let version = if entries.is_empty() && !ask.minor {
-        stated
+    let release = if entries.is_empty() && !ask.minor {
+        stated.release()
     } else {
         following
+    };
+    let version = if ask.alpha {
+        alpha(release, entries)
+    } else {
+        release
     };
     let Some(newest) = entries.iter().max_by_key(|entry| entry.version) else {
         return Ok(version);

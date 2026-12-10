@@ -7,7 +7,8 @@
 //! contract as import-linter does; `table/` finds grimp's modules in the
 //! graph's files and makes the graph of them that contracts are judged on;
 //! `modules.rs` names that graph's files by their modules; `ignores.rs` reads ignored imports into a cut;
-//! `translate/` reads each contract into rules; `nominate.rs` ports grimp's
+//! `translate/` reads each contract into rules, and finds an exhaustive
+//! contract's undeclared modules; `nominate.rs` ports grimp's
 //! nomination of the imports that break cycles; `check.rs` judges them all,
 //! and `report.rs` holds the answer.
 

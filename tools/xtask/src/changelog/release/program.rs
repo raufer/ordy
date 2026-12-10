@@ -89,13 +89,13 @@ fn unread(path: &str, line: u32, what: &str) -> Finding {
         line,
         what,
         &format!(
-            "State the program's version as `version = \"MAJOR.MINOR.PATCH\"`, three numbers with no pre-release, under `[package]` of the manifest of `{PROGRAM}`, or under `[workspace.package]` of the root's when that manifest says `version.workspace = true`."
+            "State the program's version as `version = \"MAJOR.MINOR.PATCH\"`, three numbers, or as `\"MAJOR.MINOR.PATCH-alpha.N\"` for an alpha, under `[package]` of the manifest of `{PROGRAM}`, or under `[workspace.package]` of the root's when that manifest says `version.workspace = true`."
         ),
     )
 }
 
 /// Reads the version at `keys` of the manifest at `path`, whose text is
-/// `text`: a text that is three numbers.
+/// `text`: a text that is three numbers, or an alpha of them.
 fn read(path: &str, text: &str, keys: &[&str]) -> Result<Stated, Finding> {
     let spelled = keys.join(".");
     let Ok(document) = DeTable::parse(text) else {
@@ -125,7 +125,7 @@ fn read(path: &str, text: &str, keys: &[&str]) -> Result<Stated, Finding> {
             unread(
                 path,
                 line_of(text, span.start),
-                &format!("`{spelled}` of `{path}` is not a version of three numbers."),
+                &format!("`{spelled}` of `{path}` is not a version of three numbers, nor an alpha of one."),
             )
         })
 }
@@ -137,7 +137,7 @@ fn read(path: &str, text: &str, keys: &[&str]) -> Result<Stated, Finding> {
 /// # Errors
 ///
 /// Returns one `[release]` finding when no manifest states the version as
-/// three numbers.
+/// three numbers, or an alpha of them.
 pub fn located(path: &str, read: &dyn Fn(&str) -> Option<String>) -> Result<Stated, Finding> {
     let missing = |path: &str| {
         unread(
@@ -159,7 +159,7 @@ pub fn located(path: &str, read: &dyn Fn(&str) -> Option<String>) -> Result<Stat
 /// # Errors
 ///
 /// Returns one `[release]` finding when no manifest states its version as
-/// three numbers.
+/// three numbers, or an alpha of them.
 pub fn stated(context: &Context, system: &dyn System) -> Result<Stated, Finding> {
     located(MANIFEST, &|path| system.read(&context.root.join(path)).ok())
 }

@@ -9,8 +9,9 @@ use ordy_compat::{Given, Verdict, check_modules, options};
 use super::cases::{Listed, built};
 
 /// What import-linter answered of one contract: its verdict, its pairs,
-/// the imports nominated to break its cycles, and how many imports its
-/// ignored imports left out.
+/// the imports nominated to break its cycles, how many imports its
+/// ignored imports left out, and the children of its containers that no
+/// layer declares.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct Answer {
     /// `kept`, `broken` or `invalid`.
@@ -21,6 +22,8 @@ struct Answer {
     cycles: Vec<(String, String, String, usize)>,
     /// How many imports its ignored imports left out.
     ignored: Option<usize>,
+    /// The undeclared children, where it is exhaustive.
+    undeclared: BTreeSet<String>,
 }
 
 /// One reading of a project's contracts: its label, its contract file and
@@ -89,6 +92,10 @@ fn read(text: &str) -> (Listed, Vec<Run>) {
                 let answer = runs.last_mut().unwrap().answers.last_mut().unwrap();
                 answer.ignored = Some(rest.parse().unwrap());
             }
+            (false, "undeclared") => {
+                let answer = runs.last_mut().unwrap().answers.last_mut().unwrap();
+                answer.undeclared.insert(rest.to_owned());
+            }
             (false, "end") => {}
             _ => panic!("unknown line: {line}"),
         }
@@ -98,9 +105,7 @@ fn read(text: &str) -> (Listed, Vec<Run>) {
 
 /// Returns how each run of the project's cases in `text` differs from
 /// what import-linter 2.15 answered, an empty list where none does, and
-/// how many pairs and nominated imports are held. An exhaustive
-/// `layers` contract that import-linter judged is not judged here (4.3 of
-/// `docs/spec/compat.md`).
+/// how many pairs and nominated imports are held.
 #[expect(
     clippy::unwrap_used,
     reason = "a case file that does not read as the recorder writes it fails the test, as an assertion does: only the tests read it"
@@ -115,20 +120,7 @@ fn differing(text: &str) -> (Vec<String>, usize) {
         let read = options(&Given::Ini(run.file.clone())).unwrap().unwrap();
         let report = check_modules(&graph, &read).unwrap();
         assert_eq!(report.contracts.len(), run.answers.len(), "{}", run.label);
-        let exhaustive: Vec<bool> = run
-            .file
-            .split("\n[importlinter:contract:")
-            .skip(1)
-            .map(|section| {
-                section.lines().any(|line| {
-                    line.split_once('=').is_some_and(|(key, value)| {
-                        key.trim() == "exhaustive" && value.trim().eq_ignore_ascii_case("true")
-                    })
-                })
-            })
-            .collect();
-        let contracts = report.contracts.iter().zip(&run.answers).zip(exhaustive);
-        for ((checked, answer), exhaustive) in contracts {
+        for (checked, answer) in report.contracts.iter().zip(&run.answers) {
             let verdict = match &checked.verdict {
                 Verdict::Kept => "kept",
                 Verdict::Broken => "broken",
@@ -154,23 +146,18 @@ fn differing(text: &str) -> (Vec<String>, usize) {
                     })
                     .collect(),
                 ignored: (verdict != "invalid").then_some(checked.ignored),
+                undeclared: checked.undeclared.iter().cloned().collect(),
             };
-            let expected = if exhaustive && answer.verdict != "invalid" {
-                Answer {
-                    verdict: "invalid".to_owned(),
-                    ..Answer::default()
-                }
-            } else {
-                Answer {
-                    verdict: answer.verdict.clone(),
-                    pairs: answer.pairs.clone(),
-                    cycles: {
-                        let mut reported = answer.cycles.clone();
-                        reported.sort();
-                        reported
-                    },
-                    ignored: answer.ignored,
-                }
+            let expected = Answer {
+                verdict: answer.verdict.clone(),
+                pairs: answer.pairs.clone(),
+                cycles: {
+                    let mut reported = answer.cycles.clone();
+                    reported.sort();
+                    reported
+                },
+                ignored: answer.ignored,
+                undeclared: answer.undeclared.clone(),
             };
             found += expected.pairs.len() + expected.cycles.len();
             if got != expected {
@@ -200,12 +187,12 @@ fn kopf_s_contracts_are_judged_as_import_linter_judged_them() {
     assert!(found > 0);
 }
 
-/// usethis's contracts are judged as import-linter 2.15 judged them, as written, without their ignored imports, and turned around, but its exhaustive ones.
+/// usethis's contracts are judged as import-linter 2.15 judged them, as written, without their ignored imports, and turned around, its exhaustive ones among them.
 ///
 /// Scenario: the graph that import-linter built of usethis, its `.importlinter` as import-linter read it, and the same contracts with no ignored imports, then turned around, and then turned around and not exhaustive; each read and checked.
 ///
 /// Expected behavior:
-/// - each contract of each reading is kept, broken or not judged where import-linter kept it, broke it or refused it, but each exhaustive `layers` contract, which is not judged;
+/// - each contract of each reading is kept, broken or not judged where import-linter kept it, broke it or refused it, each exhaustive `layers` contract among them, which leaves no child undeclared, as in 2.15;
 /// - each broken one is broken by the same pairs, or nominates the same imports between the same children, each once and in the order of import-linter's report, and each leaves out as many ignored imports;
 /// - the readings break contracts by some pairs, so that the pairs are held.
 #[test]

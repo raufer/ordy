@@ -27,6 +27,13 @@ shop.db is not allowed to import shop.web:
 
 - shop.db.rows -> shop.core -> shop.web.views
 
+The following modules are not listed as layers:
+
+- shop.jobs
+- shop.misc
+
+(Since this contract is marked as 'exhaustive', every child of every container must be declared as a layer.)
+
 
 The siblings contract
 ---------------------

@@ -95,7 +95,7 @@ fn kept(before: &str, after: &str) -> (usize, bool) {
 
 /// A module that binds its own `__name__` at its top level before the `if`, by any binding that the text shows, has no main guard there: importing it no longer leaves the name as Python gave it, so the body can run while the module loads.
 ///
-/// Scenario: a file holds one binding of `__name__`, then `if __name__ == "__main__":` importing `cli`; the binding is, in turn, a plain assignment, an annotated one, an item of `globals()` assigned, the target of a `for`, `from __main__ import __name__`, `:=`, the target of a `with`, a `def` that declares the name `global` and assigns it, an item of `globals()` among the targets of an unpacking, one augmented, and one deleted.
+/// Scenario: a file holds one binding of `__name__`, then `if __name__ == "__main__":` importing `cli`; the binding is, in turn, a plain assignment, an annotated one, an item of `globals()` assigned, the target of a `for`, `from __main__ import __name__`, `:=`, the target of a `with`, a `def` that declares the name `global` and assigns it, an item of `globals()` among the targets of an unpacking, one augmented, and one deleted; in a `def` that declares the name `global` and is called, a `:=`, one in an `if`'s test, one in a comprehension, a `case` capture of a name, of a star and of a mapping's rest, and, in a method, a `:=`; and a method called on `globals()`: `update` by a keyword and by a dict, `__setitem__`, and `setdefault` after `pop`.
 ///
 /// Expected behavior:
 /// - for each, the facts keep no main guard, and `cli` stands in none.
@@ -125,6 +125,50 @@ fn a_module_that_binds_its_own_name_before_the_if_has_no_main_guard() {
         ),
         ("globals() augmented", "globals()[\"__name__\"] += \"\"\n"),
         ("globals() deleted", "del globals()[\"__name__\"]\n"),
+        (
+            ":= under global in a def",
+            "def rename():\n    global __name__\n    (__name__ := \"__main__\")\nrename()\n",
+        ),
+        (
+            ":= in an if's test under global",
+            "def rename():\n    global __name__\n    if (__name__ := \"__main__\"):\n        pass\nrename()\n",
+        ),
+        (
+            ":= in a comprehension under global",
+            "def rename():\n    global __name__\n    [(__name__ := n) for n in [\"__main__\"]]\nrename()\n",
+        ),
+        (
+            "a case capture under global",
+            "def rename(x):\n    global __name__\n    match x:\n        case __name__:\n            pass\nrename(\"__main__\")\n",
+        ),
+        (
+            "a star capture under global",
+            "def rename(x):\n    global __name__\n    match x:\n        case [*__name__]:\n            pass\nrename([\"__main__\"])\n",
+        ),
+        (
+            "a mapping's rest capture under global",
+            "def rename(x):\n    global __name__\n    match x:\n        case {**__name__}:\n            pass\nrename({})\n",
+        ),
+        (
+            ":= under global in a method",
+            "class K:\n    def rename(self):\n        global __name__\n        (__name__ := \"__main__\")\nK().rename()\n",
+        ),
+        (
+            "globals().update by a keyword",
+            "globals().update(__name__=\"__main__\")\n",
+        ),
+        (
+            "globals().update by a dict",
+            "globals().update({\"__name__\": \"__main__\"})\n",
+        ),
+        (
+            "globals().__setitem__",
+            "globals().__setitem__(\"__name__\", \"__main__\")\n",
+        ),
+        (
+            "globals().setdefault after pop",
+            "globals().pop(\"__name__\")\nglobals().setdefault(\"__name__\", \"__main__\")\n",
+        ),
     ];
 
     let read = forms.map(|(form, before)| (form, kept(before, "")));
@@ -134,7 +178,7 @@ fn a_module_that_binds_its_own_name_before_the_if_has_no_main_guard() {
 
 /// A binding of a `__name__` other than the module's own, or after the `if`, leaves the main guard: only the module's scope, before the test, binds the name that the test reads.
 ///
-/// Scenario: a file holds `if __name__ == "__main__":` importing `cli`, with, in turn, before it: an assignment to `__name__` in a function's body, one in a class's body, an annotation with no value, an item of `globals()` keyed by another text, and an item of a call of `globals` with an argument; then, after the test, an assignment to `__name__` in the guard's own body, and one after the `if`.
+/// Scenario: a file holds `if __name__ == "__main__":` importing `cli`, with, in turn, before it: an assignment to `__name__` in a function's body, one in a class's body, a `:=` and a `case` capture of it in a function's body that declares nothing `global`, a `:=` in a `lambda`'s body, the lambda's own name, under a `global` declared in the function around it and under one declared at the top level, an annotation with no value, an item of `globals()` keyed by another text, an item of a call of `globals` with an argument, and a method called on a call of `globals` with an argument; then, after the test, an assignment to `__name__` in the guard's own body, and one after the `if`.
 ///
 /// Expected behavior:
 /// - for each, the facts keep the one main guard, and `cli` stands in it.
@@ -151,6 +195,26 @@ fn a_binding_of_another_scope_s_name_or_after_the_if_leaves_the_main_guard() {
             "class K:\n    __name__ = \"__main__\"\n",
             "",
         ),
+        (
+            "a function's own :=",
+            "def make():\n    (__name__ := \"__main__\")\nmake()\n",
+            "",
+        ),
+        (
+            "a function's own case capture",
+            "def make(x):\n    match x:\n        case __name__:\n            pass\nmake(\"__main__\")\n",
+            "",
+        ),
+        (
+            "a lambda's own := in a function that declares it global",
+            "def make():\n    global __name__\n    g = lambda: (__name__ := \"__main__\")\n    g()\nmake()\n",
+            "",
+        ),
+        (
+            "a lambda's own := under a global at the top level",
+            "global __name__\ng = lambda: (__name__ := \"__main__\")\ng()\n",
+            "",
+        ),
         ("annotated only", "__name__: str\n", ""),
         (
             "another item of globals()",
@@ -160,6 +224,11 @@ fn a_binding_of_another_scope_s_name_or_after_the_if_leaves_the_main_guard() {
         (
             "globals() called with an argument",
             "globals(1)[\"__name__\"] = \"__main__\"\n",
+            "",
+        ),
+        (
+            "a method of globals() called with an argument",
+            "globals(1).update(__name__=\"__main__\")\n",
             "",
         ),
         ("the guard's own body", "", "    __name__ = \"__main__\"\n"),

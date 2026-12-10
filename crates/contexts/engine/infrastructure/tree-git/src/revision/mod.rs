@@ -6,11 +6,13 @@
 //! found: a history that is cut, or a name that names nothing;
 //! `objects.rs` reads an object by its id, on any thread; `listed.rs`
 //! lists the revision's tree from its tree objects; `fixed.rs` holds
-//! the tree's type; and `merged.rs` gives the commits that a check is
+//! the tree's type; `ignored.rs` says which rule of the revision's own
+//! ignores a path; and `merged.rs` gives the commits that a check is
 //! asked between: a name's commit, the merge bases of two, and the
 //! default branch of the remote that the history follows.
 
 mod fixed;
+mod ignored;
 mod listed;
 mod merged;
 mod named;

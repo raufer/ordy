@@ -9,6 +9,7 @@ use ports::{Caches, Entry, GraphKey, Place, Stored, Tree, TreePath};
 use super::key::{self, Found};
 use super::record::Record;
 use crate::build::facts::Read;
+use crate::build::link::IgnoredAt;
 use crate::build::listed::{Listed, Said};
 use crate::build::read::{AsRead, Stated};
 use crate::build::threads::Threads;
@@ -26,6 +27,8 @@ pub(crate) struct Taken {
     pub(crate) unread: (Vec<String>, Vec<String>),
     /// The files that install names.
     pub(crate) installers: Vec<String>,
+    /// Each missing import whose file would stand at an ignored path.
+    pub(crate) ignored: Vec<IgnoredAt>,
 }
 
 /// Holds where a tree's graph is kept, and what the tree holds now: its place, the id of its files where a history holds them, the key's context, the tree, the entries that it lists, and what they list; and on how many threads its files are read.
@@ -62,6 +65,7 @@ fn taken_fixed(
         projects: record.projects,
         unread: (record.not_admitted, record.capped),
         installers: record.installers,
+        ignored: record.ignored,
     })
 }
 
@@ -96,7 +100,7 @@ pub(crate) fn taken<'t, T: Tree + Sync>(
     let Some(contents) = contents else {
         return Err(read);
     };
-    if key::key(context, entries, &contents) != record.key {
+    if key::key(context, entries, &contents, &tree.rules_read()) != record.key {
         return Err(read);
     }
     let Record {
@@ -107,6 +111,7 @@ pub(crate) fn taken<'t, T: Tree + Sync>(
         capped,
         installers,
         projects,
+        ignored,
         snapshot,
         ..
     } = record;
@@ -124,6 +129,7 @@ pub(crate) fn taken<'t, T: Tree + Sync>(
             capped: capped.clone(),
             installers: installers.clone(),
             projects: projects.clone(),
+            ignored: ignored.clone(),
             snapshot: snapshot.as_bytes().to_vec(),
         };
         // What the write did changes no answer: a graph not kept again is taken again, its files read once more.
@@ -135,15 +141,16 @@ pub(crate) fn taken<'t, T: Tree + Sync>(
         projects,
         unread: (not_admitted, capped),
         installers,
+        ignored,
     })
 }
 
-/// Keeps at `here`, for the next run of the tree, or of a fixed revision that holds the same files, the graph `snapshot` that this run linked from `read`, with `said`, what the codebase says beside its facts, and `statements`, what linking counted; and says what the write did.
+/// Keeps at `here`, for the next run of the tree, or of a fixed revision that holds the same files, the graph `snapshot` that this run linked from `read`, with `said`, what the codebase says beside its facts, `statements`, what linking counted, and `ignored`, the missing imports whose file would stand at an ignored path; and says what the write did.
 pub(crate) fn keep<T: Tree>(
     caches: &impl Caches,
     here: &Here<'_, '_, T>,
     read: (&AsRead, &Said),
-    built: (&Statements, &Snapshot),
+    built: (&Statements, &[IgnoredAt], &Snapshot),
 ) -> Stored {
     let Here {
         place,
@@ -155,7 +162,7 @@ pub(crate) fn keep<T: Tree>(
         ..
     } = *here;
     let (read, said) = read;
-    let (statements, snapshot) = built;
+    let (statements, ignored, snapshot) = built;
     let needed = listed.needed();
     let contents: BTreeMap<&TreePath, [u8; 32]> = read
         .contents
@@ -171,7 +178,7 @@ pub(crate) fn keep<T: Tree>(
         .map(|(path, row)| (*path, row.content))
         .collect();
     let record = Record {
-        key: key::key(context, entries, &pairs),
+        key: key::key(context, entries, &pairs, &tree.rules_read()),
         begun: caches.begun(),
         table,
         statements: statements.clone(),
@@ -179,6 +186,7 @@ pub(crate) fn keep<T: Tree>(
         capped: said.capped.clone(),
         installers: said.installers.clone(),
         projects: said.projects.clone(),
+        ignored: ignored.to_vec(),
         snapshot: snapshot.as_bytes().to_vec(),
     };
     match files {

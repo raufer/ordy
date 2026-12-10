@@ -9,9 +9,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use facts::{Cap, Extractor, ParseStatus, Unparsed};
 use ports::{
-    Caches, Changes, Entry, GraphKey, MemoryCache, MemoryCaches, MemoryParser, MemoryProjects,
-    MemoryTree, Place, Reading, Revision, Stamp, StatedRoot, Stored, Token, Tree, TreeError,
-    TreePath, WorkingTrees,
+    Caches, Changes, Entry, GraphKey, Ignoring, MemoryCache, MemoryCaches, MemoryParser,
+    MemoryProjects, MemoryTree, Place, Reading, Revision, Stamp, StatedRoot, Stored, Token, Tree,
+    TreeError, TreePath, WorkingTrees,
 };
 
 use super::importing;
@@ -70,6 +70,14 @@ impl Tree for Stamped {
         self.tree.place()
     }
 
+    fn ignored(&self, path: &TreePath) -> Result<Option<Ignoring>, TreeError> {
+        self.tree.ignored(path)
+    }
+
+    fn rules_read(&self) -> Vec<u8> {
+        self.tree.rules_read()
+    }
+
     fn stamp(&self, path: &TreePath) -> Option<Stamp> {
         self.stamps
             .get(path)
@@ -91,7 +99,7 @@ impl WorkingTrees for Stamped {
     }
 }
 
-/// Returns the tree of `files`, `links` and `nested`, each by its path, standing at `place` where one is given.
+/// Returns the tree of `files`, `links` and `nested`, each by its path, standing at `place` where one is given, whose rules ignore `src/shop/version.py`, which no import names, so that the key holds some rules.
 pub(super) fn tree(
     files: &[(&str, &str)],
     links: &[(&str, &str)],
@@ -115,6 +123,8 @@ pub(super) fn tree(
     if let Some(place) = place {
         tree = tree.standing_at(place);
     }
+    let ignored = TreePath::new("src/shop/version.py").unwrap();
+    tree = tree.ignoring(ignored, ".gitignore", NonZeroU32::MIN);
     Stamped {
         tree,
         stamps: BTreeMap::new(),

@@ -149,6 +149,7 @@ fn example() -> Judged {
         why: cycle.1.to_owned(),
         fix: cycle.2.to_owned(),
         fingerprint: [vouchers.to_owned(), wallet.to_owned()],
+        ignored: None,
     };
     let files = Files {
         source: 3,

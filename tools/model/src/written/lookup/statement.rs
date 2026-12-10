@@ -29,6 +29,9 @@ pub(in crate::written) struct Reading {
     pub(in crate::written) binder: Option<File>,
     /// What the outcome assumes of the order.
     pub(in crate::written) assumed: Assumed,
+    /// Where that name gives nothing, the paths at which the file of its
+    /// first part that gives nothing would stand (2.68).
+    pub(in crate::written) would_be: Vec<String>,
 }
 
 impl Reading {
@@ -132,15 +135,21 @@ impl Walker<'_> {
     /// (2.26).
     fn reading(&self, module: &str, name: Option<&str>, parts: &[&str], way: &Way) -> Reading {
         let looked = Looked::of(parts, way);
+        let would_be = self.would_be(parts, way);
         let alone = |name: String, looked: Looked, binder: Option<File>| Reading {
             ends_with_the_imported: name.len() > module.len(),
             name,
             looked,
             binder,
             assumed: way.assumed.clone(),
+            would_be: Vec::new(),
+        };
+        let lacking = |name: String, looked: Looked, binder: Option<File>| Reading {
+            would_be: would_be.clone(),
+            ..alone(name, looked, binder)
         };
         let (Some(name), Some((_, of_module))) = (name, parts.split_last()) else {
-            return alone(module.to_owned(), looked, None);
+            return lacking(module.to_owned(), looked, None);
         };
         let whole = format!("{module}.{name}");
         let package = way.taken.get(of_module.len().wrapping_sub(1));
@@ -151,10 +160,10 @@ impl Walker<'_> {
                     let package = Looked::of(of_module, &way.before_it_lacks());
                     alone(module.to_owned(), package, None)
                 } else {
-                    alone(whole, looked, None)
+                    lacking(whole, looked, None)
                 }
             }
-            binder => alone(whole, looked, binder),
+            binder => lacking(whole, looked, binder),
         }
     }
 

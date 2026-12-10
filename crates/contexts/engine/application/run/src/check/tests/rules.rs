@@ -188,7 +188,12 @@ fn a_rule_that_holds_missing_names_where_they_are_refused_is_judged_on_no_graph(
     let (head, base) = (one_file(), one_file());
     let (head, base): (Graph<'_, Head>, Graph<'_, Base>) = (Graph::of(&head), Graph::of(&base));
 
-    let ruled = ruled(&head, &[(base, &Vec::new())], &[cycle, misplaced], &[]);
+    let ruled = ruled(
+        &head,
+        &[(base, &Vec::new())],
+        &[cycle, misplaced],
+        (&[], &[]),
+    );
 
     let said: Vec<(Option<Verdict>, Option<&str>)> = ruled
         .rules

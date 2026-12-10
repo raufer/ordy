@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The engine that builds the graph asked: from the working tree at a folder, read by a parser, to the profile of its graph and the answers of the questions.
 
+use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use compat::{FILES, Given, Options};
 use graph::{BuildError, Builder, Direction, Graph, Head, Snapshot};
 use ports::{
-    Cache, Caches, Entry, NotATree, Parser, Projects, ReadThrough, Revisions, Tree, TreeError,
-    TreePath, WorkingTrees, read_through,
+    Cache, Caches, Entry, Ignoring, NotATree, Parser, Projects, ReadThrough, Revisions, Tree,
+    TreeError, TreePath, WorkingTrees, read_through,
 };
 
 use super::asked::Asked;
 use super::port::Engine;
-use crate::build::{self, AsRead, Here, Linked, NotRead, Said, Threads};
+use crate::build::{self, AsRead, Here, IgnoredAt, Linked, NotRead, Said, Threads};
 use crate::check::{Judged, Unjudged};
 use crate::compatible::{Checked, Unchecked};
 use crate::profile::Profile;
@@ -103,14 +105,55 @@ fn frozen(
     folder: &str,
     read: &AsRead,
     given: &[String],
+    rules: &dyn Fn(&TreePath) -> Result<Option<Ignoring>, TreeError>,
 ) -> Result<(Snapshot, Said, Linked), Unanswered> {
     let files: Vec<&str> = read.files.iter().map(|(path, _)| path.as_str()).collect();
     let found = build::roots_found(&files, &read.projects, given)
         .map_err(|unfound| unbuilt(folder, &unfound))?;
-    let builder = build::linked(read, &found).map_err(|twice| unbuilt(folder, &twice))?;
+    // Linking asks of each path once; the first refusal of the tree's is
+    // the run's, once linking is done.
+    let answers: RefCell<BTreeMap<String, Ignoring>> = RefCell::default();
+    let failed: RefCell<Option<TreeError>> = RefCell::default();
+    let ignored = |path: &str| {
+        let Ok(asked) = TreePath::new(path.as_bytes().to_vec()) else {
+            return false;
+        };
+        match rules(&asked) {
+            Ok(Some(rule)) => {
+                answers.borrow_mut().insert(path.to_owned(), rule);
+                true
+            }
+            Ok(None) => false,
+            Err(error) => {
+                failed.borrow_mut().get_or_insert(error);
+                false
+            }
+        }
+    };
+    let builder = build::linked(read, &found, &ignored).map_err(|twice| unbuilt(folder, &twice))?;
+    if let Some(error) = failed.into_inner() {
+        return Err(not_read(folder, error.into()));
+    }
+    let answers = answers.into_inner();
+    let ignored = builder.ignored().into_iter().filter_map(|each| {
+        let by = answers.get(&each.at)?.clone();
+        Some(IgnoredAt {
+            file: each.file,
+            name: each.name,
+            loads: each.loads,
+            at: each.at,
+            by,
+        })
+    });
+    let ignored = ignored.collect();
     let statements = builder.statements();
     let snapshot = opened(builder).map_err(|refused| unbuilt(folder, &refused))?;
-    Ok((snapshot, read.said(), Linked { found, statements }))
+    let linked = Linked {
+        found,
+        statements,
+        ignored,
+    };
+    Ok((snapshot, read.said(), linked))
 }
 
 /// Returns the profile of the codebase `read` from the files at `revision` under `folder`, as [`frozen`] links it, with no graph kept or taken: what the tests ask of a codebase that no tree gives.
@@ -125,7 +168,7 @@ pub(super) fn answered(
     given: &[String],
     revision: ports::Revision,
 ) -> Result<crate::profile::Profile, Unanswered> {
-    let (snapshot, said, linked) = frozen(folder, read, given)?;
+    let (snapshot, said, linked) = frozen(folder, read, given, &|_| Ok(None))?;
     Ok(build::profiled(&snapshot, &said, &linked, revision))
 }
 
@@ -325,8 +368,12 @@ where
                     .collect();
                 let found = build::roots_found(&files, &said.projects, given)
                     .map_err(|unfound| unbuilt(folder, &unfound))?;
-                let statements = taken.statements;
-                return Ok((taken.snapshot, said, Linked { found, statements }));
+                let linked = Linked {
+                    found,
+                    statements: taken.statements,
+                    ignored: taken.ignored,
+                };
+                return Ok((taken.snapshot, said, linked));
             }
         };
         let cache = place.as_ref().and_then(|place| self.cache_of(tree, place));
@@ -343,10 +390,10 @@ where
         .map_err(refused)?;
         // What the write did, written, unchanged or not written and why, is the run's record's, which no command writes yet: the answer is the same whatever it did. It is written before linking, so that the cache's bytes are let go before linking's peak.
         let _ = cache.map(Cache::write);
-        let (snapshot, said, linked) = frozen(folder, &read, given)?;
+        let (snapshot, said, linked) = frozen(folder, &read, given, &|path| tree.ignored(path))?;
         if let Some(here) = &here {
             // What the write did changes no answer, as for the cache of the facts.
-            let built = (&linked.statements, &snapshot);
+            let built = (&linked.statements, linked.ignored.as_slice(), &snapshot);
             let _ = build::keep(&outside.caches, here, (&read, &said), built);
         }
         Ok((snapshot, said, linked))

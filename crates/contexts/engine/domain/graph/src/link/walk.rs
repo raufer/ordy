@@ -233,8 +233,9 @@ impl<'index, 'given> Lookups<'index, 'given> {
             return vec![way.clone()];
         }
         match self.part_in(&way.path, part) {
+            // The way keeps the places in which the part was looked up,
+            // where its file would stand (2.68).
             Taken::Nothing => vec![Way {
-                path: Path::nowhere(),
                 lacks: Some(parts),
                 ..way.clone()
             }],

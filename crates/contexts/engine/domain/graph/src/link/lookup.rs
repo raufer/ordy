@@ -86,7 +86,7 @@ impl Path {
     }
 
     /// Returns the path that holds no place: where a part is looked up in
-    /// a module, or after one that gave nothing.
+    /// a module.
     pub(super) fn nowhere() -> Self {
         Self::of(Vec::new(), Vec::new())
     }
@@ -134,6 +134,8 @@ pub(super) struct Lookup<'given> {
     folders: Vec<BTreeMap<&'given str, Held>>,
     /// Whether each folder, by its number, holds an `__init__.py`.
     inits: Vec<bool>,
+    /// Each folder's path, by its number: the top's is empty.
+    paths: Vec<&'given str>,
     /// Whether each file, by its place, binds `__path__` at its top level
     /// by an assignment (2.37).
     extends: Vec<bool>,
@@ -143,6 +145,9 @@ pub(super) struct Lookup<'given> {
     places: Rc<[Place]>,
     /// The project that stands first for each file, by the file's place.
     first: Vec<Option<u32>>,
+    /// For each root, by its place among those given at all, the projects
+    /// that give it.
+    giving: Vec<Vec<u32>>,
 }
 
 /// Returns whether the file of `facts` binds `__path__` at its top level
@@ -241,7 +246,18 @@ impl<'given> Lookup<'given> {
             orders,
         } = searched(codebase, &number);
         let found = codebase.found.roots().into_iter();
+        let mut paths = vec![""; folders.held.len()];
+        for (path, number) in &folders.numbers {
+            if let Some(slot) = usize::try_from(*number)
+                .ok()
+                .and_then(|at| paths.get_mut(at))
+            {
+                *slot = path;
+            }
+        }
         let index = Self {
+            giving: orders.giving(),
+            paths,
             files,
             extends: codebase
                 .files
@@ -284,6 +300,52 @@ impl<'given> Lookup<'given> {
     /// Returns what the folder of `place` holds under each name.
     fn folder(&self, place: Place) -> Option<&BTreeMap<&'given str, Held>> {
         self.folders.get(usize::try_from(place.folder).ok()?)
+    }
+
+    /// Returns the paths at which a file of the part `part`, the first
+    /// that gives nothing, would stand in the places of `path`, where it is
+    /// looked up (2.68): in each place's folder, the module `part.py` and
+    /// the package `part/__init__.py`. A first part, looked up in the
+    /// roots, would stand under those that `own` gives, where a project
+    /// stands first, and under each of them where none does. None for a
+    /// part that is empty.
+    pub(super) fn would_be(
+        &self,
+        path: &Path,
+        (part, first): (&str, bool),
+        own: Option<u32>,
+    ) -> Vec<String> {
+        if part.is_empty() {
+            return Vec::new();
+        }
+        let given = |place: &Place, own: u32| {
+            let root = usize::try_from(place.root).ok();
+            let giving = root.and_then(|root| self.giving.get(root));
+            giving.is_some_and(|projects| projects.contains(&own))
+        };
+        let own = own.filter(|_| first);
+        let places = path
+            .places()
+            .filter(|place| own.is_none_or(|own| given(place, own)));
+        let folders = places.filter_map(|place| {
+            let at = usize::try_from(place.folder).ok()?;
+            self.paths.get(at).copied()
+        });
+        let under = |folder: &str, name: &str| {
+            if folder.is_empty() {
+                name.to_owned()
+            } else {
+                format!("{folder}/{name}")
+            }
+        };
+        folders
+            .flat_map(|folder| {
+                [
+                    under(folder, &format!("{part}.py")),
+                    under(folder, &format!("{part}/__init__.py")),
+                ]
+            })
+            .collect()
     }
 
     /// Returns the names that the folders of `path` hold, each once, in

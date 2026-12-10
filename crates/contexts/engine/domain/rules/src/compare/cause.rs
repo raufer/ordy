@@ -2,7 +2,8 @@
 //! The cause of a new breach: each hop of its proof whose edge the base does not hold as the rule follows it, on the base's graph of the rule's universe and on the reading that found the breach, read through the alignment (7.8 of `docs/spec/rules.md`).
 
 use graph::{
-    Alignment, Base, Followed, Head, Hop, IMPORT_STATEMENT, MissingAt, Packages, Point, View,
+    Alignment, Base, Certainty, Followed, Head, Hop, IMPORT_STATEMENT, MissingAt, Packages, Point,
+    View,
 };
 
 use crate::breach::{Breach, Proof};
@@ -62,7 +63,7 @@ impl<'a> Causes<'a> {
         };
         hops.into_iter()
             .filter(|hop| match hop {
-                Hop::Missing(missing) => !self.writes(universe, point, *missing),
+                Hop::Missing(missing) => !self.writes(universe, point, breach.certainty, *missing),
                 Hop::File(_) | Hop::External(_) => !self.holds(&view, hop),
             })
             .collect()
@@ -71,9 +72,15 @@ impl<'a> Causes<'a> {
     /// Returns whether the base writes what `missing`, a missing import of
     /// the head, writes: a missing import by which the base's file paired
     /// with its file (7.11), a file of the universe asked as `universe`,
-    /// writes the same missing name at a hop word that `point` includes
-    /// (7.8).
-    fn writes(&self, universe: usize, point: Point, missing: MissingAt<Head>) -> bool {
+    /// writes the same missing name at a hop word that `point` includes,
+    /// a certain one where `certainty`, the breach's, is certain (7.8).
+    fn writes(
+        &self,
+        universe: usize,
+        point: Point,
+        certainty: Certainty,
+        missing: MissingAt<Head>,
+    ) -> bool {
         let (base, head) = (self.aligned.base(), self.aligned.head());
         let Some(from) = self.aligned.base_file(missing.from) else {
             return false;
@@ -83,6 +90,7 @@ impl<'a> Causes<'a> {
         judged
             && base
                 .writing_from(from)
+                .filter(|held| held.certainty <= certainty)
                 .any(|held| point.includes(held.loads) && base.written(held) == name)
     }
 

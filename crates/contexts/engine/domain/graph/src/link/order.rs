@@ -115,6 +115,14 @@ impl Orders {
         givers.map_or(&[], Vec::as_slice)
     }
 
+    /// Returns, for each root by its place among those given at all, the
+    /// projects that give it.
+    pub(super) fn giving(&self) -> Vec<Vec<u32>> {
+        let projects =
+            |givers: &Vec<(u32, u32)>| givers.iter().map(|(project, _)| *project).collect();
+        self.givers.iter().map(projects).collect()
+    }
+
     /// Returns how many projects give one of `roots` at least.
     pub(super) fn givers_of(&self, roots: &[u32]) -> usize {
         let givers = roots.iter().flat_map(|root| self.givers(*root));

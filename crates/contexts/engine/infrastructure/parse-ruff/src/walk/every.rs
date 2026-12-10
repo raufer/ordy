@@ -3,7 +3,12 @@
 //! and whatever it is: a decorator, a default, an annotation, the body of a
 //! `lambda`, a field of an f-string or of a t-string, a pattern of a
 //! `case`. It looks for the strings (`strings.rs`), the chains
-//! (`chains.rs`) and the calls of pytest (`pytest.rs`) that the facts keep.
+//! (`chains.rs`) and the calls of pytest (`pytest.rs`) that the facts keep;
+//! and, wherever it runs, a method called on `globals()`, which binds the
+//! module's `__name__`, and a `:=` or a `case` capture of a name that the
+//! scope declares `global`, which binds it in the module's scope (2.6). A
+//! `lambda`'s body is a scope of its own, which declares nothing `global`:
+//! a `:=` there binds the lambda's own name.
 //!
 //! The statements say when their expressions are looked at
 //! (`statements.rs`), each where it is written, so that the innermost
@@ -17,6 +22,8 @@ use ruff_python_ast::{
     InterpolatedStringElements, Pattern, TypeParam, TypeParams,
 };
 
+use super::names::on_globals;
+use super::spelled::Scope;
 use super::statements::Walk;
 
 /// One step of looking at the expressions of a statement.
@@ -27,6 +34,10 @@ pub(super) enum Look<'a> {
     Fields(&'a InterpolatedStringElements),
     /// Look at a pattern of a `case`.
     Pattern(&'a Pattern),
+    /// Enter the body of a `lambda`, a function's scope of its own.
+    Enter,
+    /// Leave the body of the `lambda` entered last.
+    Leave,
 }
 
 impl<'a> Walk<'a> {
@@ -88,6 +99,8 @@ impl<'a> Walk<'a> {
                 Look::Expression(expression) => self.seen(expression),
                 Look::Fields(fields) => self.look_fields(fields),
                 Look::Pattern(pattern) => self.look_pattern(pattern),
+                Look::Enter => self.spelled.enter(Scope::Function),
+                Look::Leave => self.spelled.leave(),
             }
         }
     }
@@ -176,12 +189,20 @@ impl<'a> Walk<'a> {
     fn look_pattern(&mut self, pattern: &'a Pattern) {
         match pattern {
             Pattern::MatchValue(value) => self.wait(&value.value),
-            Pattern::MatchSingleton(_) | Pattern::MatchStar(_) => {}
+            Pattern::MatchSingleton(_) => {}
+            Pattern::MatchStar(star) => {
+                if let Some(name) = &star.name {
+                    self.spelled.binds_global(name.id.as_str());
+                }
+            }
             Pattern::MatchSequence(sequence) => {
                 self.looks
                     .extend(sequence.patterns.iter().rev().map(Look::Pattern));
             }
             Pattern::MatchMapping(mapping) => {
+                if let Some(rest) = &mapping.rest {
+                    self.spelled.binds_global(rest.id.as_str());
+                }
                 let pairs = mapping.keys.len().max(mapping.patterns.len());
                 for at in (0..pairs).rev() {
                     if let Some(pattern) = mapping.patterns.get(at) {
@@ -201,6 +222,9 @@ impl<'a> Walk<'a> {
                 self.wait(&class.cls);
             }
             Pattern::MatchAs(named) => {
+                if let Some(name) = &named.name {
+                    self.spelled.binds_global(name.id.as_str());
+                }
                 if let Some(pattern) = &named.pattern {
                     self.looks.push(Look::Pattern(pattern));
                 }
@@ -230,20 +254,32 @@ impl<'a> Walk<'a> {
                 }
             }
             Expr::Call(call) => {
+                if on_globals(call) {
+                    self.spelled.rebinds_module_name();
+                }
                 self.folded(expression, call.range_start.to_usize());
                 self.requested_by(call);
                 self.look_arguments(&call.arguments);
                 self.wait(&call.func);
             }
             Expr::BoolOp(joined) => self.look_each(joined.values.iter()),
-            Expr::Named(named) => self.look_each([&*named.target, &*named.value].into_iter()),
+            Expr::Named(named) => {
+                if let Expr::Name(target) = &*named.target {
+                    self.spelled.binds_global(target.id.as_str());
+                }
+                self.look_each([&*named.target, &*named.value].into_iter());
+            }
             Expr::BinOp(joined) => {
                 self.folded(expression, joined.range.start().to_usize());
                 self.look_each([&*joined.left, &*joined.right].into_iter());
             }
             Expr::UnaryOp(unary) => self.wait(&unary.operand),
             Expr::Lambda(lambda) => {
+                // The body is looked at in a scope of its own, entered after
+                // the defaults, which stand in the scope around it.
+                self.looks.push(Look::Leave);
                 self.wait(&lambda.body);
+                self.looks.push(Look::Enter);
                 if let Some(parameters) = &lambda.parameters {
                     self.look_gathered(
                         parameters

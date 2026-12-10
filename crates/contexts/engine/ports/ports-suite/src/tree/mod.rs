@@ -10,6 +10,8 @@
 //! trees, `revisions.rs` of the trees that a history
 //! gives, and `folders.rs` of the working trees that stand at folders and that
 //! hold them;
+//! `ignoring.rs` of which of the repository's own ignore rules a tree says
+//! ignores a path, with the tree and the answers for it;
 //! `asked.rs` holds what the checks ask a tree with; and `disk.rs` what
 //! prepares a folder on disk, which starts no program.
 
@@ -17,6 +19,7 @@ mod asked;
 mod changes;
 mod disk;
 mod folders;
+mod ignoring;
 mod links;
 mod listing;
 mod prepared;
@@ -29,6 +32,7 @@ mod tests;
 pub use changes::{assert_follows_bytes, assert_tells};
 pub use disk::{Folder, add, on_disk, write};
 pub use folders::{assert_holds_from, assert_refuses_folders, assert_stands_at};
+pub use ignoring::{AT_THE_TOP, IGNORED, IN_PKG, assert_ignores, ignored};
 pub use links::{ThroughLinks, assert_reads_links_through};
 pub use listing::{assert_gives_bytes_to_threads, assert_holds, assert_tokens_as_asked};
 pub use prepared::{Placed, Prepared};

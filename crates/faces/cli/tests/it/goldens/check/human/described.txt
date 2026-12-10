@@ -538,6 +538,8 @@ result:
                   items:
                     type: string
                     minLength: 1
+                ignored_path:
+                  $ref: #/$defs/IgnoredPath
               required:
                 - code
                 - mode
@@ -547,6 +549,23 @@ result:
                 - span
                 - chain
                 - fingerprint
+            IgnoredPath:
+              description: Where the file of a missing import's missing part would stand, at a path that the repository's own ignore rules ignore, and the rule that ignores it.
+              type: object
+              properties:
+                path:
+                  type: string
+                  minLength: 1
+                file:
+                  type: string
+                  minLength: 1
+                line:
+                  type: integer
+                  minimum: 1
+              required:
+                - path
+                - file
+                - line
             Span:
               description: Where the author acts: a file and a line of it.
               type: object

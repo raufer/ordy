@@ -7,12 +7,14 @@
 //! `refusals.rs`, `changes.rs` and `revisions.rs` hold the lies that each
 //! file of checks must find, `links.rs` the tree that lies of its links,
 //! its lies and its control, `folders.rs` the disk that lies and its
-//! lies, and `honest.rs` the control of the other checks.
+//! lies, `ignoring.rs` the tree that answers its ignore rules truly and
+//! one that lies of them, and `honest.rs` the control of the other checks.
 
 mod changes;
 mod folders;
 mod history;
 mod honest;
+mod ignoring;
 mod links;
 mod listing;
 mod planted;

@@ -5,7 +5,9 @@ use std::collections::BTreeSet;
 use std::fmt::Debug;
 
 use crate::graph::{Certainty, Followed, Graph};
-use crate::rules::{self, Breach, Compared, Forbids, Form, Moves, Rule, State, Universe};
+use crate::rules::{
+    self, Breach, Compared, Forbids, Form, Grain, Moves, Rule, State, Subject, Universe,
+};
 use crate::selector::Selector;
 
 use crate::laws::harness::Case;
@@ -74,13 +76,58 @@ fn packaged(random: &mut Random, base: &Graph, head: &Graph) -> Option<Rule> {
     })
 }
 
+/// Returns, once in two, a forbid of the files of `head` that write a
+/// missing import whose certainty `base` writes otherwise, by file or by
+/// unit as likely, naming any missing name and following every edge: a
+/// change that adds or drops the rule that ignores the file of a missing
+/// part (2.68 of `docs/spec/graph.md`) breaches it at one certainty in one
+/// graph and at the other in the other. `None` where no missing import
+/// turned, and nothing drawn.
+fn turned(random: &mut Random, base: &Graph, head: &Graph) -> Option<Rule> {
+    let files: BTreeSet<&str> = head
+        .missing()
+        .iter()
+        .filter(|import| {
+            base.missing().iter().any(|was| {
+                (&was.file, &was.name) == (&import.file, &import.name)
+                    && was.certainty != import.certainty
+            })
+        })
+        .map(|import| import.file.as_str())
+        .collect();
+    if files.is_empty() || random.one_in(2) {
+        return None;
+    }
+    let grain = if random.one_in(2) {
+        Grain::Files
+    } else {
+        Grain::Units
+    };
+    Some(Rule {
+        id: "rule".to_owned(),
+        form: Form::Forbid {
+            subject: Subject {
+                set: Selector::paths(&files.into_iter().collect::<Vec<_>>()),
+                grain,
+            },
+            to: Selector::missing(None),
+            forbids: Forbids::Naming,
+            avoiding: None,
+        },
+        followed: Followed::default(),
+        universe: Universe::Sources,
+    })
+}
+
 /// Returns a rule that `implementation` judges: one of
-/// [`strategy::rule`] on `base`, or, where `renamed` gives the head and one
-/// of the two gained namespace packages, once in two one of `packaged`.
+/// [`strategy::rule`] on `base`; or, where `renamed` gives the head and one
+/// of the two gained namespace packages, once in two one of `packaged`; or, where
+/// a missing import's certainty turned from `base` to `head`, one of
+/// `turned`.
 fn judged_rule(
     random: &mut Random,
     implementation: &dyn Implementation,
-    base: &Graph,
+    (base, head): (&Graph, &Graph),
     renamed: Option<&Graph>,
 ) -> Rule {
     strategy::judged(random, implementation, |random| {
@@ -88,7 +135,9 @@ fn judged_rule(
             Some(head) if random.one_in(2) => packaged(random, base, head),
             Some(_) | None => None,
         };
-        packages.unwrap_or_else(|| strategy::rule(random, base))
+        packages
+            .or_else(|| turned(random, base, head))
+            .unwrap_or_else(|| strategy::rule(random, base))
     })
 }
 
@@ -184,8 +233,10 @@ fn with_itself(
 /// on a base of [`strategy::graph`] with certain and possible edges, and a
 /// head drawn from it as a change makes one or apart from it, namespace
 /// packages added to one of the two once in two, and then, once in two, a
-/// rule of `packaged`, a forbid of every package that either names; and,
-/// once in two, the head's files moved by [`strategy::moved`], with the
+/// rule of `packaged`, a forbid of every package that either names, or,
+/// where a missing import's certainty turned, once in two a rule of
+/// `turned`, a forbid of the files that write it naming any missing name;
+/// and, once in two, the head's files moved by [`strategy::moved`], with the
 /// moves given. The comparison gives the model's states (7.1 to 7.4, an
 /// external package read through the pairing of 7.10 and a file through
 /// that of 7.11), the model's paid breaches (7.6), and for each breach of
@@ -209,7 +260,12 @@ pub fn paid_and_caused_breaches_balance(
 ) -> Result<Case, String> {
     let first = strategy::graph(random, Mix::Mixed);
     let (base, head, renamed) = drawn(random, first);
-    let rule = judged_rule(random, implementation, &base, renamed.then_some(&head));
+    let rule = judged_rule(
+        random,
+        implementation,
+        (&base, &head),
+        renamed.then_some(&head),
+    );
     let (head, moves) = if random.one_in(2) {
         strategy::moved(random, &head)
     } else {

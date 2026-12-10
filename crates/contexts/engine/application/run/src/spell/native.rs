@@ -101,6 +101,14 @@ fn finding(finding: &Finding) -> formats::Finding {
                 .map(|place| u64::try_from(*place).unwrap_or(u64::MAX))
                 .collect()
         }),
+        ignored_path: finding
+            .ignored
+            .as_ref()
+            .map(|ignored| formats::IgnoredPath {
+                path: ignored.path.clone(),
+                file: ignored.file.clone(),
+                line: u64::from(ignored.line),
+            }),
     }
 }
 

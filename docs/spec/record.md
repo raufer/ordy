@@ -67,8 +67,9 @@ A **finding** is one breach that a run found (2.1 of [`rules.md`](rules.md)), as
 | `chain` | list | always | The breach's chain (3.6 of [`graph.md`](graph.md)), as one **hop** for each of its edges, in the route's order. The list is empty for a breach whose proof is no chain. |
 | `cause` | list of whole numbers | for a new breach, with the record's `base` | The breach's cause (4.2), as the places in `chain` of its hops, from `0`, in order; empty where the cause is. |
 | `why` | text | when the rule says why it holds | Why the rule holds, as its author wrote it. |
-| `fix` | text | when the rule says how to mend a breach | What to do, as the rule's author wrote it. |
+| `fix` | text | when the rule says how to mend a breach | What to do, as the rule's author wrote it; for a possible breach of a missing name whose missing import is ignored, that breach's own fix (11.4 of [`rules.md`](rules.md)). |
 | `fingerprint` | list of text | always | With `code`, the breach's identity (2.1 of [`rules.md`](rules.md)): for a forbid, the member and the file or the external package that it reaches or names (1.30 of [`rules.md`](rules.md)), or the missing name that it writes (1.37 of [`rules.md`](rules.md)); for an acyclic rule, its two members, the one whose name comes first by code point first; for a bound, its member, or nothing for a bound with no subject. |
+| `ignored_path` | object | for a possible breach of a missing name whose missing import is ignored (2.68 of [`graph.md`](graph.md)) | Why the breach is possible: `path`, the least path at which the file of the missing part would stand and that the repository's own ignore rules ignore; `file`, the file that holds the rule that ignores it, by its path from the tree's top, or from the repository's folder for `info/exclude`; and `line`, the rule's line in it, a whole number from `1`. |
 
 A hop, the one shape of a hop wherever a chain is shown, as in the result of `why` (section 2 of [`questions.md`](questions.md)):
 
@@ -237,7 +238,7 @@ Decisions are held against decisions recorded elsewhere, an oracle's, as records
 
 | Statement | Held by |
 |---|---|
-| 1.1, 1.3, sections 2, 3 and 4 | `crates/formats/src/record/tests/read.rs`, which reads a record with every field and with each optional field absent, and refuses one that lacks each field that is always present; `crates/formats/src/record/tests/schema.rs`, for the schema of each table; `crates/formats/src/record/tests/check.rs`, for a check's record with every part written and read back, and each fault of a base, a bounded part, a rule's counts, the profile and `working` refused at its field |
+| 1.1, 1.3, sections 2, 3 and 4 | `crates/formats/src/record/tests/read.rs`, which reads a record with every field and with each optional field absent, and refuses one that lacks each field that is always present; `crates/formats/src/record/tests/schema.rs`, for the schema of each table; `crates/formats/src/record/tests/check.rs`, for a check's record with every part written and read back, and each fault of a base, a bounded part, a rule's counts, the profile, `working` and a finding's `ignored_path` refused at its field |
 | 2.1, 2.3, 3.3, 3.4, 4.7 | `crates/contexts/engine/application/run/src/check/tests/bases.rs`, for a base asked, by default and by its option, of one merge base and of two, and cut; `crates/contexts/engine/application/run/src/check/tests/rules.rs`, for the profile, a rule refused, the missing imports left undecided by each reason with the files that install names, and the chain of a cycle; `crates/contexts/engine/domain/rules/src/undecided/tests.rs`, for each reason counted |
 | 3.1, for what each mode refuses | `crates/faces/cli/src/check/tests.rs`, which judges a rule in each mode with a new certain breach, a new possible one alone, an owed one and none judged |
 | 2.2, 7.2 | `crates/formats/src/record/tests/check.rs`, for an owed part that names 20 of its 21 breaches, and one that names 19, refused |

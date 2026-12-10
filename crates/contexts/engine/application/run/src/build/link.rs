@@ -2,11 +2,11 @@
 //! The roots of the codebase as read, given or found in its projects, and the codebase linked under them into the content of a graph.
 
 use graph::{
-    Builder, Codebase, Found, Project, StatedRoot, Statements, States, Twice, Unfound, Written,
-    kind, link, roots,
+    Builder, Codebase, Found, Loads, Project, StatedRoot, Statements, States, Twice, Unfound,
+    Written, kind, link_ignoring, roots,
 };
 
-use ports::Reading;
+use ports::{Ignoring, Reading};
 
 use super::kept::LAZY;
 use super::read::{AsRead, Stated};
@@ -18,6 +18,27 @@ pub(crate) struct Linked {
     pub(crate) found: Found,
     /// What the statements name outside the codebase.
     pub(crate) statements: Statements,
+    /// Each missing import whose file would stand at a path that the
+    /// repository's own ignore rules ignore, with the rule that ignores it.
+    pub(crate) ignored: Vec<IgnoredAt>,
+}
+
+/// A missing import whose file would stand at a path that the
+/// repository's own ignore rules ignore (2.68 of `docs/spec/graph.md`):
+/// its file, its name, its hop word, that path, and the rule that ignores
+/// it, in the order of the first four.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct IgnoredAt {
+    /// The path of the file whose statements write it.
+    pub(crate) file: String,
+    /// Its name, as the graph keeps it.
+    pub(crate) name: String,
+    /// The hop word of where its statements stand.
+    pub(crate) loads: Loads,
+    /// The path at which the file of its missing part would stand.
+    pub(crate) at: String,
+    /// The rule that ignores that path.
+    pub(crate) by: Ignoring,
 }
 
 /// Returns the roots found for a codebase of the files `files`, by their paths, whose projects' files state what `projects` hold: `given`, each the path of a folder from the top, where any is given; else each project with how it is rooted, at the roots that its file states, each judged by the path that the reading gives for it, or at the one inferred from its files where each root that it states is dropped or it is passed over.
@@ -53,13 +74,17 @@ pub(crate) fn roots_found(
     roots(files, &given, &projects)
 }
 
-/// Returns the content of the graph of `read` under the roots that `found` holds, each file's names read on the orders of the roots that are allowed for it, ready to freeze, each file of the kind that the graph reads from its path.
+/// Returns the content of the graph of `read` under the roots that `found` holds, each file's names read on the orders of the roots that are allowed for it, ready to freeze, each file of the kind that the graph reads from its path, and each missing import whose file would stand at a path that `ignored` says the repository's own rules ignore kept as such (2.68 of `docs/spec/graph.md`).
 ///
 /// # Errors
 ///
 /// The graph's own, when a path is given twice with two kinds or facts
 /// that differ, which a working tree, listing each path once, never gives.
-pub(crate) fn linked(read: &AsRead, found: &Found) -> Result<Builder, Twice> {
+pub(crate) fn linked(
+    read: &AsRead,
+    found: &Found,
+    ignored: &dyn Fn(&str) -> bool,
+) -> Result<Builder, Twice> {
     let files = read
         .files
         .iter()
@@ -69,9 +94,10 @@ pub(crate) fn linked(read: &AsRead, found: &Found) -> Result<Builder, Twice> {
             facts,
         })
         .collect();
-    link(&Codebase {
+    let codebase = Codebase {
         files,
         found,
         lazy: LAZY,
-    })
+    };
+    link_ignoring(&codebase, ignored)
 }

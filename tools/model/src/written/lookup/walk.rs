@@ -7,7 +7,7 @@ use crate::graph::{File, Files};
 
 use super::super::codebase::Codebase;
 use super::super::order::{Allowed, Assumed};
-use super::super::roots::joined;
+use super::super::roots::{joined, under};
 
 /// The name that an `__init__.py` binds where it extends its path (2.37).
 const PATH: &str = "__path__";
@@ -271,6 +271,34 @@ impl Walker<'_> {
             ways = longer;
         }
         ways
+    }
+
+    /// Returns the paths at which the file of the part of `parts` that
+    /// gives nothing on `way` would stand (2.68): in the folder of each
+    /// place where it is looked up, `part.py` and `part/__init__.py`. A
+    /// first part is looked up in the roots: those that hold a file and,
+    /// where a project stands first on every allowed order, that it gives.
+    /// None on a way that takes each part, and for a part that is empty.
+    pub(in crate::written) fn would_be(&self, parts: &[&str], way: &Way) -> Vec<String> {
+        let at = way.taken.len();
+        let Some(part) = parts.get(at).filter(|part| way.lacks && !part.is_empty()) else {
+            return Vec::new();
+        };
+        let holds = |place: &Place| {
+            let file = |file: &File| under(&place.folder, file);
+            self.files.iter().any(file)
+        };
+        let kept =
+            |place: &&Place| at > 0 || (holds(place) && self.allowed.first_gives(place.root));
+        let places = way.path.first.iter().chain(&way.path.rest).filter(kept);
+        places
+            .flat_map(|place| {
+                [
+                    joined(&place.folder, &format!("{part}.py")),
+                    joined(&place.folder, &format!("{part}/__init__.py")),
+                ]
+            })
+            .collect()
     }
 
     /// Returns how many places hold an `__init__.py` among those in

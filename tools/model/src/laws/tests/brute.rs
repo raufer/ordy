@@ -156,8 +156,8 @@ fn forbidden(
             add(found, (id, &hand.member, Node::External(package)), proof);
         }
         if forbids == Forbids::Naming {
-            let anywhere = written(graph, reading.3, Point::Mentioned);
-            let up_to = written(graph, reading.3, reading.2.up_to);
+            let anywhere = written(graph, reading.3, (Point::Mentioned, Certainty::Possible));
+            let up_to = written(graph, reading.3, (reading.2.up_to, reading.0));
             for name in missing_names(to, &anywhere) {
                 let proof = hop(&up_to, own, &name);
                 add(found, (id, &hand.member, Node::Missing(name)), proof);

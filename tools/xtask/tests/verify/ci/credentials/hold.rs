@@ -23,6 +23,7 @@ use std::collections::BTreeSet;
 use serde_json::{Map, Value};
 
 use super::publishing::{Publishing, condition, fitting, kept, ordered, publishing_head};
+use crate::ci::text::read;
 use crate::ci::workflow::flat;
 
 /// The allow-lists that one workflow is held to.
@@ -106,10 +107,15 @@ pub(super) fn shown(value: Option<&Value>) -> String {
 }
 
 /// Returns a sentence for each thing in the workflow, whose text is `text`
-/// and whose parsed document is `document`, that `lists` do not admit, and
-/// for each plain spelling that the tripwire finds; nothing for a workflow
-/// that no credential can reach.
-pub(crate) fn reaching(text: &str, document: &Value, lists: &Lists) -> Vec<String> {
+/// and whose path from the root is `file`, that `lists` do not admit, and
+/// for each plain spelling that the tripwire finds, once its text is read;
+/// the one sentence that refuses its text where it is not; nothing for a
+/// workflow that no credential can reach.
+pub(crate) fn reaching(file: &str, text: &str, lists: &Lists) -> Vec<String> {
+    let document = match read(file, text) {
+        Ok(document) => document,
+        Err(refused) => return vec![refused],
+    };
     let mut found = Vec::new();
     let Some(top) = document.as_object() else {
         return vec!["the workflow does not read as a map".to_owned()];
@@ -164,7 +170,7 @@ pub(crate) fn reaching(text: &str, document: &Value, lists: &Lists) -> Vec<Strin
         }
         Some(_) | None => found.push("the workflow's `jobs` is not a map".to_owned()),
     }
-    expressions(text, document, lists, &mut found);
+    expressions(text, &document, lists, &mut found);
     found
 }
 

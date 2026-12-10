@@ -19,7 +19,6 @@ use self::faults::{
 use self::publishing::{EDITED, ITS_OWN, ITS_STEPS, PUBLISHING};
 use super::credentials::{reaching, reaching_with_conditions};
 use super::whole::WORKFLOW;
-use crate::ci::shape::parse;
 
 /// Holds that the text that each of `faults` replaces stands once in the
 /// committed workflow, and that the workflow with that text replaced gives
@@ -27,7 +26,7 @@ use crate::ci::shape::parse;
 fn assert_each_planted_is_found(faults: &[Planted]) {
     for (old, new, expected) in faults {
         let planted = WORKFLOW.replacen(old, new, 1);
-        let mut found = reaching(&planted, &parse(&planted));
+        let mut found = reaching(&planted);
         found.sort();
         let mut expected: Vec<String> = expected.iter().map(|line| (*line).to_owned()).collect();
         expected.sort();
@@ -249,7 +248,7 @@ fn each_step_of_the_publishing_job_is_found_where_it_runs_otherwise() {
 fn a_status_function_on_a_step_of_the_publishing_job_is_found_whatever_its_list_gives() {
     for (old, new, conditions, expected) in &EDITED {
         let planted = WORKFLOW.replacen(old, new, 1);
-        let mut found = reaching_with_conditions(&planted, &parse(&planted), conditions);
+        let mut found = reaching_with_conditions(&planted, conditions);
         found.sort();
         let mut expected: Vec<String> = expected.iter().map(|line| (*line).to_owned()).collect();
         expected.sort();

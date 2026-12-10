@@ -7,20 +7,26 @@
 use serde_json::Value;
 use xtask::ci::plan::JOBS;
 use xtask::ci::shape::findings;
+use xtask::finding::Finding;
 
 use super::WORKFLOW;
+use super::text::read;
 
-/// Reads a workflow as one YAML document, its booleans strict, so that `on`
-/// stays a key, and its indentation strict, so that a text in quotes that
-/// goes on less deep than its key, or after a tab, is no document. A text
-/// that is no YAML document reads as nothing, which
-/// keeps nothing of the structure.
-pub(super) fn parse(text: &str) -> Value {
-    serde_saphyr::from_str_with_options::<Value>(
-        text,
-        serde_saphyr::options! { strict_booleans: true, strict_indentation: true },
+/// Returns the findings of the workflow `text`, at `file` from the root,
+/// judged against the jobs that a plan can owe, in the workflow's order,
+/// once its text is read; or the sentence that refuses its text.
+pub(super) fn judged(file: &str, text: &str) -> Result<Vec<Finding>, String> {
+    let document = read(file, text)?;
+    Ok(findings(file, text, &document, &JOBS))
+}
+
+/// Returns the message of each finding that `judged` gives, or its one
+/// sentence where it refuses the text.
+fn messages(judged: Result<Vec<Finding>, String>) -> Vec<String> {
+    judged.map_or_else(
+        |refused| vec![refused],
+        |found| found.into_iter().map(|finding| finding.message).collect(),
     )
-    .unwrap_or_default()
 }
 
 /// Returns how many times `old` stands in the committed workflow, and the
@@ -28,10 +34,7 @@ pub(super) fn parse(text: &str) -> Value {
 /// by name.
 fn planted(old: &str, new: &str) -> (usize, Vec<String>) {
     let text = WORKFLOW.1.replacen(old, new, 1);
-    let mut found: Vec<String> = findings(WORKFLOW.0, &text, &parse(&text), &JOBS)
-        .into_iter()
-        .map(|finding| finding.message)
-        .collect();
+    let mut found = messages(judged(WORKFLOW.0, &text));
     found.sort();
     (WORKFLOW.1.matches(old).count(), found)
 }
@@ -57,8 +60,9 @@ const DOCTOR: &str = "      - name: Hold every tool to its pin\n";
 
 /// The committed workflow keeps its structure.
 ///
-/// Scenario: the workflow, as committed, is parsed and judged against the
-/// jobs that a plan can owe; each finding is a line of the assertion's
+/// Scenario: the workflow, as committed, is read through the check of its
+/// text and judged against the jobs that a plan can owe; each finding, or
+/// the sentence that refuses its text, is a line of the assertion's
 /// message, so that the line that `verify` prints for this test, failed,
 /// holds the first.
 ///
@@ -66,10 +70,10 @@ const DOCTOR: &str = "      - name: Hold every tool to its pin\n";
 /// - nothing is found.
 #[test]
 fn the_committed_workflow_keeps_its_structure() {
-    let found: Vec<String> = findings(WORKFLOW.0, WORKFLOW.1, &parse(WORKFLOW.1), &JOBS)
-        .iter()
-        .map(ToString::to_string)
-        .collect();
+    let found: Vec<String> = judged(WORKFLOW.0, WORKFLOW.1).map_or_else(
+        |refused| vec![refused],
+        |found| found.iter().map(ToString::to_string).collect(),
+    );
 
     assert!(found.is_empty(), "{}", found.join("\n"));
 }
@@ -120,10 +124,7 @@ fn the_findings_come_in_the_workflow_s_order() {
         .replacen("    timeout-minutes: 10\n", "", 1)
         .replacen("    timeout-minutes: 15\n", "", 1);
 
-    let found: Vec<String> = findings(WORKFLOW.0, &text, &parse(&text), &JOBS)
-        .into_iter()
-        .map(|finding| finding.message)
-        .collect();
+    let found = messages(judged(WORKFLOW.0, &text));
 
     assert_eq!(
         found,
@@ -440,7 +441,7 @@ fn a_workflow_whose_quoted_text_goes_on_less_deep_than_its_key_or_after_a_tab_re
     };
     for second in ["  ", "\t"] {
         let text = workflow(second);
-        let document = parse(&text);
+        let document = read(WORKFLOW.0, &text).expect("the text is read");
         let found = findings(WORKFLOW.0, &text, &document, &JOBS);
 
         assert_eq!(document, Value::Null, "{second:?}");
@@ -451,5 +452,8 @@ fn a_workflow_whose_quoted_text_goes_on_less_deep_than_its_key_or_after_a_tab_re
             "{second:?}"
         );
     }
-    assert_eq!(parse(&workflow("      "))["jobs"]["a"]["name"], "a b");
+    assert_eq!(
+        read(WORKFLOW.0, workflow("      ")).expect("the text is read")["jobs"]["a"]["name"],
+        "a b"
+    );
 }

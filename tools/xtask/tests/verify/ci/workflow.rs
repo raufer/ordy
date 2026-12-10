@@ -10,8 +10,8 @@ use std::path::Path;
 use serde_json::Value;
 use xtask::ci::{LISTED, WORKFLOWS};
 
-use super::shape::parse;
 use super::table::{REST, STEPS};
+use super::text::read;
 
 /// The workflow, as committed, and its path from the root.
 pub(crate) const WORKFLOW: (&str, &str) = (
@@ -52,8 +52,62 @@ pub(super) fn flat(at: &str, value: &Value, out: &mut Vec<(String, String)>) {
     }
 }
 
+/// What a workflow states, as its tables hold it.
+pub(crate) struct Stated {
+    /// Each job, in the workflow's order, with the steps that it states, in
+    /// order.
+    jobs: Vec<(String, Vec<Held>)>,
+    /// Every key outside the jobs' steps, flattened, with its value, in
+    /// order.
+    pub(crate) rest: Vec<(String, String)>,
+}
+
+impl Stated {
+    /// Returns the jobs, in the workflow's order.
+    pub(crate) fn jobs(&self) -> Vec<String> {
+        self.jobs.iter().map(|(job, _)| job.clone()).collect()
+    }
+
+    /// Returns the steps that the job `job` states, in order: none for a job
+    /// that the workflow does not hold.
+    pub(crate) fn steps(&self, job: &str) -> Vec<Held> {
+        self.jobs
+            .iter()
+            .find(|(stated, _)| stated == job)
+            .map_or_default(|(_, steps)| steps.clone())
+    }
+}
+
+/// Returns what the workflow `text`, at `file` from the root, states, as
+/// its tables hold it, once its text is read; or the sentence that refuses
+/// its text. Every table of a workflow holds it through this.
+pub(crate) fn stated_in(file: &str, text: &str) -> Result<Stated, String> {
+    let mut document = read(file, text)?;
+    let jobs = document
+        .get("jobs")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flat_map(|jobs| jobs.keys())
+        .map(|job| (job.clone(), stated(&document, job)))
+        .collect();
+    for job in document
+        .get_mut("jobs")
+        .and_then(Value::as_object_mut)
+        .into_iter()
+        .flat_map(|jobs| jobs.values_mut())
+    {
+        if let Some(job) = job.as_object_mut() {
+            job.remove("steps");
+        }
+    }
+    let mut rest = Vec::new();
+    flat("", &document, &mut rest);
+    rest.sort();
+    Ok(Stated { jobs, rest })
+}
+
 /// The steps that the job `job` of `document` states, in order.
-pub(super) fn stated(document: &Value, job: &str) -> Vec<Held> {
+fn stated(document: &Value, job: &str) -> Vec<Held> {
     document
         .pointer(&format!("/jobs/{job}/steps"))
         .and_then(Value::as_array)
@@ -107,11 +161,8 @@ fn tabled(job: &str) -> Vec<Held> {
 ///   with the same values, and the same script, line for line.
 #[test]
 fn every_step_of_the_workflow_is_the_table_s_with_its_script_whole() {
-    let document = parse(WORKFLOW.1);
-    let mut jobs: Vec<String> = document
-        .get("jobs")
-        .and_then(Value::as_object)
-        .map_or_default(|jobs| jobs.keys().cloned().collect());
+    let stated = stated_in(WORKFLOW.0, WORKFLOW.1).expect("the text is read");
+    let mut jobs = stated.jobs();
     jobs.sort();
     let mut held: Vec<&str> = STEPS.iter().map(|step| step.job).collect();
     held.sort_unstable();
@@ -119,7 +170,7 @@ fn every_step_of_the_workflow_is_the_table_s_with_its_script_whole() {
 
     assert_eq!(jobs, held);
     for job in &jobs {
-        let (stated, tabled) = (stated(&document, job), tabled(job));
+        let (stated, tabled) = (stated.steps(job), tabled(job));
         assert_eq!(stated.len(), tabled.len(), "the job `{job}`");
         for (place, (stated, tabled)) in stated.iter().zip(&tabled).enumerate() {
             assert_eq!(stated, tabled, "the job `{job}`, step {place}");
@@ -140,27 +191,14 @@ fn every_step_of_the_workflow_is_the_table_s_with_its_script_whole() {
 ///   no value another.
 #[test]
 fn every_other_key_of_the_workflow_is_the_table_s() {
-    let mut document = parse(WORKFLOW.1);
-    for job in document
-        .get_mut("jobs")
-        .and_then(Value::as_object_mut)
-        .into_iter()
-        .flat_map(|jobs| jobs.values_mut())
-    {
-        if let Some(job) = job.as_object_mut() {
-            job.remove("steps");
-        }
-    }
-    let mut stated = Vec::new();
-    flat("", &document, &mut stated);
-    stated.sort();
+    let stated = stated_in(WORKFLOW.0, WORKFLOW.1).map(|stated| stated.rest);
     let mut tabled: Vec<(String, String)> = REST
         .iter()
         .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
         .collect();
     tabled.sort();
 
-    assert_eq!(stated, tabled);
+    assert_eq!(stated, Ok(tabled));
 }
 
 /// The folder of workflows holds the listed workflows, and no other file.

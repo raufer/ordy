@@ -6,8 +6,11 @@ use serde_json::Value;
 use xtask::ci::LISTED;
 
 use super::table::{JOBS, REST};
-use crate::ci::shape::parse;
-use crate::ci::workflow::{Held, flat, stated};
+use crate::ci::text::read;
+use crate::ci::workflow::{Held, stated_in};
+
+/// The workflow's path from the root.
+pub(super) const FILE: &str = ".github/workflows/release.yml";
 
 /// The workflow, as committed.
 pub(super) const WORKFLOW: &str = include_str!("../../../../../../.github/workflows/release.yml");
@@ -16,7 +19,8 @@ pub(super) const WORKFLOW: &str = include_str!("../../../../../../.github/workfl
 /// the committed workflow holds it, or nothing where no such step runs one:
 /// what a test of that step runs.
 pub(super) fn script_of_publish(name: &str) -> String {
-    parse(WORKFLOW)
+    read(FILE, WORKFLOW)
+        .unwrap_or_default()
         .pointer("/jobs/publish/steps")
         .and_then(Value::as_array)
         .and_then(|steps| {
@@ -49,11 +53,8 @@ pub(super) fn script_of_publish(name: &str) -> String {
 ///   script, line for line.
 #[test]
 fn every_step_of_the_workflow_of_the_release_is_the_table_s() {
-    let document = parse(WORKFLOW);
-    let jobs: Vec<String> = document
-        .get("jobs")
-        .and_then(Value::as_object)
-        .map_or_default(|jobs| jobs.keys().cloned().collect());
+    let stated = stated_in(FILE, WORKFLOW).expect("the text is read");
+    let jobs = stated.jobs();
     let tabled: Vec<&str> = JOBS.iter().map(|(job, _)| *job).collect();
 
     assert_eq!(LISTED.get(2), Some(&"release.yml"));
@@ -85,7 +86,7 @@ fn every_step_of_the_workflow_of_the_release_is_the_table_s() {
                 (step.name.to_owned(), keys, step.run.map(str::to_owned))
             })
             .collect();
-        let stated = stated(&document, job);
+        let stated = stated.steps(job);
         assert!(steps.iter().all(|step| step.job == job), "the job `{job}`");
         assert_eq!(stated.len(), held.len(), "the job `{job}`");
         for (place, (stated, held)) in stated.iter().zip(&held).enumerate() {
@@ -107,27 +108,14 @@ fn every_step_of_the_workflow_of_the_release_is_the_table_s() {
 ///   no value another.
 #[test]
 fn every_other_key_of_the_workflow_of_the_release_is_the_table_s() {
-    let mut document = parse(WORKFLOW);
-    for job in document
-        .get_mut("jobs")
-        .and_then(Value::as_object_mut)
-        .into_iter()
-        .flat_map(|jobs| jobs.values_mut())
-    {
-        if let Some(job) = job.as_object_mut() {
-            job.remove("steps");
-        }
-    }
-    let mut stated = Vec::new();
-    flat("", &document, &mut stated);
-    stated.sort();
+    let stated = stated_in(FILE, WORKFLOW).map(|stated| stated.rest);
     let mut tabled: Vec<(String, String)> = REST
         .iter()
         .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
         .collect();
     tabled.sort();
 
-    assert_eq!(stated, tabled);
+    assert_eq!(stated, Ok(tabled));
 }
 
 /// No credential can reach a step of the workflow of the release but the
@@ -150,9 +138,7 @@ fn every_other_key_of_the_workflow_of_the_release_is_the_table_s() {
 ///   spelling of an upload.
 #[test]
 fn no_credential_can_reach_a_step_of_the_workflow_of_the_release_but_the_publishing_job_s() {
-    let document = parse(WORKFLOW);
-
-    let reached = super::credentials::reaching(WORKFLOW, &document);
+    let reached = super::credentials::reaching(WORKFLOW);
 
     assert!(reached.is_empty(), "{}", reached.join("\n"));
 }

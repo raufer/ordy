@@ -3,12 +3,13 @@
 //! equality with the tables of `rules_table.rs`, as the first workflow is
 //! by its own.
 
-use serde_json::Value;
 use xtask::ci::LISTED;
 
 use super::rules_table::{REST, STEPS};
-use crate::ci::shape::parse;
-use crate::ci::workflow::{Held, flat, stated};
+use crate::ci::workflow::{Held, stated_in};
+
+/// The workflow's path from the root.
+const FILE: &str = ".github/workflows/rules.yml";
 
 /// The workflow, as committed.
 const WORKFLOW: &str = include_str!("../../../../../../.github/workflows/rules.yml");
@@ -29,11 +30,8 @@ const WORKFLOW: &str = include_str!("../../../../../../.github/workflows/rules.y
 ///   line for line.
 #[test]
 fn every_step_of_the_workflow_that_looks_at_the_rules_is_the_table_s() {
-    let document = parse(WORKFLOW);
-    let jobs: Vec<String> = document
-        .get("jobs")
-        .and_then(Value::as_object)
-        .map_or_default(|jobs| jobs.keys().cloned().collect());
+    let stated = stated_in(FILE, WORKFLOW).expect("the text is read");
+    let jobs = stated.jobs();
     let tabled: Vec<Held> = STEPS
         .iter()
         .map(|step| {
@@ -49,7 +47,7 @@ fn every_step_of_the_workflow_that_looks_at_the_rules_is_the_table_s() {
     assert_eq!(LISTED.get(3), Some(&"rules.yml"));
     assert_eq!(jobs, ["drift"]);
     assert!(STEPS.iter().all(|step| step.job == "drift"));
-    let stated = stated(&document, "drift");
+    let stated = stated.steps("drift");
     assert_eq!(stated.len(), 7);
     assert_eq!(stated, tabled);
 }
@@ -67,21 +65,12 @@ fn every_step_of_the_workflow_that_looks_at_the_rules_is_the_table_s() {
 ///   no value another.
 #[test]
 fn every_other_key_of_the_workflow_that_looks_at_the_rules_is_the_table_s() {
-    let mut document = parse(WORKFLOW);
-    if let Some(job) = document
-        .pointer_mut("/jobs/drift")
-        .and_then(Value::as_object_mut)
-    {
-        job.remove("steps");
-    }
-    let mut stated = Vec::new();
-    flat("", &document, &mut stated);
-    stated.sort();
+    let stated = stated_in(FILE, WORKFLOW).map(|stated| stated.rest);
     let mut tabled: Vec<(String, String)> = REST
         .iter()
         .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
         .collect();
     tabled.sort();
 
-    assert_eq!(stated, tabled);
+    assert_eq!(stated, Ok(tabled));
 }

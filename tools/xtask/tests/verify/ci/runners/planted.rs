@@ -5,8 +5,10 @@
 
 use std::collections::BTreeSet;
 
+use xtask::ci::WORKFLOWS;
+
 use super::labels::{committed, off_the_list};
-use crate::ci::shape::parse;
+use crate::ci::text::read;
 use crate::ci::workflow::flat;
 
 /// One way of naming a runner beside the list, planted in one job of a
@@ -154,12 +156,18 @@ const PLANTED: [Plant; 13] = [
 fn each_way_of_naming_a_runner_beside_a_plain_label_of_the_list_is_found() {
     let workflows = committed();
     for plant in &PLANTED {
+        let file = format!("{WORKFLOWS}/{}", plant.file);
         let text = workflows
             .iter()
             .find(|(name, _)| name == plant.file)
-            .map_or("", |(_, text)| text.as_str());
+            .map_or("", |(_, text)| {
+                std::str::from_utf8(text).unwrap_or_default()
+            });
         let planted = text.replacen(plant.old, plant.new, 1);
-        let (before, after) = (parse(text), parse(&planted));
+        let (before, after) = (
+            read(&file, text).expect("the text is read"),
+            read(&file, &planted).expect("the planted text is read"),
+        );
         let (mut was, mut is) = (Vec::new(), Vec::new());
         flat("", &before, &mut was);
         flat("", &after, &mut is);
@@ -191,11 +199,16 @@ fn each_way_of_naming_a_runner_beside_a_plain_label_of_the_list_is_found() {
             plant.file
         );
         assert_eq!(
-            off_the_list(&before),
+            off_the_list(&file, text),
             Vec::<String>::new(),
             "{}",
             plant.file
         );
-        assert_eq!(off_the_list(&after), [plant.found], "{}", plant.new);
+        assert_eq!(
+            off_the_list(&file, &planted),
+            [plant.found],
+            "{}",
+            plant.new
+        );
     }
 }

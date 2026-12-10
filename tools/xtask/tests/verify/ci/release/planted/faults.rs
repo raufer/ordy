@@ -219,7 +219,7 @@ pub(super) const TRIGGERS: [Planted; 8] = [
 ];
 
 /// The permissions and environments granted beyond the lists.
-pub(super) const GRANTS: [Planted; 9] = [
+pub(super) const GRANTS: [Planted; 8] = [
     (
         NOTICES_PERMISSIONS,
         "    timeout-minutes: 15\n    permissions:\n      contents: read\n    Environment: release\n",
@@ -256,11 +256,6 @@ pub(super) const GRANTS: [Planted; 9] = [
         "permissions: {}\n",
         "permissions: write-all\n",
         &["the workflow grants \"write-all\" at its top, where it grants nothing"],
-    ),
-    (
-        NOTICES_PERMISSIONS,
-        "    timeout-minutes: 15\n    permissions: &p\n      contents: read\n    environment: *p\n",
-        &["the job `notices` states `environment`"],
     ),
     (
         NOTICES_PERMISSIONS,

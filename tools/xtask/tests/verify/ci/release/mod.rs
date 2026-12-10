@@ -22,3 +22,6 @@ mod scripts;
 mod table;
 mod tools;
 mod whole;
+
+pub(super) use credentials::reaching;
+pub(super) use tools::fetched;

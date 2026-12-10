@@ -5,7 +5,7 @@
 
 use serde_json::Value;
 
-use crate::ci::shape::parse;
+use crate::ci::text::read;
 
 /// The file, as committed.
 const DEPENDABOT: &str = include_str!("../../../../../../.github/dependabot.yml");
@@ -37,7 +37,7 @@ const UV_LOCK: &str = include_str!("../../../../../../python/uv.lock");
 ///   version, and holds one group, whose one pattern is `*`.
 #[test]
 fn the_crates_the_actions_and_the_python_member_each_have_an_entry_with_a_cooldown_and_a_group() {
-    let document = parse(DEPENDABOT);
+    let document = read(".github/dependabot.yml", DEPENDABOT).expect("the text is read");
     let entries: &[Value] = document
         .get("updates")
         .and_then(Value::as_array)

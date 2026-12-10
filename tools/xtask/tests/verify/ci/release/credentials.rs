@@ -17,8 +17,7 @@
 //! alone: a script can always be written another way, and the hold is that
 //! no credential reaches it.
 
-use serde_json::Value;
-
+use super::whole::FILE;
 use crate::ci::credentials::{ATTEST, CHECKOUT, DOWNLOAD, Lists, PUBLISH, Publishing, UPLOAD};
 use crate::ci::runners::RUNNERS;
 
@@ -150,21 +149,20 @@ const RELEASE: Lists = Lists {
 };
 
 /// Returns a sentence for each thing in the release's workflow, whose text
-/// is `text` and whose parsed document is `document`, that its allow-lists
-/// do not admit, and for each plain spelling that the tripwire finds;
-/// nothing for a workflow that no credential can reach but its job that
-/// publishes, as that job's lists admit.
-pub(super) fn reaching(text: &str, document: &Value) -> Vec<String> {
-    crate::ci::credentials::reaching(text, document, &RELEASE)
+/// is `text`, that its allow-lists do not admit, and for each plain
+/// spelling that the tripwire finds, or the one sentence that refuses its
+/// text; nothing for a workflow that no credential can reach but its job
+/// that publishes, as that job's lists admit.
+pub(crate) fn reaching(text: &str) -> Vec<String> {
+    crate::ci::credentials::reaching(FILE, text, &RELEASE)
 }
 
-/// Returns what [`reaching`] returns of the workflow whose text is `text`
-/// and whose parsed document is `document`, held to the release's lists
-/// with `conditions` in place of the conditions that they give the steps
-/// of the job that publishes: a workflow and its lists edited together.
+/// Returns what [`reaching`] returns of the workflow whose text is `text`,
+/// held to the release's lists with `conditions` in place of the
+/// conditions that they give the steps of the job that publishes: a
+/// workflow and its lists edited together.
 pub(super) fn reaching_with_conditions(
     text: &str,
-    document: &Value,
     conditions: &'static [(&'static str, &'static str)],
 ) -> Vec<String> {
     let lists = Lists {
@@ -174,5 +172,5 @@ pub(super) fn reaching_with_conditions(
         }),
         ..RELEASE
     };
-    crate::ci::credentials::reaching(text, document, &lists)
+    crate::ci::credentials::reaching(FILE, text, &lists)
 }

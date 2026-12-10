@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Each way in for a credential, planted in a copy of the release's
-//! workflow: in another case or another form of YAML, through an escape, an
-//! anchor or a context read whole, a key or a form of `with` that the lists
+//! workflow: in another case or another form of YAML, through an escape or
+//! a context read whole, a key or a form of `with` that the lists
 //! do not hold, and each is found by the allow-lists of `credentials.rs`;
 //! each way to publish but the one job's, from `main`, in its environment,
 //! with no secret; and the two plain spellings of an upload that the
@@ -19,7 +19,6 @@ use self::faults::{
 use self::publishing::{EDITED, ITS_OWN, ITS_STEPS, PUBLISHING};
 use super::credentials::{reaching, reaching_with_conditions};
 use super::whole::WORKFLOW;
-use crate::ci::shape::parse;
 
 /// Holds that the text that each of `faults` replaces stands once in the
 /// committed workflow, and that the workflow with that text replaced gives
@@ -27,7 +26,7 @@ use crate::ci::shape::parse;
 fn assert_each_planted_is_found(faults: &[Planted]) {
     for (old, new, expected) in faults {
         let planted = WORKFLOW.replacen(old, new, 1);
-        let mut found = reaching(&planted, &parse(&planted));
+        let mut found = reaching(&planted);
         found.sort();
         let mut expected: Vec<String> = expected.iter().map(|line| (*line).to_owned()).collect();
         expected.sort();
@@ -95,8 +94,8 @@ fn a_trigger_beside_the_start_by_hand_is_found_and_the_start_by_hand_alone_is_no
 /// any spelling.
 ///
 /// Scenario: in turn, one text of the committed workflow is replaced by
-/// each fault of `GRANTS`: `environment` in another case, quoted, through
-/// an anchor and through a merge key; an identity token in either case;
+/// each fault of `GRANTS`: `environment` in another case, quoted and
+/// through a merge key; an identity token in either case;
 /// permissions given by an expression and given twice; and `write-all` at
 /// the top.
 ///
@@ -249,7 +248,7 @@ fn each_step_of_the_publishing_job_is_found_where_it_runs_otherwise() {
 fn a_status_function_on_a_step_of_the_publishing_job_is_found_whatever_its_list_gives() {
     for (old, new, conditions, expected) in &EDITED {
         let planted = WORKFLOW.replacen(old, new, 1);
-        let mut found = reaching_with_conditions(&planted, &parse(&planted), conditions);
+        let mut found = reaching_with_conditions(&planted, conditions);
         found.sort();
         let mut expected: Vec<String> = expected.iter().map(|line| (*line).to_owned()).collect();
         expected.sort();

@@ -151,7 +151,7 @@ pub struct Finding {
 
 /// Where the file of a missing import's missing part would stand, at a
 /// path that the repository's own ignore rules ignore, and which rule
-/// ignores it (2.63 of `docs/spec/graph.md`).
+/// ignores it (2.68 of `docs/spec/graph.md`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IgnoredPath {
     /// The path at which the file would stand.

@@ -98,7 +98,7 @@ pub(super) fn judged<R: Role>(
         .map(|found| found.as_ref().is_ok_and(|found| !found.is_empty()))
         .collect();
     // The two readings are of one graph where no edge between files and no
-    // missing import is possible (2.63 of `docs/spec/graph.md`).
+    // missing import is possible (2.68 of `docs/spec/graph.md`).
     let one_graph = !graph.files().any(|file| {
         let possible = |certainty: Certainty| certainty == Certainty::Possible;
         graph.edges_from(file).any(|edge| possible(edge.certainty))

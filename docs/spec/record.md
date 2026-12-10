@@ -69,14 +69,14 @@ A **finding** is one breach that a run found (2.1 of [`rules.md`](rules.md)), as
 | `why` | text | when the rule says why it holds | Why the rule holds, as its author wrote it. |
 | `fix` | text | when the rule says how to mend a breach | What to do, as the rule's author wrote it; for a possible breach of a missing name whose missing import is ignored, that breach's own fix (11.4 of [`rules.md`](rules.md)). |
 | `fingerprint` | list of text | always | With `code`, the breach's identity (2.1 of [`rules.md`](rules.md)): for a forbid, the member and the file or the external package that it reaches or names (1.30 of [`rules.md`](rules.md)), or the missing name that it writes (1.37 of [`rules.md`](rules.md)); for an acyclic rule, its two members, the one whose name comes first by code point first; for a bound, its member, or nothing for a bound with no subject. |
-| `ignored_path` | object | for a possible breach of a missing name whose missing import is ignored (2.63 of [`graph.md`](graph.md)) | Why the breach is possible: `path`, the least path at which the file of the missing part would stand and that the repository's own ignore rules ignore; `file`, the file that holds the rule that ignores it, by its path from the tree's top, or from the repository's folder for `info/exclude`; and `line`, the rule's line in it, a whole number from `1`. |
+| `ignored_path` | object | for a possible breach of a missing name whose missing import is ignored (2.68 of [`graph.md`](graph.md)) | Why the breach is possible: `path`, the least path at which the file of the missing part would stand and that the repository's own ignore rules ignore; `file`, the file that holds the rule that ignores it, by its path from the tree's top, or from the repository's folder for `info/exclude`; and `line`, the rule's line in it, a whole number from `1`. |
 
 A hop, the one shape of a hop wherever a chain is shown, as in the result of `why` (section 2 of [`questions.md`](questions.md)):
 
 | Field | Type | Meaning |
 |---|---|---|
 | `file` | text | The path of the file that the edge goes from. |
-| `line` | whole number | The line of `file`, from `1`, that states the edge (3.12 of [`graph.md`](graph.md)). A record's hop always holds it, since every edge read from a codebase keeps its line; the result of `why` leaves it out of a hop whose edge keeps none. |
+| `line` | whole number | The line of `file`, from `1`, that states the edge (3.12 of [`graph.md`](graph.md)). A record's hop always holds it, since every edge that a rule of this version follows is read from an import statement, and keeps its line; the result of `why` leaves it out of a hop whose edge keeps none, as an edge of pytest's loading may (2.66 of [`graph.md`](graph.md)). |
 | `imports` | text | The path of the file that the edge goes to, or `ext:` and the dotted name of the external package that it goes into (3.17 of [`graph.md`](graph.md)); for the one hop of a breach of a missing name, `missing:` and the name that its missing import writes (1.37 of [`rules.md`](rules.md)). |
 | `edge` | text | `certain` or `possible` (2.2 of [`graph.md`](graph.md)). |
 | `when` | text | The edge's hop word, `at import`, `later` or `for types only` (2.6 of [`graph.md`](graph.md)). |

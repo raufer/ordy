@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A missing import of a file as the graph keeps it, with how it fails (2.27 and 2.60 to 2.63 of `docs/spec/graph.md`).
+//! A missing import of a file as the graph keeps it, with how it fails (2.27, 2.60 to 2.62 and 2.68 of `docs/spec/graph.md`).
 
 use super::edges::Loads;
 use super::given::File;
 
 /// A missing import of a file (2.27 of `docs/spec/graph.md`): the name that
-/// it looks up, its hop word, and how it fails (2.60 to 2.63).
+/// it looks up, its hop word, and how it fails (2.60 to 2.62 and 2.68).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -28,6 +28,6 @@ pub struct Missing {
     pub installed: bool,
     /// Whether the file of its missing part would stand at a path that the
     /// repository's own ignore rules ignore, so that the hop into the name
-    /// that it writes is possible (2.63).
+    /// that it writes is possible (2.68).
     pub ignored: bool,
 }

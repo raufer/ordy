@@ -105,7 +105,7 @@ pub(super) fn named_outside(graph: &Graph, universe: &Files, point: Point) -> Le
 /// import whose hop word the page lists for the point, not caught, its
 /// missing part looked up in no module, of a file that has a module name
 /// (1.16 of the selector page), and, on the certain graph, whose missing
-/// part's file would stand at no ignored path (2.63 of the graph page).
+/// part's file would stand at no ignored path (2.68 of the graph page).
 pub(super) fn written(
     graph: &Graph,
     universe: &Files,

@@ -92,7 +92,7 @@ pub(crate) fn context(extractor: Extractor, reader: u32, given: &[String]) -> Gr
     Context::now(extractor, reader, given).key()
 }
 
-/// The name of a folder's file of ignore rules, which linking asks through the tree (2.63 of `docs/spec/graph.md`).
+/// The name of a folder's file of ignore rules, which linking asks through the tree (2.68 of `docs/spec/graph.md`).
 const RULES: &[u8] = b".gitignore";
 
 /// Returns what linking reads of the repository's own ignore rules in `tree`, which lists `entries`, in their order: the files of rules outside its folders, as the tree gives them, and each folder's `.gitignore` that it lists as a file, by its path and its token; none where a token cannot be given.

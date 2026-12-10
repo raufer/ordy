@@ -304,7 +304,7 @@ impl<'given> Lookup<'given> {
 
     /// Returns the paths at which a file of the part `part`, the first
     /// that gives nothing, would stand in the places of `path`, where it is
-    /// looked up (2.63): in each place's folder, the module `part.py` and
+    /// looked up (2.68): in each place's folder, the module `part.py` and
     /// the package `part/__init__.py`. A first part, looked up in the
     /// roots, would stand under those that `own` gives, where a project
     /// stands first, and under each of them where none does. None for a

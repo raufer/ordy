@@ -34,7 +34,7 @@ pub enum Hop<R: Role> {
     External(External<R>),
     /// A missing import by which a file writes a missing name (1.16 of
     /// `docs/spec/selector.md`), which goes to no node: certain, or
-    /// possible where its file would stand at an ignored path (2.63 of
+    /// possible where its file would stand at an ignored path (2.68 of
     /// `docs/spec/graph.md`).
     Missing(MissingAt<R>),
 }

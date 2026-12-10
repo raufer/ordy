@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A forbid with `direct = true` into missing names, an ignored missing import among them, and a rule that holds them anywhere else, against 1.37, 1.38 and 6.7 of `docs/spec/rules.md`, 1.16, 1.18 and 1.19 of `docs/spec/selector.md` and 2.63 of `docs/spec/graph.md`.
+//! A forbid with `direct = true` into missing names, an ignored missing import among them, and a rule that holds them anywhere else, against 1.37, 1.38 and 6.7 of `docs/spec/rules.md`, 1.16, 1.18 and 1.19 of `docs/spec/selector.md` and 2.68 of `docs/spec/graph.md`.
 
 use crate::graph::Certainty::{Certain, Possible};
 use crate::graph::{Followed, Graph, Kind, Loads, Missing, Point};

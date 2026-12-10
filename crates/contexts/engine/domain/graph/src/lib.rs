@@ -180,8 +180,8 @@ pub use graph::{Edges, External, Fails, Given, Graph, Missing, MissingAt, Resolv
 pub use id::{Base, ExternalId, FileId, Head, MechanismId, Role, UnitId};
 pub use kind::{Kind, kind};
 pub use link::{
-    Codebase, IMPORT_STATEMENT, LINKER, LINKER_READS, LazyMode, PARENT_PACKAGE, TOP, Twice,
-    Written, link, link_ignoring,
+    CONFTEST, Codebase, IMPORT_STATEMENT, LINKER, LINKER_READS, LazyMode, PARENT_PACKAGE, TOP,
+    Twice, Written, link, link_ignoring,
 };
 pub use overlay::{Overlay, OverlayError};
 pub use roots::{

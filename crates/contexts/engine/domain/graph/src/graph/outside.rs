@@ -49,14 +49,14 @@ pub struct MissingAt<R: Role> {
     pub loads: Loads,
     /// How sure it is that the name is missing: possible where the file of
     /// its missing part would stand at a path that the repository's own
-    /// ignore rules ignore (2.63 of `docs/spec/graph.md`), and certain
+    /// ignore rules ignore (2.68 of `docs/spec/graph.md`), and certain
     /// otherwise.
     pub certainty: Certainty,
     /// Its place among the graph's missing imports.
     place: usize,
 }
 
-/// How a missing import fails (2.60 to 2.63 of `docs/spec/graph.md`):
+/// How a missing import fails (2.60 to 2.62 and 2.68 of `docs/spec/graph.md`):
 /// whether it is caught, the class that it raises, whether code may make
 /// it, a module that binds `__path__` or a file on its way that installs
 /// names, and whether a build may write its file, at a path that the
@@ -85,7 +85,7 @@ pub struct Fails {
     pub installed: bool,
     /// Whether the file of its missing part would stand at a path that
     /// the repository's own ignore rules ignore, on some order that counts
-    /// (2.63): a file that a build may write and no history holds.
+    /// (2.68): a file that a build may write and no history holds.
     pub ignored: bool,
 }
 
@@ -269,7 +269,7 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
     /// and on whose way no file reaches one that installs names (2.60 to
     /// 2.62 of `docs/spec/graph.md`), and none where the file has no module
     /// name (1.10); each possible where its file would stand at an ignored
-    /// path (2.63), and certain otherwise.
+    /// path (2.68), and certain otherwise.
     pub fn writing_from(
         &self,
         file: FileId<R>,

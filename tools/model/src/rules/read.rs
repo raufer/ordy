@@ -177,7 +177,7 @@ fn proved(
 /// missing name `name` at a hop word that `point` includes, of those files
 /// the first by its path, as a chain of one hop into it (1.37); `None`
 /// where none writes it. A missing import whose missing part's file would
-/// stand at an ignored path gives a possible hop (2.63 of
+/// stand at an ignored path gives a possible hop (2.68 of
 /// `docs/spec/graph.md`), which the graph of `positive` holds only where
 /// it is the possible graph.
 fn writing(

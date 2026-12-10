@@ -234,7 +234,7 @@ impl<'index, 'given> Lookups<'index, 'given> {
         }
         match self.part_in(&way.path, part) {
             // The way keeps the places in which the part was looked up,
-            // where its file would stand (2.63).
+            // where its file would stand (2.68).
             Taken::Nothing => vec![Way {
                 lacks: Some(parts),
                 ..way.clone()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A missing import, how it fails and each statement that writes it, as a codebase as read keeps them (2.18, 2.27 and 2.60 to 2.63 of `docs/spec/graph.md`).
+//! A missing import, how it fails and each statement that writes it, as a codebase as read keeps them (2.18, 2.27, 2.60 to 2.62 and 2.68 of `docs/spec/graph.md`).
 
 use crate::graph::{File, Loads};
 
@@ -23,7 +23,7 @@ pub struct Missing {
     pub loads: Loads,
 }
 
-/// How a missing import fails (2.60 to 2.63): whether each statement that
+/// How a missing import fails (2.60 to 2.62 and 2.68): whether each statement that
 /// writes it is caught, whether, for one of them on an order that counts,
 /// the part that gives nothing is looked up in a module, the class that
 /// its failure raises, whether a file on its way reaches one that
@@ -49,7 +49,7 @@ pub struct Fails {
     pub installed: bool,
     /// Whether the file of its missing part would stand at a path that the
     /// repository's own ignore rules ignore, for a statement that writes
-    /// it on an order that counts (2.63).
+    /// it on an order that counts (2.68).
     pub ignored: bool,
 }
 

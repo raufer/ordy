@@ -24,7 +24,7 @@ pub(crate) struct Linked {
 }
 
 /// A missing import whose file would stand at a path that the
-/// repository's own ignore rules ignore (2.63 of `docs/spec/graph.md`):
+/// repository's own ignore rules ignore (2.68 of `docs/spec/graph.md`):
 /// its file, its name, its hop word, that path, and the rule that ignores
 /// it, in the order of the first four.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -74,7 +74,7 @@ pub(crate) fn roots_found(
     roots(files, &given, &projects)
 }
 
-/// Returns the content of the graph of `read` under the roots that `found` holds, each file's names read on the orders of the roots that are allowed for it, ready to freeze, each file of the kind that the graph reads from its path, and each missing import whose file would stand at a path that `ignored` says the repository's own rules ignore kept as such (2.63 of `docs/spec/graph.md`).
+/// Returns the content of the graph of `read` under the roots that `found` holds, each file's names read on the orders of the roots that are allowed for it, ready to freeze, each file of the kind that the graph reads from its path, and each missing import whose file would stand at a path that `ignored` says the repository's own rules ignore kept as such (2.68 of `docs/spec/graph.md`).
 ///
 /// # Errors
 ///

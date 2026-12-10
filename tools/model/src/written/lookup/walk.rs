@@ -274,7 +274,7 @@ impl Walker<'_> {
     }
 
     /// Returns the paths at which the file of the part of `parts` that
-    /// gives nothing on `way` would stand (2.63): in the folder of each
+    /// gives nothing on `way` would stand (2.68): in the folder of each
     /// place where it is looked up, `part.py` and `part/__init__.py`. A
     /// first part is looked up in the roots: those that hold a file and,
     /// where a project stands first on every allowed order, that it gives.

@@ -30,7 +30,7 @@ pub(in crate::written) struct Reading {
     /// What the outcome assumes of the order.
     pub(in crate::written) assumed: Assumed,
     /// Where that name gives nothing, the paths at which the file of its
-    /// first part that gives nothing would stand (2.63).
+    /// first part that gives nothing would stand (2.68).
     pub(in crate::written) would_be: Vec<String>,
 }
 

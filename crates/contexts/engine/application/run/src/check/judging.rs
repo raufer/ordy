@@ -212,7 +212,7 @@ fn found(
 /// Returns `finding` with the path at which the file of its missing part
 /// would stand, the rule that ignores it and the fix that the program says
 /// of such a breach, where it is a possible breach
-/// of a missing name whose missing import `ignored` holds (2.63 of
+/// of a missing name whose missing import `ignored` holds (2.68 of
 /// `docs/spec/graph.md`); as it is otherwise.
 fn at_an_ignored_path(mut finding: Finding, ignored: &[IgnoredAt]) -> Finding {
     let [hop] = finding.chain.as_slice() else {

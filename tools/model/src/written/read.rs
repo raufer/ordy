@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase as written read into its edges, the edges into its external packages, and each file's missing imports, each with the line that it keeps, each missing import with how it fails, and the names that several files bear: each import read on every order of the roots that counts, and the outcomes folded (2.21 to 2.27, 2.29 to 2.35, 2.53 and 2.56 to 2.63 of `docs/spec/graph.md`).
+//! A codebase as written read into its edges, the edges into its external packages, and each file's missing imports, each with the line that it keeps, each missing import with how it fails, and the names that several files bear: each import read on every order of the roots that counts, and the outcomes folded (2.21 to 2.27, 2.29 to 2.35, 2.53 and 2.56 to 2.68 of `docs/spec/graph.md`).
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -82,7 +82,7 @@ pub struct AsRead {
     /// with which way it is (2.53).
     pub borne: BTreeMap<String, Borne>,
     /// Each missing import whose file would stand at an ignored path, with
-    /// the least such path (2.63).
+    /// the least such path (2.68).
     pub ignored_at: BTreeMap<Missing, String>,
 }
 
@@ -123,7 +123,7 @@ enum Writes {
     /// A missing import, by its name, whether the part that gives nothing
     /// is looked up in a module (2.61), the class that the failure raises
     /// (2.60), the files loaded on the way (2.62), and the paths at which
-    /// the file of that part would stand (2.63).
+    /// the file of that part would stand (2.68).
     Missing(String, bool, Raised, Vec<File>, Vec<String>),
     /// An edge into an external package, by the package's name.
     External(String),
@@ -400,7 +400,7 @@ pub fn read(codebase: &Codebase) -> AsRead {
 /// whether the repository's own ignore rules ignore a path: each missing
 /// import whose missing part's file would stand at such a path, on an
 /// order that counts for a statement that writes it, fails as ignored
-/// there, with the least such path kept (2.63).
+/// there, with the least such path kept (2.68).
 #[must_use]
 pub fn read_ignoring(codebase: &Codebase, ignored: &dyn Fn(&str) -> bool) -> AsRead {
     let mut edges: BTreeMap<(&File, File, Loads, &str), Kept> = BTreeMap::new();

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The default rules judged on the head and its base: their breaches as findings, the missing imports left undecided by why, the head's profile in a few lines, and a rule that holds missing names where they are refused, judged on no graph (3.1, 3.7, 4.1, 4.2 and 4.4 of `docs/spec/check.md`, section 11 of `docs/spec/rules.md`).
+//! The default rules judged on the head and its base: their breaches as findings, the missing imports left undecided by why, the head's profile in a few lines, and a rule that holds missing names where they are refused, judged on no graph, and a route that pytest's loading alone closes, which they do not follow (3.1, 3.7, 4.1, 4.2 and 4.4 of `docs/spec/check.md`, section 11 of `docs/spec/rules.md`).
 
 use graph::{Base, Builder, Followed, Graph, Head, Kind, Point, Selector, Snapshot};
 use ports::MemoryProjects;
@@ -213,4 +213,43 @@ fn a_rule_that_holds_missing_names_where_they_are_refused_is_judged_on_no_graph(
         ]
     );
     assert!(ruled.new.is_empty() && ruled.owed.is_empty());
+}
+
+/// A route that the edges of pytest's loading alone close is no breach of the default rules: they follow the edges by an import statement alone, and each edge of pytest's loading has a test file at one end, which the universe of the sources leaves out.
+///
+/// Scenario: the base holds `README.md` alone; the head holds a package `shop` whose conftest imports `shop/a.py`, a source file in the conftest's scope, beside a test module that imports nothing; so `shop/a.py` and the conftest load each other only through the edge of pytest's loading from the first to the second, and the test module reaches the package's file only through one. The check is asked.
+///
+/// Expected behavior:
+/// - both default rules are kept, with no breach new, owed or paid;
+/// - the profile's lines count no cycle.
+#[test]
+fn a_route_that_pytest_s_loading_alone_closes_is_no_breach_of_the_default_rules() {
+    let head = [
+        ("shop/__init__.py", ""),
+        ("shop/a.py", "x = 1\n"),
+        ("shop/conftest.py", "import shop.a\n"),
+        ("shop/test_a.py", ""),
+    ];
+    let engine = engine(
+        &head,
+        history(&[("README.md", "# shop\n")], &head),
+        MemoryProjects::new(),
+    );
+
+    let judged = judged(&engine).unwrap();
+
+    let verdicts: Vec<(&str, Option<Verdict>)> = judged
+        .rules
+        .iter()
+        .map(|rule| (rule.id.as_str(), rule.verdict))
+        .collect();
+    assert_eq!(
+        verdicts,
+        [
+            ("ordy/no-cycle-at-import", Some(Verdict::Kept)),
+            ("ordy/no-missing-import", Some(Verdict::Kept)),
+        ]
+    );
+    assert!(judged.new.is_empty() && judged.owed.is_empty() && judged.paid.is_empty());
+    assert_eq!(judged.profile.cycles().len(), 0);
 }

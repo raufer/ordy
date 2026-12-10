@@ -36,7 +36,7 @@ pub(super) struct Folded {
     pub(super) on_the_way: Vec<usize>,
     /// The paths at which the file of its missing part would stand, on
     /// each way on which the statement writes its missing import, each
-    /// once (2.63).
+    /// once (2.68).
     pub(super) would_be: Vec<String>,
 }
 
@@ -82,7 +82,7 @@ struct Gave {
 
 /// Gives the paths at which the file of a missing part would stand, where
 /// the part, and whether it is the name's first, is looked up in the
-/// places of a path (2.63).
+/// places of a path (2.68).
 pub(super) type WouldBe<'asks> = dyn Fn(&Path, (&str, bool)) -> Vec<String> + 'asks;
 
 /// What the files of a codebase are asked while an import is folded.
@@ -95,7 +95,7 @@ pub(super) struct Asks<'asks> {
     pub(super) unsure: &'asks mut dyn FnMut(usize, &str, usize, Group) -> bool,
     /// The paths at which a file of a part, the first that gives nothing,
     /// would stand in the places of a path where it is looked up, with
-    /// whether it is the name's first part (2.63).
+    /// whether it is the name's first part (2.68).
     pub(super) would_be: &'asks WouldBe<'asks>,
 }
 

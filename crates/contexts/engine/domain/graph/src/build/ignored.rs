@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The missing imports whose file would stand at a path that the repository's own ignore rules ignore, kept beside a builder's content and not frozen (2.63 of `docs/spec/graph.md`).
+//! The missing imports whose file would stand at a path that the repository's own ignore rules ignore, kept beside a builder's content and not frozen (2.68 of `docs/spec/graph.md`).
 
 use std::collections::BTreeMap;
 
@@ -7,7 +7,7 @@ use super::builder::Builder;
 use crate::edge::Loads;
 
 /// A missing import whose file would stand at a path that the
-/// repository's own ignore rules ignore, with that path (2.63 of
+/// repository's own ignore rules ignore, with that path (2.68 of
 /// `docs/spec/graph.md`).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Ignored {

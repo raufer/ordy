@@ -4,7 +4,7 @@
 use std::rc::Rc;
 
 use super::super::order::Group;
-use super::{Kept, Lookups, Until, Way};
+use super::{Kept, Lookups, Start, Until, Way};
 
 /// A name read after each way of a prefix, apart for each of them: with
 /// each way of the longer name, the file that the last part of the prefix
@@ -64,7 +64,7 @@ impl Lookups<'_, '_> {
     /// none where a reading until a prefix passes meets one that does.
     fn import(
         &mut self,
-        start: (Option<u32>, Group, Kept),
+        start: Start,
         name: &str,
         from: Option<&str>,
         until: Until,
@@ -92,15 +92,17 @@ impl Lookups<'_, '_> {
 
     /// Returns the import that is looked up by the dotted `name`, as the
     /// orders of `group` take it with the project `first` first, or the
-    /// projects in any order where there is none.
+    /// projects in any order where there is none, on a path that holds
+    /// the basedir numbered `basedir` before the roots, where one is
+    /// given (2.70).
     pub(in crate::link) fn imported(
         &mut self,
-        first: Option<u32>,
-        group: Group,
+        (first, group): (Option<u32>, Group),
+        basedir: Option<u32>,
         name: &str,
         from: Option<&str>,
     ) -> Outcomes {
-        let start = (first, group, Kept::AsOne);
+        let start = (first, group, Kept::AsOne, basedir);
         let read = self.import(start, name, from, Until::TheEnd);
         read.unwrap_or_else(|| Outcomes {
             first,
@@ -113,15 +115,17 @@ impl Lookups<'_, '_> {
     /// orders of `group` that have the project `first` first take it;
     /// none where on one of them the name passes through a namespace
     /// package of which several roots hold an `__init__.py`, so that it
-    /// is read with the projects in any order (2.59).
+    /// is read with the projects in any order (2.59); on a path that
+    /// holds the basedir numbered `basedir` before the roots, where one is
+    /// given (2.70).
     pub(in crate::link) fn imported_own_first(
         &mut self,
-        first: u32,
-        group: Group,
+        (first, group): (u32, Group),
+        basedir: Option<u32>,
         name: &str,
         from: Option<&str>,
     ) -> Option<Outcomes> {
-        let start = (Some(first), group, Kept::AsOne);
+        let start = (Some(first), group, Kept::AsOne, basedir);
         self.import(start, name, from, Until::ItPasses)
     }
 }

@@ -10,7 +10,7 @@ use ordy_graph::{
 };
 
 /// Every line of the census: what linking reads, then what it gives.
-pub(crate) const CENSUS: [&str; 73] = [
+pub(crate) const CENSUS: [&str; 75] = [
     "a package's file",
     "a module",
     "a source file",
@@ -73,6 +73,8 @@ pub(crate) const CENSUS: [&str; 73] = [
     "an edge to a parent package",
     "an edge to a parent package that no statement gives",
     "an edge to a conftest",
+    "an edge by an import statement to a file that no root names",
+    "an edge by an import statement, possible, to a file that no root names",
     "an edge into an external package",
     "a missing import",
     "a missing import caught",
@@ -271,6 +273,16 @@ fn given(builder: &Builder, graph: &Graph<'_, Head>, lines: &mut BTreeSet<&'stat
             }
             if label == Some(ordy_graph::CONFTEST) {
                 lines.insert("an edge to a conftest");
+            }
+            if label == Some(ordy_graph::IMPORT_STATEMENT) && graph.module(edge.to).is_none() {
+                lines.insert(match edge.certainty {
+                    Certainty::Certain => {
+                        "an edge by an import statement to a file that no root names"
+                    }
+                    Certainty::Possible => {
+                        "an edge by an import statement, possible, to a file that no root names"
+                    }
+                });
             }
             lines.insert(match (edge.certainty, edge.loads) {
                 (Certainty::Certain, Loads::AtImport) => "an edge certain at import",

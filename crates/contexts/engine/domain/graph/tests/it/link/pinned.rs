@@ -67,7 +67,7 @@ use census::{CENSUS, census};
 /// What linking gives over the inputs below, as a digest, with the number
 /// of linking that gave it: written again at a raised number, or at the
 /// same one with the reason in the change, as the module's doc says.
-const PINNED: (u32, &str) = (5, "b7313f9a20baeca4");
+const PINNED: (u32, &str) = (6, "36ab1e7d10c24408");
 
 /// The files that a varied codebase holds beside its own: a name that
 /// `kind` reads as a test file's in each of its ways, a test folder that is
@@ -446,7 +446,7 @@ fn digest(parts: &[Vec<u8>]) -> String {
 
 /// What linking gives over the fixed inputs moves only with linking's number, as the pin beside `LINKER` holds them.
 ///
-/// Scenario: the inputs are 120 codebases of each of the three kinds that `written.rs` draws, from the seed 218, each as drawn and varied so that its statements stand in every guard, its packages define classes and functions, `__path__` by a function, names under `if TYPE_CHECKING:` and `__getattr__` by an import, its lists of lazy modules are extended, set twice, guarded, written after the imports, removed from and deleted, an import names `a.b.__init__` and one file in seven is not read, beside the eleven files of `TESTS`, each importing five roots of the standard library; each project's file drawn to state its roots, a root judged by a path under it, a root stated twice, nothing, a form not read or an invalid file; the twelve cases written by hand; and each tree of the reference model's recorded families, under its roots given in their first order and under its projects; each is read by `roots`, `kind` and `link` and frozen, and what it gives is sealed, each part after its length, after each list of `LINKER_READS` whole.
+/// Scenario: the inputs are 120 codebases of each of the three kinds that `written.rs` draws, from the seed 218, each as drawn and varied so that its statements stand in every guard, its packages define classes and functions, `__path__` by a function, names under `if TYPE_CHECKING:` and `__getattr__` by an import, its lists of lazy modules are extended, set twice, guarded, written after the imports, removed from and deleted, an import names `a.b.__init__` and one file in seven is not read, beside the eleven files of `TESTS`, each importing five roots of the standard library; each project's file drawn to state its roots, a root judged by a path under it, a root stated twice, nothing, a form not read or an invalid file; the thirteen cases written by hand; and each tree of the reference model's recorded families, under its roots given in their first order and under its projects; each is read by `roots`, `kind` and `link` and frozen, and what it gives is sealed, each part after its length, after each list of `LINKER_READS` whole.
 ///
 /// Expected behavior:
 /// - where the digest differs from the pin's and `LINKER` is the pin's number, the test fails, naming both digests and the number, and gives the two ways on: a raise where what linking gives changed, or the line to write at the same number where nothing did, with the reason in the change;

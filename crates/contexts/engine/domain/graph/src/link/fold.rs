@@ -253,6 +253,15 @@ pub(super) type Edges = BTreeMap<(usize, Loads, &'static str), Kept>;
 type Kept = (Certainty, Option<NonZeroU32>);
 
 impl Folded {
+    /// Takes in the edges to files that `also` gives, each as possible:
+    /// what a reading through another basedir gives (2.71). It names no
+    /// external package and writes no missing import here.
+    pub(super) fn possibly(&mut self, also: Self) {
+        let possible = also.edges.into_iter();
+        let possible = possible.map(|(file, label, _)| (file, label, Certainty::Possible));
+        self.edges.extend(possible);
+    }
+
     /// Gives `builder` what `statement`, written in the file `from`, was
     /// folded into beside its edges, each with the line on which the
     /// statement starts (2.30 and 2.31 of `docs/spec/graph.md`), and each

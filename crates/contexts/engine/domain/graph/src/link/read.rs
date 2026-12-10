@@ -31,7 +31,7 @@ use crate::stdlib::{NAMES, READ};
 /// keeps under it is never read for what another linking gives. The pin
 /// of `tests/it/link/pinned.rs` fails where what they give over its inputs
 /// moves and this number does not.
-pub const LINKER: u32 = 5;
+pub const LINKER: u32 = 6;
 
 /// What linking reads that no codebase gives, each list whole and in its
 /// order, so that the pin beside [`LINKER`] holds them: the names of the
@@ -220,6 +220,8 @@ struct Linking<'index, 'given> {
     statements: Vec<Vec<Statement<'given>>>,
     /// What each file makes at its top level whatever the order (2.24).
     makes: Vec<Makes<'given>>,
+    /// The basedirs that each file's statements are read through (2.70).
+    basedirs: pytest::Basedirs<'given>,
     /// Which file loads which, as asked so far (2.24).
     sure: Sure,
 }
@@ -262,6 +264,7 @@ impl<'index, 'given> Linking<'index, 'given> {
         }
         let made = codebase.files.iter().zip(&statements);
         let makes = made.map(|(file, own)| Makes::of(file.facts, own)).collect();
+        let basedirs = pytest::Basedirs::of(codebase, lookups.index());
         Self {
             codebase,
             lookups,
@@ -270,6 +273,7 @@ impl<'index, 'given> Linking<'index, 'given> {
             any: vec![None; files],
             statements,
             makes,
+            basedirs,
             sure: Sure::default(),
         }
     }
@@ -303,14 +307,16 @@ impl<'index, 'given> Linking<'index, 'given> {
     /// that have the file's own project first; or, where on one of them
     /// the name passes through a namespace package of which several
     /// roots hold an `__init__.py`, those that have the projects in any
-    /// order (2.59).
-    fn outcomes(&mut self, file: usize, asked: &Asked<'_>) -> Outcomes {
+    /// order (2.59); on a path that holds the basedir numbered `basedir`
+    /// before the roots, where one is given (2.70).
+    fn outcomes(&mut self, file: usize, asked: &Asked<'_>, basedir: Option<u32>) -> Outcomes {
         let own = self.own.get(file).copied().unwrap_or_default();
         let (name, from) = (asked.name.as_str(), asked.from);
         let Some(first) = self.lookups.index().stands_first(file) else {
-            return self.lookups.imported(None, own, name, from);
+            return self.lookups.imported((None, own), basedir, name, from);
         };
-        if let Some(read) = self.lookups.imported_own_first(first, own, name, from) {
+        let lookups = &mut self.lookups;
+        if let Some(read) = lookups.imported_own_first((first, own), basedir, name, from) {
             return read;
         }
         let any = self.any.get(file).copied().flatten().unwrap_or_else(|| {
@@ -321,7 +327,30 @@ impl<'index, 'given> Linking<'index, 'given> {
         if let Some(kept) = self.any.get_mut(file) {
             *kept = Some(any);
         }
-        self.lookups.imported(None, any, name, from)
+        self.lookups.imported((None, any), basedir, name, from)
+    }
+
+    /// Returns what the import of `asked`, a statement of the file at
+    /// `file`, gives: read through the basedir that the file stands in,
+    /// where it holds the name's first part, with no external package and
+    /// no missing import, and else on the roots alone (2.70); with each edge to a file that a
+    /// reading through another basedir gives, which holds a package or a
+    /// module of that part, possible (2.71).
+    fn read_through(&mut self, file: usize, asked: &Asked<'_>) -> Folded {
+        let through = self
+            .basedirs
+            .through(file, &asked.name, self.lookups.index());
+        let outcomes = self.outcomes(file, asked, through.own);
+        let mut gives = self.gives(&outcomes, asked);
+        if through.own.is_some() {
+            gives.missing.clear();
+            gives.external.clear();
+        }
+        for other in through.others {
+            let outcomes = self.outcomes(file, asked, Some(other));
+            gives.possibly(self.gives(&outcomes, asked));
+        }
+        gives
     }
 
     /// Returns what the import of `asked` gives over `outcomes`, its
@@ -354,7 +383,7 @@ impl<'index, 'given> Linking<'index, 'given> {
             name: name.to_owned(),
             from: None,
         };
-        self.outcomes(file, &asked)
+        self.outcomes(file, &asked, None)
     }
 
     /// Says to `builder` which of the names that several files bear the
@@ -401,10 +430,7 @@ impl<'index, 'given> Linking<'index, 'given> {
             for statement in &own {
                 let named = self.named.get(file).and_then(Option::as_ref);
                 let gives = match asked(&statement.import.imported, named) {
-                    Ok(asked) => {
-                        let outcomes = self.outcomes(file, &asked);
-                        self.gives(&outcomes, &asked)
-                    }
+                    Ok(asked) => self.read_through(file, &asked),
                     Err(written) => Folded {
                         missing: vec![written],
                         raised: Raised::ImportError,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The default rules judged on the head and its base: their breaches as findings, the missing imports left undecided by why, the head's profile in a few lines, and a rule that holds missing names where they are refused, judged on no graph, and a route that pytest's loading alone closes, which they do not follow (3.1, 3.7, 4.1, 4.2 and 4.4 of `docs/spec/check.md`, section 11 of `docs/spec/rules.md`).
+//! The default rules judged on the head and its base: their breaches as findings, the missing imports left undecided by why, the head's profile in a few lines, and a rule that holds missing names where they are refused, judged on no graph, a route that pytest's loading alone closes, which they do not follow, and what a bare name names through a basedir, which they follow (3.1, 3.7, 4.1, 4.2 and 4.4 of `docs/spec/check.md`, section 11 of `docs/spec/rules.md`).
 
 use graph::{Base, Builder, Followed, Graph, Head, Kind, Point, Selector, Snapshot};
 use ports::MemoryProjects;
@@ -247,4 +247,53 @@ fn a_route_that_pytest_s_loading_alone_closes_is_no_breach_of_the_default_rules(
     );
     assert!(judged.new.is_empty() && judged.owed.is_empty() && judged.paid.is_empty());
     assert_eq!(judged.profile.cycles().len(), 0);
+}
+
+/// The default rules follow what a statement names through a basedir: two source files beside a conftest that name each other by their bare names close a cycle at import, and a bare name of a module there that names a module below it writes no missing import.
+///
+/// Scenario: the base, `c1`, holds `README.md` alone; the head holds the folder `testing`, with no `__init__.py`, whose conftest makes it a basedir (2.68 of `docs/spec/graph.md`), and the source files `testing/a.py`, which imports `b`, `testing/b.py`, which imports `a`, and `testing/c.py`, which imports `a.nothing`. Before bare names were read, each of the three names read as an external package, and both rules were kept. The check is asked.
+///
+/// Expected behavior:
+/// - the cycle rule is broken by the cycle of `testing/a.py` and `testing/b.py` alone, new, at the first's line;
+/// - the missing rule is kept: `a.nothing`, read through the basedir, writes no missing import (2.70).
+#[test]
+fn the_default_rules_follow_what_a_bare_name_names_through_a_basedir() {
+    let head = [
+        ("testing/conftest.py", ""),
+        ("testing/a.py", "import b\n"),
+        ("testing/b.py", "import a\n"),
+        ("testing/c.py", "import a.nothing\n"),
+    ];
+    let engine = engine(
+        &head,
+        history(&[("README.md", "# shop\n")], &head),
+        MemoryProjects::new(),
+    );
+
+    let judged = judged(&engine).unwrap();
+
+    let verdicts: Vec<(&str, Option<Verdict>)> = judged
+        .rules
+        .iter()
+        .map(|rule| (rule.id.as_str(), rule.verdict))
+        .collect();
+    assert_eq!(
+        verdicts,
+        [
+            ("ordy/no-cycle-at-import", Some(Verdict::Broken)),
+            ("ordy/no-missing-import", Some(Verdict::Kept)),
+        ]
+    );
+    let new: Vec<([String; 2], Option<u32>)> = judged
+        .new
+        .iter()
+        .map(|breach| (breach.fingerprint.clone(), breach.span.1))
+        .collect();
+    assert_eq!(
+        new,
+        [(
+            ["testing/a.py".to_owned(), "testing/b.py".to_owned()],
+            Some(1)
+        )]
+    );
 }

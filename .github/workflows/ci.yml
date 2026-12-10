@@ -42,11 +42,13 @@
 # and the one of `verify` that installs zsh, which comes from Ubuntu's signed
 # archive at the version that the step pins, since no release archive of it
 # exists: every other tool that CI must install is a row of that table. Each
-# job runs on `ubuntu-26.04`, an image named by its release, and never on
-# `ubuntu-latest`, which GitHub moves to its next image: the version of zsh
-# that the step pins is the one of that release's archive, and the two move
-# together. A test of the tool refuses a `-latest` label in every workflow
-# (`tools/xtask/tests/verify/ci/workflow.rs`). The build's cache is
+# job runs on `ubuntu-26.04`, a label that names Ubuntu's release, and never
+# on `ubuntu-latest`, which GitHub moves to its next release: the version of
+# zsh that the step pins is the one of that release's archive, and the two
+# move together. The label holds the release alone: GitHub still updates the
+# tools on its image, and retires the label on its own schedule. A test of
+# the tool holds every job of every workflow to one list of such labels, each
+# a plain string (`tools/xtask/tests/verify/ci/runners/`). The build's cache is
 # keyed by the runner's system, the toolchain file and the lock file; a push
 # to `main` alone saves it, and every other run only restores it. Every
 # script and every step's environment is held whole by a table of the tool's

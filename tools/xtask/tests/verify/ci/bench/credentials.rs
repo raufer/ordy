@@ -9,8 +9,7 @@
 //! artefact, each by its full commit. An edit that changes the
 //! workflow and its tables together still meets these lists.
 
-use serde_json::Value;
-
+use super::workflow::FILE;
 use crate::ci::credentials::{CHECKOUT, Lists, UPLOAD};
 use crate::ci::runners::RUNNERS;
 
@@ -32,9 +31,9 @@ const BENCH: Lists = Lists {
 };
 
 /// Returns a sentence for each thing in the benchmark's workflow, whose text
-/// is `text` and whose parsed document is `document`, that its allow-lists
-/// do not admit, and for each plain spelling that the tripwire finds;
-/// nothing for a workflow that no credential can reach.
-pub(super) fn reaching(text: &str, document: &Value) -> Vec<String> {
-    crate::ci::credentials::reaching(text, document, &BENCH)
+/// is `text`, that its allow-lists do not admit, and for each plain
+/// spelling that the tripwire finds, or the one sentence that refuses its
+/// text; nothing for a workflow that no credential can reach.
+pub(crate) fn reaching(text: &str) -> Vec<String> {
+    crate::ci::credentials::reaching(FILE, text, &BENCH)
 }

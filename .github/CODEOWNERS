@@ -54,4 +54,5 @@
 **/.mcp.json @raufer
 /.github/rules.toml @raufer
 **/CODEOWNERS @raufer
+**/.gitattributes @raufer
 /GOVERNANCE.md @raufer

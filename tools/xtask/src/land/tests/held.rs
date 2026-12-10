@@ -24,8 +24,8 @@ const CODEOWNERS: &str = include_str!("../../../../../.github/CODEOWNERS");
 /// Expected behavior:
 /// - two sentences list the files;
 /// - the sentence of the exception names `tools/xtask/` alone;
-/// - the two name 40 paths and patterns;
-/// - the held paths are exactly those 40 less the exception, as a set.
+/// - the two name 41 paths and patterns;
+/// - the held paths are exactly those 41 less the exception, as a set.
 #[test]
 fn the_held_paths_are_what_governance_md_names_as_the_files_that_judge_a_change() {
     let line = GOVERNANCE
@@ -60,7 +60,7 @@ fn the_held_paths_are_what_governance_md_names_as_the_files_that_judge_a_change(
 
     assert_eq!(listing.len(), 2);
     assert_eq!(excepted, ["tools/xtask/"]);
-    assert_eq!(count, 40);
+    assert_eq!(count, 41);
     assert_eq!(held, named);
 }
 

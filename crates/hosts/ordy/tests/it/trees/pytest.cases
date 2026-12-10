@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Routes that the edges of pytest's loading alone close, which the compatible reading does not follow.
+# Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
+
+case a-conftest-s-scope-and-a-test-module-s-package
+path .
+file pkg/__init__.py
+file pkg/a.py
+| x = 1
+file pkg/conftest.py
+| import pkg.a
+file pkg/sub/__init__.py
+file pkg/sub/test_b.py
+| import pkg.a
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:scope]
+| name = a not conftest
+| type = forbidden
+| source_modules =
+|     pkg.a
+| forbidden_modules =
+|     pkg.conftest
+|
+| [importlinter:contract:runner]
+| name = test not its package
+| type = forbidden
+| source_modules =
+|     pkg.sub.test_b
+| forbidden_modules =
+|     pkg.sub
+contract scope kept
+ignored 0
+contract runner kept
+ignored 0
+end

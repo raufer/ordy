@@ -313,12 +313,37 @@ fn of_installing() -> Input {
     )
 }
 
-/// Returns the cases written by hand, of names, of roots and of how
-/// missing imports fail.
+/// Returns the case written by hand of what pytest loads (2.63 to 2.67):
+/// a package `pkg` whose folder `tests` is a package with a conftest, a
+/// helper and a test module, which imports the helper, and whose packages
+/// pytest loads on the way; and a test module in a folder of `tests` that
+/// holds no `__init__.py`, which loads them too.
+fn of_pytest() -> Input {
+    let none = || holding(&[], &[]);
+    case(
+        vec![
+            ("pkg/__init__.py", none()),
+            ("pkg/tests/__init__.py", none()),
+            ("pkg/tests/conftest.py", none()),
+            ("pkg/tests/helpers.py", none()),
+            (
+                "pkg/tests/test_a.py",
+                holding(&[module("pkg.tests.helpers")], &[]),
+            ),
+            ("pkg/tests/deep/test_b.py", none()),
+        ],
+        &["."],
+        Vec::new(),
+    )
+}
+
+/// Returns the cases written by hand, of names, of roots, of how missing
+/// imports fail and of what pytest loads.
 pub(super) fn cases() -> Vec<Input> {
     let mut cases = of_names();
     cases.extend(of_roots());
     cases.push(of_failing());
     cases.push(of_installing());
+    cases.push(of_pytest());
     cases
 }

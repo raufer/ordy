@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use crate::{BaseFrom, Edge, HopWord, Mode, RECORD_VERSION, State, Verdict};
 
-/// The fields that a record's hop always holds: each of a hop's, its `line` among them, since every edge read from a codebase keeps its line.
+/// The fields that a record's hop always holds: each of a hop's, its `line` among them, since every edge that a rule follows is read from an import statement, which keeps its line.
 pub(crate) const LINED: [&str; 6] = ["file", "line", "imports", "edge", "when", "mechanism"];
 
 /// Returns the schema of one edge of a chain, as a record and an answer to `why` write it, with the fields `required`.

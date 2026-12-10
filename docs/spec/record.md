@@ -75,7 +75,7 @@ A hop, the one shape of a hop wherever a chain is shown, as in the result of `wh
 | Field | Type | Meaning |
 |---|---|---|
 | `file` | text | The path of the file that the edge goes from. |
-| `line` | whole number | The line of `file`, from `1`, that states the edge (3.12 of [`graph.md`](graph.md)). A record's hop always holds it, since every edge read from a codebase keeps its line; the result of `why` leaves it out of a hop whose edge keeps none. |
+| `line` | whole number | The line of `file`, from `1`, that states the edge (3.12 of [`graph.md`](graph.md)). A record's hop always holds it, since every edge that a rule of this version follows is read from an import statement, and keeps its line; the result of `why` leaves it out of a hop whose edge keeps none, as an edge of pytest's loading may (2.66 of [`graph.md`](graph.md)). |
 | `imports` | text | The path of the file that the edge goes to, or `ext:` and the dotted name of the external package that it goes into (3.17 of [`graph.md`](graph.md)); for the one hop of a breach of a missing name, `missing:` and the name that its missing import writes (1.37 of [`rules.md`](rules.md)). |
 | `edge` | text | `certain` or `possible` (2.2 of [`graph.md`](graph.md)). |
 | `when` | text | The edge's hop word, `at import`, `later` or `for types only` (2.6 of [`graph.md`](graph.md)). |

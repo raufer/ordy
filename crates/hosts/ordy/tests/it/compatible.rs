@@ -19,7 +19,7 @@ use crate::lines::git;
 use crate::profile::{fresh, ran};
 
 /// The recorded cases, each file with its name.
-const TREES: [(&str, &str); 9] = [
+const TREES: [(&str, &str); 10] = [
     ("names", include_str!("trees/names.cases")),
     ("portions", include_str!("trees/portions.cases")),
     ("folders", include_str!("trees/folders.cases")),
@@ -29,6 +29,7 @@ const TREES: [(&str, &str); 9] = [
     ("missing", include_str!("trees/missing.cases")),
     ("chains", include_str!("trees/chains.cases")),
     ("exhaustive", include_str!("trees/exhaustive.cases")),
+    ("pytest", include_str!("trees/pytest.cases")),
 ];
 
 /// One contract's answer, as a case records it.
@@ -293,7 +294,7 @@ fn compared_with(answer: &Answer, judged: &Judged) -> Option<String> {
 
 /// Every recorded tree is answered as import-linter 2.15 answered it on grimp 3.20, save where its case states the difference and why.
 ///
-/// Scenario: for each case of the nine files under `trees/`, on a thread of its own, the tree's files are written in a folder of its own, which `git init` makes a repository, and the program is run in it as `ordy check --compat`, with `--config` where the case names a file, reading the working tree.
+/// Scenario: for each case of the ten files under `trees/`, on a thread of its own, the tree's files are written in a folder of its own, which `git init` makes a repository, and the program is run in it as `ordy check --compat`, with `--config` where the case names a file, reading the working tree.
 ///
 /// Expected behavior:
 /// - each repository is made;
@@ -320,6 +321,6 @@ fn every_recorded_tree_is_answered_as_import_linter_answered_it() {
             .collect()
     });
 
-    assert_eq!(recorded.len(), 61);
+    assert_eq!(recorded.len(), 62);
     assert!(found.is_empty(), "{found:#?}");
 }

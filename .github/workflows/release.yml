@@ -63,7 +63,7 @@ env:
 jobs:
   # A release is made from `main`, and so is its dry run; any other ref is red here, and no job builds.
   ref:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -86,7 +86,7 @@ jobs:
   # The notices of the crates that each host links, the program and the extension module, written once for every target.
   notices:
     needs: ref
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -177,7 +177,7 @@ jobs:
   # Linux: every Linux wheel, by zig at its floor, the source distributions, the free-threaded wheel, and the archive for x86-64.
   linux:
     needs: [ref, notices]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
       contents: read
@@ -1709,7 +1709,7 @@ jobs:
   # Windows: the wheels and the archives for x64 and arm64, from the x64 runner.
   windows:
     needs: [ref, notices]
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 60
     permissions:
       contents: read
@@ -2297,7 +2297,7 @@ jobs:
   # Every system's artefacts together: dist's installers, formula and checksums, and the check of every artefact for every runner's paths.
   installers:
     needs: [ref, notices, linux, linux-arm, macos-arm64, macos-x86_64, windows, windows-arm]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
       contents: read
@@ -2602,7 +2602,7 @@ jobs:
   publish:
     needs: [linux, linux-arm, macos-arm64, macos-x86_64, windows, installers]
     if: ${{ inputs.publish && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     environment: release
     # Two approved runs never publish at once: a second waits for the first.

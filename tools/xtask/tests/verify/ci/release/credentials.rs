@@ -4,10 +4,11 @@
 //! no upload, tag or release can authenticate without an identity token, a
 //! secret or the run's token, so the workflow is held to admit a credential
 //! to one job alone by structure, whatever its scripts say. Its trigger with
-//! its one input, its permissions, its runners, every expression, every
-//! action and every key of the workflow, of a job, of a step and of an `env`
-//! are each one of a fixed list written out here, and anything else is a
-//! finding, in any spelling. The one job that publishes, `publish`, runs in
+//! its one input, its permissions, every expression, every action and every
+//! key of the workflow, of a job, of a step and of an `env` are each one of
+//! a fixed list written out here, its runners each one of the list that
+//! every workflow runs on (`../runners/`), and anything else is a finding,
+//! in any spelling. The one job that publishes, `publish`, runs in
 //! the environment `release`, whose approval it waits for, on the one
 //! condition that the run asks to publish and is on `main`; it alone is
 //! granted an identity token, and it alone reads the run's token. No
@@ -19,6 +20,7 @@
 use serde_json::Value;
 
 use crate::ci::credentials::{ATTEST, CHECKOUT, DOWNLOAD, Lists, PUBLISH, Publishing, UPLOAD};
+use crate::ci::runners::RUNNERS;
 
 /// The keys that the workflow states at its top.
 const TOP_KEYS: [&str; 5] = ["name", "on", "permissions", "env", "jobs"];
@@ -37,17 +39,6 @@ const JOB_KEYS: [&str; 8] = [
 
 /// The keys that a step states.
 const STEP_KEYS: [&str; 7] = ["name", "id", "uses", "with", "env", "run", "if"];
-
-/// The labels of GitHub's hosted runners that a job runs on, byte for byte:
-/// a runner of the repository's own could hold what a hosted one does not.
-const RUNNERS: [&str; 6] = [
-    "ubuntu-latest",
-    "ubuntu-24.04-arm",
-    "macos-15",
-    "macos-15-intel",
-    "windows-latest",
-    "windows-11-arm",
-];
 
 /// The variables that the workflow's `env` or a step's sets.
 const ENV_KEYS: [&str; 4] = [

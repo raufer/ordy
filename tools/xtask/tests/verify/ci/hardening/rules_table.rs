@@ -81,7 +81,7 @@ pub(super) const REST: [(&str, &str); 15] = [
     ("env.CARGO_PROFILE_DEV_DEBUG", "line-tables-only"),
     ("env.CARGO_TERM_COLOR", "never"),
     ("jobs.drift.permissions.contents", "read"),
-    ("jobs.drift.runs-on", "ubuntu-latest"),
+    ("jobs.drift.runs-on", "ubuntu-26.04"),
     ("jobs.drift.timeout-minutes", "15"),
     ("name", "rules"),
     ("on.pull_request.paths.0", ".github/rules.toml"),

@@ -17,7 +17,19 @@ build-backend = "maturin"
 [project]
 name = "ordy"
 dynamic = ["version"]
-description = "The program `ordy`: the dependency graph of a Python codebase, as a fact that tools and agents can ask."
+description = "Checks a Python codebase's imports, and answers what each file can load, over one dependency graph."
+# The index shows this page whole, and serves no file beside it: so each link
+# in it is written whole.
+readme = "README.md"
+keywords = ["architecture", "dependency-graph", "import-linter", "imports", "linter"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Software Development :: Quality Assurance",
+]
 requires-python = ">=3.11"
 license = "MIT OR Apache-2.0"
 # The notices of the crates that the program links are written by the
@@ -25,10 +37,23 @@ license = "MIT OR Apache-2.0"
 # so the last pattern matches nothing there.
 license-files = ["LICENSE-APACHE", "LICENSE-MIT", "NOTICE", "THIRD-PARTY-NOTICES*"]
 
+[project.urls]
+Repository = "https://github.com/raufer/ordy"
+Documentation = "https://github.com/raufer/ordy/tree/main/docs/spec"
+Changelog = "https://github.com/raufer/ordy/blob/main/CHANGELOG.md"
+Issues = "https://github.com/raufer/ordy/issues"
+
 [tool.maturin]
 bindings = "bin"
 manifest-path = "crates/hosts/ordy/Cargo.toml"
 profile = "dist"
+# The source distribution holds the crates' tests, a few of them recorded from
+# other projects: it carries what states each one's licence and copyright
+# line, and the licences' texts. The wheel holds the program alone.
+include = [
+    { path = "REUSE.toml", format = "sdist" },
+    { path = "LICENSES/*", format = "sdist" },
+]
 
 # maturin's bill of materials names a crate of the workspace by the path of
 # the folder that it was built in, so the wheel carries none.

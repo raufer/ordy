@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The files that a change adds or changes and that the head does not read whole, which refuse a check, and those that it does not touch, which refuse nothing (4.3 of `docs/spec/check.md`).
 
-use ports::MemoryProjects;
+use ports::{MemoryProjects, Reading, StatedRoot};
 
 use super::{FOLDER, engine, history, judged};
 use crate::check::Unjudged;
@@ -182,4 +182,57 @@ fn a_touched_file_with_no_module_name_refuses_nothing_and_is_counted() {
             files: vec!["shop/conf.py".to_owned()],
         }
     );
+}
+
+/// A file not read whole that a change gives a module name, where its base gives it none or another, counts as touched though its bytes stay as they were: a rule could judge it now, so its edges may decide a breach. A base that gives it the same name leaves it untouched.
+///
+/// Scenario: a change adds `my-scripts/job.py`, which the grammar refuses, beside a package `shop`; with the top's inferred root its folder's name is no identifier, so it has no module name. The next change adds a `pyproject.toml` that states the root `my-scripts`, and touches nothing of the file. A third changes `shop/a.py` alone. The check is asked of each against its parent.
+///
+/// Expected behavior:
+/// - the first runs, and its profile counts `my-scripts/job.py` as not admitted;
+/// - the second is refused as an unread change naming `my-scripts/job.py`;
+/// - the third runs.
+#[test]
+fn an_unread_file_that_the_change_gives_a_module_name_counts_as_touched() {
+    let job = "my-scripts/job.py";
+    let project = "[project]\n";
+    let first = [("shop/__init__.py", ""), ("shop/a.py", "x = 1\n")];
+    let added = [
+        ("shop/__init__.py", ""),
+        ("shop/a.py", "x = 1\n"),
+        (job, "def (\n"),
+    ];
+    let rooted = [
+        ("shop/__init__.py", ""),
+        ("shop/a.py", "x = 1\n"),
+        (job, "def (\n"),
+        ("pyproject.toml", project),
+    ];
+    let edited = [
+        ("shop/__init__.py", ""),
+        ("shop/a.py", "x = 2\n"),
+        (job, "def (\n"),
+        ("pyproject.toml", project),
+    ];
+    let projects = MemoryProjects::new().with(
+        project.as_bytes(),
+        Reading::Roots(vec![StatedRoot::itself("my-scripts")]),
+    );
+    let asked = |base: &[(&str, &str)], head: &[(&str, &str)]| {
+        judged(&engine(head, history(base, head), projects.clone()))
+    };
+
+    let profile = asked(&first, &added).unwrap().profile;
+    let refused = asked(&added, &rooted).unwrap_err();
+    let untouched = asked(&rooted, &edited);
+
+    assert_eq!(profile.unread().not_admitted(), [job]);
+    assert_eq!(
+        refused,
+        Unjudged::UnreadChange {
+            folder: FOLDER.to_owned(),
+            files: vec![job.to_owned()],
+        }
+    );
+    assert!(untouched.is_ok(), "{untouched:?}");
 }

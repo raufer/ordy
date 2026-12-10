@@ -124,7 +124,7 @@ The reasons:
 | `two_configurations` | `invalid_input` | the top of the repository that `check` reads holds both an `ordy.toml` and a `[tool.ordy]` table in its `pyproject.toml` (3.3 of [`check.md`](check.md)) | `folder` |
 | `invalid_configuration` | `invalid_input` | the file that may hold the configuration that `check` reads, `ordy.toml` or the top's `pyproject.toml`, does not read as TOML, holds `tool.ordy` in another shape than a table, is a link that the tree leaves out, or, `ordy.toml`, is a folder (3.4 and 3.8 to 3.10 of [`check.md`](check.md)) | `file`, `why` |
 | `unknown_key` | `invalid_input` | the configuration that `check` reads holds a key, of which this version knows none (3.5 of [`check.md`](check.md)) | `file`, `key` |
-| `unread_change` | `invalid_input` | a file that the change that `check` judges adds or changes is not read whole (4.3 of [`check.md`](check.md)) | `folder`, `files`, `count` |
+| `unread_change` | `invalid_input` | a file that the change that `check` judges touches, by its bytes or by the module name that the base gives it, is not read whole, and a held rule could judge it: for the default rules, it has a module name on the head (4.3 of [`check.md`](check.md)) | `folder`, `files`, `count` |
 
 How a command line's words are read, which decides the reason:
 

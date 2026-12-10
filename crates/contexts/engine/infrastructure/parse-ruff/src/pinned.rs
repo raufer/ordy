@@ -60,7 +60,7 @@ const CASES: [&str; 26] = [
     "import sys as s\nfrom sys import modules as m\nhooks = s.meta_path\nm[\"virt\"] = s\nhooks.append(None)\n",
     "import plugins\nKIND = \"csv\"\nNAME = f\"plugins.{KIND}\"\nLOADER = \"%s.loader\" % __name__\nPARENT = f\"{__package__}.sub\"\nFOUND = f\"{plugins.__name__}.{KIND}\"\nTEXT = \"plugins.\" + str(KIND)\nWHICH = f\"{KIND if flag else \"tsv\"}.kind\"\n",
     "def make(kind, mode=\"r\"):\n    if kind:\n        route = \"app.{}\".format(kind)\n    path = \".\".join((\"app\", mode))\n    return \"{}.{}\".format(path, kind or \"x\")\n",
-    "import tool\nif __name__ == \"__main__\":\n    import run\nelif '__main__' == __name__:\n    import other\nif '__main__' == __name__:\n    from . import cli\nelse:\n    import kept\n",
+    "import tool\nif __name__ == \"__main__\":\n    import run\nelif '__main__' == __name__:\n    import other\nif '__main__' == __name__:\n    from . import cli\nelse:\n    import kept\nglobals()[\"__name__\"] = \"__main__\"\nif __name__ == \"__main__\":\n    import loaded\n",
     "X = \"outer.a\"\ndef f():\n    X = \"inner.b\"\n    return f\"{X}.c\"\nclass C:\n    Y = \"c.y\"\n    Z = f\"{Y}.z\" + \"\" + f\"{X}.d\"\n",
 ];
 

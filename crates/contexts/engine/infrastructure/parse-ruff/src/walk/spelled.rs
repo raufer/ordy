@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Where a spelling of `TYPE_CHECKING` holds, scope by scope, as Python
-//! binds and looks up a name.
+//! binds and looks up a name, and whether the module's scope still holds
+//! the name that Python gives the module, `__name__`.
 //!
 //! The two spellings are the name `TYPE_CHECKING`, which
 //! `from typing import TYPE_CHECKING` or the same from `typing_extensions`
@@ -32,20 +33,34 @@
 //! nesting, may bind any name: every spelling ends there, in the module's
 //! scope.
 //!
+//! `__name__` is kept as the three are and is never a spelling: any
+//! statement that binds it, as any above binds a name, binds it in the
+//! scope where it stands, the module's where that scope declares it
+//! `global`; and an assignment to, or `del` of, an item of `globals()` keyed
+//! by the text `"__name__"` binds it in the module's scope wherever it
+//! stands. A main guard is read only where the module's scope has bound
+//! it nowhere before the guard's `if` (`within.rs`).
+//!
 //! Each scope is read in the order written, as one pass of the file. What
 //! is not seen: a star import that brings the name; `:=` and a `case` in
 //! code that does not run while the module loads; a binding in a function
 //! written after the test, which Python makes the function's for the whole
-//! body, so that the test raises before its branch runs.
+//! body, so that the test raises before its branch runs; and the module's
+//! namespace reached otherwise than by an item of `globals()` keyed by
+//! the text.
 
 use ruff_python_ast::Expr;
 
 /// The name whose `if` guards what is read for types only.
 pub(super) const TYPE_CHECKING: &str = "TYPE_CHECKING";
 
-/// The names that a spelling is made of: `TYPE_CHECKING`, then the two
-/// modules that give it.
-const NAMES: [&str; 3] = [TYPE_CHECKING, "typing", "typing_extensions"];
+/// The name that a main guard tests, which Python binds to the module's own
+/// name, or to `"__main__"` in the file that runs as the program.
+pub(super) const NAME: &str = "__name__";
+
+/// The names whose bindings are kept: those that a spelling is made of,
+/// `TYPE_CHECKING` then the two modules that give it, and [`NAME`].
+const NAMES: [&str; 4] = [TYPE_CHECKING, "typing", "typing_extensions", NAME];
 
 /// What a name is bound to in one scope.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -74,9 +89,9 @@ struct Bindings {
     scope: Scope,
     /// What each name of [`NAMES`] is bound to, where a statement read so
     /// far binds it here.
-    bound: [Option<Bound>; 3],
+    bound: [Option<Bound>; NAMES.len()],
     /// Whether the scope declares each name of [`NAMES`] `global`.
-    global: [bool; 3],
+    global: [bool; NAMES.len()],
 }
 
 impl Bindings {
@@ -84,8 +99,8 @@ impl Bindings {
     const fn of(scope: Scope) -> Self {
         Self {
             scope,
-            bound: [None; 3],
-            global: [false; 3],
+            bound: [None; NAMES.len()],
+            global: [false; NAMES.len()],
         }
     }
 }
@@ -109,6 +124,12 @@ impl Default for Spelled {
 /// Returns the place of `name` among [`NAMES`], if it is one of them.
 fn index(name: &str) -> Option<usize> {
     NAMES.iter().position(|known| *known == name)
+}
+
+/// Returns the place of `module` among [`NAMES`], if it is one of the two
+/// modules that give the name `TYPE_CHECKING`.
+fn giver(module: &str) -> Option<usize> {
+    index(module).filter(|at| (1..=2).contains(at))
 }
 
 impl Spelled {
@@ -144,7 +165,7 @@ impl Spelled {
     /// first part is `module`, which the statement binds: `import typing`,
     /// and `import typing.re` too.
     pub(super) fn module(&mut self, module: &str) {
-        if let Some(at) = index(module).filter(|at| *at > 0) {
+        if let Some(at) = giver(module) {
             self.bind(at, Bound::Spelling);
         }
     }
@@ -153,7 +174,7 @@ impl Spelled {
     /// with no `as`, gives the name `TYPE_CHECKING` as one of the two
     /// modules gives it.
     pub(super) fn gives(module: &str, name: &str) -> bool {
-        name == TYPE_CHECKING && index(module).is_some_and(|at| at > 0)
+        name == TYPE_CHECKING && giver(module).is_some()
     }
 
     /// Takes a statement that gives the name, as [`Spelled::gives`] says.
@@ -172,7 +193,8 @@ impl Spelled {
 
     /// Takes a statement at the top that is not read, which may
     /// bind any name: every spelling ends in the module's scope, as if it
-    /// bound `TYPE_CHECKING`, `typing` and `typing_extensions` otherwise.
+    /// bound `TYPE_CHECKING`, `typing` and `typing_extensions` otherwise,
+    /// and so does the module's `__name__`.
     pub(super) fn left_out(&mut self) {
         for name in NAMES {
             self.ends(name);
@@ -226,6 +248,26 @@ impl Spelled {
             }
         }
         false
+    }
+
+    /// Takes a statement that binds [`NAME`] in the module's scope wherever
+    /// it stands: an assignment to, or `del` of, an item of `globals()`
+    /// keyed by the text.
+    pub(super) fn rebinds_module_name(&mut self) {
+        if let (Some(at), Some(module)) = (index(NAME), self.scopes.first_mut())
+            && let Some(slot) = module.bound.get_mut(at)
+        {
+            *slot = Some(Bound::Other);
+        }
+    }
+
+    /// Returns whether the module's scope still holds the name that Python
+    /// gives the module: no statement read so far binds [`NAME`] there.
+    pub(super) fn names_the_module(&self) -> bool {
+        let module = self.scopes.first();
+        index(NAME)
+            .and_then(|at| module?.bound.get(at).copied())
+            .is_some_and(|bound| bound.is_none())
     }
 
     /// Returns whether the name `TYPE_CHECKING`, read here, is the spelling.

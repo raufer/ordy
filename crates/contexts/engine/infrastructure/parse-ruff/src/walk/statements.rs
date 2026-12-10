@@ -362,13 +362,17 @@ impl<'a> Walk<'a> {
 
     /// Reads an `if` statement: each branch in its own guard, and each
     /// `elif` from its own start, which is the place of what its test binds.
+    /// The first branch is kept as a main guard where `within.rs` says.
     fn branches(&mut self, branches: &'a StmtIf) {
         self.loaded(&branches.test);
         self.every(&branches.test);
-        let top = self.within.is_empty();
+        // Whether the module's scope still holds its own `__name__` is read
+        // before the body, which may bind it.
+        let main =
+            self.within.is_empty() && self.spelled.names_the_module() && main_test(&branches.test);
         let guard = self.tested(&branches.test);
         let kept = self.guarded(guard, &branches.body);
-        if let Some(index) = kept.filter(|_| top && main_test(&branches.test)) {
+        if let Some(index) = kept.filter(|_| main) {
             self.found.main_guards.push(index);
         }
         for clause in &branches.elif_else_clauses {

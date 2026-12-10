@@ -266,6 +266,54 @@ fn the_branches_offered_are_the_nearest_to_head_first() {
     assert_eq!(apart, absent(&["main", "dev", "master"]));
 }
 
+/// A branch with several merge bases with `HEAD` is as near as the nearest of them, as git counts each.
+///
+/// Scenario: from the first commit of `main`'s line, a commit `a1` and a line `b1` to `b3` leave; `main`, and so `HEAD`, is moved to a merge of `b3` and `a1`, `refs/remotes/origin/master` to a merge of `a1` and `b3`, whose merge bases with `HEAD` are `a1` and `b3`, and `origin/main` to a child of `b2`; the default branch is asked.
+///
+/// Expected behavior:
+/// - git gives two merge bases of `origin/master` and `HEAD`, and counts two commits from `b3` to `HEAD`, four from `a1`, and three from `b2`, the one merge base of `origin/main`;
+/// - `origin/master` (two, by its nearer merge base) comes before `origin/main` (three), as it would not by the farther.
+#[test]
+fn a_branch_with_several_merge_bases_is_as_near_as_the_nearest() {
+    let (folder, ids) = line("merged-several");
+    let made = |parents: &[&str], message: &str| {
+        let mut words = vec!["commit-tree", "HEAD^{tree}", "-m", message];
+        for parent in parents {
+            words.extend(["-p", parent]);
+        }
+        said(&folder, &words)
+    };
+    let a1 = made(&[&ids[0]], "a1");
+    let b1 = made(&[&ids[0]], "b1");
+    let b2 = made(&[&b1], "b2");
+    let b3 = made(&[&b2], "b3");
+    let head = made(&[&b3, &a1], "head");
+    let master = made(&[&a1, &b3], "master");
+    let main = made(&[&b2], "main");
+    for (reference, commit) in [
+        ("refs/remotes/origin/master", &master),
+        ("refs/remotes/origin/main", &main),
+        ("refs/heads/main", &head),
+    ] {
+        let _ = said(&folder, &["update-ref", reference, commit]);
+    }
+    let counted = |base: &str| said(&folder, &["rev-list", "--count", &format!("{base}..HEAD")]);
+
+    let bases = oracle(&folder, "origin/master", "HEAD").len();
+    let counts = [&b3, &a1, &b2].map(|base| counted(base));
+    let near = Repository::open(folder.path()).and_then(|repository| repository.default_base());
+
+    assert_eq!(bases, 2);
+    assert_eq!(counts, ["2", "4", "3"]);
+    assert_eq!(
+        near,
+        Ok(DefaultBase::Absent {
+            remote: "origin".to_owned(),
+            branches: vec!["origin/master".to_owned(), "origin/main".to_owned()],
+        })
+    );
+}
+
 /// Returns a repository whose `main` records `l1.py` to `l6.py`, a commit each, and whose branch `side` left `main` at its third commit and records `s.py`, `HEAD` at `main`; with the ids of `main`'s six commits, in their order.
 fn line(name: &str) -> (Folder, Vec<String>) {
     let folder = Folder::fresh(room(), name);

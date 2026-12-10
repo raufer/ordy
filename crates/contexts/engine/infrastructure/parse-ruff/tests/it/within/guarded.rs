@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The main guards: the body of an `if` at the module's top level whose
 //! test is, whole, `__name__ == "__main__"`, either way round, the text in
-//! either quote. Each expected answer is read off the source by Python's
-//! own rule: importing a module binds its `__name__` to the module's name,
-//! never `"__main__"`, so that body runs only where the file runs as the
-//! program; and the `elif` and `else` of that `if` run where it is
-//! imported.
+//! either quote, in a module whose own statements have not bound
+//! `__name__` before it. Each expected answer is read off the source by
+//! Python's own rule: importing a module binds its `__name__` to the
+//! module's name, so that body runs only where the file runs as the
+//! program, save where a statement of the module binds `__name__` again
+//! before the test, as Python 3.15.2 runs each form below; and the `elif`
+//! and `else` of that `if` run where it is imported.
 
 use facts::{Facts, Imported};
 
@@ -74,4 +76,95 @@ fn no_other_test_and_no_if_below_the_top_level_is_a_main_guard() {
     let names = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"];
     assert_eq!(guarded(&facts), names.map(|name| (name, false)));
     assert_eq!(facts.main_guards, Vec::<u32>::new());
+}
+
+/// Returns, for the text `before`, then a main guard's `if` that imports
+/// `cli`, then `after`, how many main guards the facts keep and whether
+/// `cli` stands in one.
+fn kept(before: &str, after: &str) -> (usize, bool) {
+    let facts = read(&format!(
+        "{before}if __name__ == \"__main__\":\n    import cli\n{after}"
+    ));
+    let cli = guarded(&facts)
+        .into_iter()
+        .any(|(name, guarded)| name == "cli" && guarded);
+    (facts.main_guards.len(), cli)
+}
+
+/// A module that binds its own `__name__` at its top level before the `if`, by any binding that the text shows, has no main guard there: importing it no longer leaves the name as Python gave it, so the body can run while the module loads.
+///
+/// Scenario: a file holds one binding of `__name__`, then `if __name__ == "__main__":` importing `cli`; the binding is, in turn, a plain assignment, an annotated one, an item of `globals()` assigned, the target of a `for`, `from __main__ import __name__`, `:=`, the target of a `with`, a `def` that declares the name `global` and assigns it, an item of `globals()` among the targets of an unpacking, one augmented, and one deleted.
+///
+/// Expected behavior:
+/// - for each, the facts keep no main guard, and `cli` stands in none.
+#[test]
+fn a_module_that_binds_its_own_name_before_the_if_has_no_main_guard() {
+    let forms = [
+        ("assigned", "__name__ = \"__main__\"\n"),
+        ("annotated", "__name__: str = \"__main__\"\n"),
+        (
+            "an item of globals()",
+            "globals()[\"__name__\"] = \"__main__\"\n",
+        ),
+        (
+            "a for's target",
+            "for __name__ in [\"__main__\"]:\n    pass\n",
+        ),
+        ("imported", "from __main__ import __name__\n"),
+        (":=", "(__name__ := \"__main__\")\n"),
+        ("a with's target", "with opened as __name__:\n    pass\n"),
+        (
+            "global in a def",
+            "def make():\n    global __name__\n    __name__ = \"__main__\"\nmake()\n",
+        ),
+        (
+            "unpacked into globals()",
+            "a, globals()[\"__name__\"] = 1, \"__main__\"\n",
+        ),
+        ("globals() augmented", "globals()[\"__name__\"] += \"\"\n"),
+        ("globals() deleted", "del globals()[\"__name__\"]\n"),
+    ];
+
+    let read = forms.map(|(form, before)| (form, kept(before, "")));
+
+    assert_eq!(read, forms.map(|(form, _)| (form, (0, false))));
+}
+
+/// A binding of a `__name__` other than the module's own, or after the `if`, leaves the main guard: only the module's scope, before the test, binds the name that the test reads.
+///
+/// Scenario: a file holds `if __name__ == "__main__":` importing `cli`, with, in turn, before it: an assignment to `__name__` in a function's body, one in a class's body, an annotation with no value, an item of `globals()` keyed by another text, and an item of a call of `globals` with an argument; then, after the test, an assignment to `__name__` in the guard's own body, and one after the `if`.
+///
+/// Expected behavior:
+/// - for each, the facts keep the one main guard, and `cli` stands in it.
+#[test]
+fn a_binding_of_another_scope_s_name_or_after_the_if_leaves_the_main_guard() {
+    let forms = [
+        (
+            "a function's own",
+            "def make():\n    __name__ = \"__main__\"\nmake()\n",
+            "",
+        ),
+        (
+            "a class's own",
+            "class K:\n    __name__ = \"__main__\"\n",
+            "",
+        ),
+        ("annotated only", "__name__: str\n", ""),
+        (
+            "another item of globals()",
+            "globals()[\"name\"] = \"__main__\"\n",
+            "",
+        ),
+        (
+            "globals() called with an argument",
+            "globals(1)[\"__name__\"] = \"__main__\"\n",
+            "",
+        ),
+        ("the guard's own body", "", "    __name__ = \"__main__\"\n"),
+        ("after the if", "", "__name__ = \"__main__\"\n"),
+    ];
+
+    let read = forms.map(|(form, before, after)| (form, kept(before, after)));
+
+    assert_eq!(read, forms.map(|(form, _, _)| (form, (1, true))));
 }

@@ -39,6 +39,7 @@ fn judged(contract: &Contract) -> Judged {
                 imports: cycle.imports.clone(),
             })
             .collect(),
+        undeclared: contract.undeclared.clone(),
         ignored: contract.ignored,
         warnings: contract.warnings.clone(),
     }

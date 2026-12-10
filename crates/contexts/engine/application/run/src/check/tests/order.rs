@@ -1,10 +1,91 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Which refusal a check gives where several hold: the configuration's, then the history's, then the files not read whole (1.5 of `docs/spec/check.md`).
+//! Which refusal a check gives where several hold: the listing's, then the configuration's, then the history's, then the files not read whole (1.5 of `docs/spec/check.md`).
 
-use ports::{MemoryProjects, MemoryRevisions};
+use std::path::Path;
 
-use super::{commit, engine, history, judged};
-use crate::check::Unjudged;
+use parse_ruff::Ruff;
+use ports::{
+    Entry, MemoryCaches, MemoryProjects, MemoryRevisions, Revision, Token, Tree, TreeError,
+    TreePath, WorkingTrees,
+};
+
+use super::{FOLDER, commit, engine, history, judged};
+use crate::build::Threads;
+use crate::check::{Side, Unjudged};
+use crate::engine::{Asked, Building, Engine, Outside, Unanswered};
+
+/// Gives at every folder a working tree whose entries cannot be listed, and the history that it holds.
+struct Unlisted(MemoryRevisions);
+
+/// A working tree whose folder `.` cannot be read, and so lists no entry.
+struct Closed;
+
+impl Tree for Closed {
+    fn revision(&self) -> Revision {
+        Revision::Working
+    }
+
+    fn entries(&self) -> Result<Vec<Entry>, TreeError> {
+        Err(TreeError::Unreadable {
+            what: "The folder `.`".to_owned(),
+            why: "permission denied".to_owned(),
+        })
+    }
+
+    fn tokens(&self, _: &[TreePath]) -> Result<Vec<Token>, TreeError> {
+        Ok(Vec::new())
+    }
+
+    fn bytes(&self, _: &TreePath) -> Result<Vec<u8>, TreeError> {
+        Ok(Vec::new())
+    }
+}
+
+impl WorkingTrees for Unlisted {
+    type Tree = Closed;
+    type History = MemoryRevisions;
+
+    fn working_tree(&self, _: &Path) -> Result<Closed, TreeError> {
+        Ok(Closed)
+    }
+
+    fn history(&self, _: &Path) -> Result<MemoryRevisions, TreeError> {
+        Ok(self.0.clone())
+    }
+}
+
+/// Where the head's files cannot be listed, the check is refused for that before the history's refusal.
+///
+/// Scenario: the check of `shop` is asked where its working tree's folder `.` cannot be read, in a history whose remote has no default branch.
+///
+/// Expected behavior:
+/// - it is refused as a folder that could not be read, of the head, for `The folder `.`: permission denied`, and not `no_default_base`.
+#[test]
+fn the_listing_refuses_before_the_history() {
+    let undefaulted = MemoryRevisions::new()
+        .with("c1", commit("c1", &[]))
+        .named("HEAD", "c1");
+    let engine = Building::new(Outside {
+        trees: Unlisted(undefaulted),
+        parser: Ruff,
+        projects: MemoryProjects::new(),
+        caches: MemoryCaches::new(),
+        threads: Threads::ONE,
+    });
+
+    let refused = engine.judge(&Asked::at(FOLDER), None);
+
+    assert_eq!(
+        refused,
+        Err(Unjudged::Unanswered {
+            unanswered: Unanswered::Unreadable {
+                folder: FOLDER.to_owned(),
+                why: "The folder `.`: permission denied".to_owned(),
+            },
+            side: Side::Head,
+        })
+    );
+}
 
 /// A change whose head holds a file that it adds and does not read whole.
 const HEAD: [(&str, &str); 3] = [

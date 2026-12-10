@@ -11,9 +11,10 @@ use crate::verdict::{Judgment, Verdict};
 /// What a rule does with its breaches (3.1 of `docs/spec/record.md`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Mode {
-    /// It records them.
+    /// It records them, and refuses nothing.
     Report,
-    /// It refuses those that are new.
+    /// It records them, and refuses the change where 5.1 of
+    /// `docs/spec/check.md` says: a new possible breach refuses nothing.
     Hold,
 }
 

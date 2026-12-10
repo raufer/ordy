@@ -10,7 +10,7 @@ use formats::Outcome;
 use serde_json::json;
 
 use crate::check::command;
-use crate::check::run::failing;
+use crate::check::run::{failing, refusing};
 use crate::{Tree, answer};
 
 /// Returns a check of `file` whose one contract has the verdict `verdict`.
@@ -22,6 +22,7 @@ fn contracted(file: &str, verdict: Verdict) -> Checked {
         verdict,
         pairs: Vec::new(),
         cycles: Vec::new(),
+        undeclared: Vec::new(),
         ignored: 0,
         warnings: Vec::new(),
     };
@@ -220,12 +221,12 @@ fn without_compat_the_check_is_of_the_change_and_each_reading_takes_its_own_opti
     );
 }
 
-/// A native result exits `4` where a held rule has a new breach, certain or possible, or was not judged, and `0` otherwise; a compatible one exits `1` where a contract is not kept; `--exit-zero` turns either to `0`, and a refusal keeps its class.
+/// A native result exits `4` where a held rule has a new certain breach, or was not judged, and `0` otherwise, a new possible breach among them; a compatible one exits `1` where a contract is not kept; `--exit-zero` turns either to `0`, and a refusal keeps its class.
 ///
 /// Scenario: on [`planted`], the leaf is asked `check new`, whose cycle rule has a new certain breach, `check possible`, a new possible one, `check owed`, an owed one alone, and `check unjudged`, a rule not judged; then `check new --exit-zero`, `check --compat broken`, `check --compat broken --exit-zero`, and `check nope --exit-zero`, refused.
 ///
 /// Expected behavior:
-/// - `new`, `possible` and `unjudged` exit `4`, and `owed` `0`;
+/// - `new` and `unjudged` exit `4`, and `possible` and `owed` `0`;
 /// - with `--exit-zero`, `new` exits `0`, and the line carries `exit_zero`;
 /// - the broken contracts exit `1`, and `0` with `--exit-zero`;
 /// - the refusal exits `3`, the class of `unknown_folder`, with `--exit-zero` too.
@@ -261,7 +262,7 @@ fn a_result_exits_as_its_reading_says_and_exit_zero_turns_it_to_zero() {
         exits,
         [
             (4, None),
-            (4, None),
+            (0, None),
             (0, None),
             (4, None),
             (0, zero.clone()),
@@ -292,4 +293,32 @@ fn a_result_fails_only_where_a_contract_is_not_kept_or_an_id_is_given_twice() {
     let failed = results.map(|result| failing(&result));
 
     assert_eq!(failed, [false, true, true, true, false]);
+}
+
+/// A rule refuses the change only in the mode `hold`, and there only by a new certain breach or by not being judged: a new possible breach is recorded and refuses nothing (3.1 of `docs/spec/record.md`, 5.1 of `docs/spec/check.md`).
+///
+/// Scenario: six records of one rule each: in `report`, with a new certain breach, and not judged; in `hold`, with a new possible breach alone, with a new certain one, not judged, and with an owed certain one alone.
+///
+/// Expected behavior:
+/// - the two in `report` refuse nothing;
+/// - in `hold`, the new certain breach and the rule not judged refuse the change, and the new possible breach and the owed one do not.
+#[test]
+fn a_rule_refuses_the_change_only_in_hold_by_a_new_certain_breach_or_not_being_judged() {
+    let record = |mode: &str, verdict: &str, new: (u64, u64), owed: (u64, u64)| {
+        let split =
+            |(certain, possible): (u64, u64)| json!({ "certain": certain, "possible": possible });
+        json!({ "rules": [{ "mode": mode, "verdict": verdict, "new": split(new), "owed": split(owed) }] })
+    };
+    let records = [
+        record("report", "broken", (1, 0), (0, 0)),
+        record("report", "not_judged", (0, 0), (0, 0)),
+        record("hold", "possibly_broken", (0, 1), (0, 0)),
+        record("hold", "broken", (1, 0), (0, 0)),
+        record("hold", "not_judged", (0, 0), (0, 0)),
+        record("hold", "broken", (0, 0), (1, 0)),
+    ];
+
+    let refused = records.map(|record| refusing(&record));
+
+    assert_eq!(refused, [false, false, false, true, true, false]);
 }

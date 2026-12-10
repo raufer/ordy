@@ -72,7 +72,7 @@ A stable surface is promised from the first release that is no alpha on, and a b
 | `ordy reach` | the command that lists what a set of files can load, each member with its certainty | `crates/faces/cli/tests/it/goldens/questions/json/reach*.json` | preview |
 | `ordy dependents` | the command that lists what can load a set of files, each member with its certainty | `crates/faces/cli/tests/it/goldens/questions/json/dependents*.json` | preview |
 | `decision.v0` | the record of what a run answers of one change: the test files that it owes, each with why it is owed, or every test | `crates/formats/schemas/decision.v0.json` | preview |
-| `compatible.v0` | what `ordy check --compat` returns: each of import-linter's contracts with its verdict, its ignored imports and the pairs of modules that break it, with their chains | `crates/formats/schemas/compatible.v0.json` | preview |
+| `compatible.v0` | what `ordy check --compat` returns: each of import-linter's contracts with its verdict and why, its ignored imports, its warnings, the pairs of modules that break it with their chains, the nominated imports of an `acyclic_siblings` contract, and the undeclared modules of an exhaustive one; the counts of each verdict, and the ids given twice | `crates/formats/schemas/compatible.v0.json` | preview |
 | `ordy check` | the command that checks a change in its native reading, as [`spec/check.md`](spec/check.md) states, and a repository's import-linter contracts in the compatible reading, which its switch `--compat` chooses, as import-linter 2.15 judges them | `crates/faces/cli/tests/it/goldens/check/json/*.json` | preview |
 
 A change names the surfaces it touches by the names in the first column. A command's surface is named `ordy` and the command's path, a format's by its name and its version, and the Python package's by the statement that brings it. Every command that `ordy describe` lists has its row. `tools/xtask/surfaces.toml` holds this table as data.
@@ -231,12 +231,12 @@ The command then gathers the waiting files into the version's release entry, `re
 
 Parts of this page describe what the tools do not do yet:
 
-- ordy holds no rule, with configuration or with none, reports no finding and selects no test; it reads no document that an adopter writes and writes no record: what this page says of them binds from the release that brings each;
+- ordy holds two rules with no configuration, the default rules of 3.1 of [`spec/check.md`](spec/check.md), and `ordy check` reports their findings in its record; it holds no rule that an adopter declares, and selects no test. Of the documents that an adopter writes, it reads import-linter's contracts with `--compat`, and a configuration, whose every key it refuses (3.5 there): what this page says of declared rules, of an adopter's documents and keys and of the default selection binds from the release that brings each;
 - no committed file states the class that a command exits with: the registry's data states the seven classes, and the tests and review hold which one a command gives;
 - the Python package states its version and nothing else, and has no plugin: what this page says of its hooks binds from the release that brings them;
-- the program takes no `--preview`: no behaviour is in preview, and each of the ten surfaces that are, `record.v0`, `import ordy`, `profile.v0`, `ordy profile`, `chain.v0`, `set.v0`, `ordy why`, `ordy reach`, `ordy dependents` and `decision.v0`, is so as a whole;
+- the program takes no `--preview`: no behaviour is in preview, and each of the twelve surfaces that are, `record.v0`, `import ordy`, `profile.v0`, `ordy profile`, `chain.v0`, `set.v0`, `ordy why`, `ordy reach`, `ordy dependents`, `decision.v0`, `compatible.v0` and `ordy check`, is so as a whole;
 - nothing is deprecated, and no command writes a warning of removal;
-- ordy reads no configuration, and so no `required-version`;
+- ordy knows no key of a configuration, and so no `required-version`;
 - each format has one version, and no option offers another;
 - nothing yet holds that today's output still reads under the last release's schema, so a field removed with `breaks = false` passes; that check is planned, to fail a field that is removed or renamed, and this page promises nothing of it;
 - the Python package's tests run on one version of CPython, not on each that is supported;

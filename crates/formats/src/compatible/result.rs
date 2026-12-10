@@ -42,6 +42,9 @@ pub struct Judged {
     pub pairs: Vec<Pair>,
     /// The imports nominated to break a cycle among a package's children.
     pub cycles: Vec<Cycle>,
+    /// The children of an exhaustive contract's containers that no layer
+    /// declares, in the order of their names.
+    pub undeclared: Vec<String>,
     /// How many imports its ignored imports left out.
     pub ignored: usize,
     /// Its warnings, each a sentence.
@@ -53,7 +56,7 @@ pub struct Judged {
 pub enum Judgment {
     /// No pair breaks it.
     Kept,
-    /// A pair breaks it.
+    /// A pair breaks it, or a child that no layer declares.
     Broken,
     /// It was not judged, for the reason given.
     NotJudged(String),
@@ -175,6 +178,7 @@ impl Judged {
             })
             .collect();
         fields.insert("cycles".to_owned(), Value::Array(cycles));
+        fields.insert("undeclared".to_owned(), json!(self.undeclared));
         Value::Object(fields)
     }
 }

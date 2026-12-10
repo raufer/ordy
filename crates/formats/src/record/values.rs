@@ -4,9 +4,9 @@
 /// What a rule does with its breaches.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Mode {
-    /// The rule records its breaches.
+    /// The rule records its breaches, and refuses nothing.
     Report,
-    /// The rule refuses its breaches that are new.
+    /// The rule records its breaches, and refuses the change where 5.1 of `docs/spec/check.md` says: a new possible breach refuses nothing.
     Hold,
 }
 

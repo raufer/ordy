@@ -214,13 +214,14 @@ fn a_later_release_is_the_next_minor_when_a_file_breaks_and_else_the_next_patch(
 
 /// An alpha is the first of the release that the command would make, or the one after the newest alpha of that release among the entries.
 ///
-/// Scenario: with no entry and the program at `0.1.0`, an alpha gathers one file that does not break. With the entry of `0.1.0-alpha.1` and the program there, an alpha gathers one file that breaks. With the entries of `0.1.0` and of `0.2.0-alpha.1` and `0.2.0-alpha.2`, the program at the second alpha, an alpha gathers one file that does not break. With the entry of `0.1.0` and the program there, an alpha gathers one file that does not break, then one that breaks.
+/// Scenario: with no entry and the program at `0.1.0`, an alpha gathers one file that does not break. With the entry of `0.1.0-alpha.1` and the program there, an alpha gathers one file that breaks. With the entries of `0.1.0` and of `0.2.0-alpha.1` and `0.2.0-alpha.2`, the program at the second alpha, an alpha gathers one file that does not break. With the entry of `0.1.0` and the program there, an alpha gathers one file that does not break, then one that breaks. With the entries of `0.1.0-alpha.1`, `0.1.0-alpha.2` and `0.1.0`, the program at `0.1.0`, an alpha gathers one file that does not break.
 ///
 /// Expected behavior:
 /// - the first is `0.1.0-alpha.1`: the first alpha of the release that the manifest states;
 /// - the second is `0.1.0-alpha.2`: after an alpha of a minor, a break still leads to that minor;
 /// - the third is `0.2.0-alpha.3`;
-/// - the fourth is `0.1.1-alpha.1` and the fifth `0.2.0-alpha.1`: an alpha of the next patch, and of the next minor when a file breaks.
+/// - the fourth is `0.1.1-alpha.1` and the fifth `0.2.0-alpha.1`: an alpha of the next patch, and of the next minor when a file breaks;
+/// - the sixth is `0.1.1-alpha.1`: the alphas of another release are not counted.
 #[test]
 fn an_alpha_is_the_first_of_its_release_or_the_one_after_the_newest_alpha_of_it() {
     let one = [change("a")];
@@ -229,6 +230,11 @@ fn an_alpha_is_the_first_of_its_release_or_the_one_after_the_newest_alpha_of_it(
         entry(at(1, 0)),
         entry(alpha_of(2, 0, 1)),
         entry(alpha_of(2, 0, 2)),
+    ];
+    let released = [
+        entry(alpha_of(1, 0, 1)),
+        entry(alpha_of(1, 0, 2)),
+        entry(at(1, 0)),
     ];
 
     assert_eq!(
@@ -255,6 +261,10 @@ fn an_alpha_is_the_first_of_its_release_or_the_one_after_the_newest_alpha_of_it(
     assert_eq!(
         version(&alpha(), program(at(1, 0)), &[entry(at(1, 0))], &breaks),
         Ok(alpha_of(2, 0, 1))
+    );
+    assert_eq!(
+        version(&alpha(), program(at(1, 0)), &released, &one),
+        Ok(alpha_of(1, 1, 1))
     );
 }
 

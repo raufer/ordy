@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use facts::Raised;
 
@@ -14,6 +14,7 @@ use super::lookup::{Lookup, Stands};
 use super::makes::Makes;
 use super::names::{KEYWORDS, Named};
 use super::order::Group;
+use super::pytest;
 use super::statement::{Asked, Reader, Statement, asked};
 use super::sure::{Asking, Sure, may_make};
 use super::table::{Asker, given};
@@ -30,7 +31,7 @@ use crate::stdlib::{NAMES, READ};
 /// keeps under it is never read for what another linking gives. The pin
 /// of `tests/it/link/pinned.rs` fails where what they give over its inputs
 /// moves and this number does not.
-pub const LINKER: u32 = 4;
+pub const LINKER: u32 = 5;
 
 /// What linking reads that no codebase gives, each list whole and in its
 /// order, so that the pin beside [`LINKER`] holds them: the names of the
@@ -86,7 +87,11 @@ fn same(first: &Written<'_>, second: &Written<'_>) -> bool {
 /// edge by an import statement to each file that one of those orders
 /// names, an edge by a parent package to each file that one loads on the
 /// way, an edge into an external package, or a missing import, each with
-/// the line on which its statement starts, as the file's facts place it.
+/// the line on which its statement starts, as the file's facts place it;
+/// and the edges of pytest's loading, each certain, at import and with no
+/// line: from each file to each conftest whose folder holds it, and from
+/// a test module or a conftest to the `__init__.py` of each folder whose
+/// package pytest loads on the way to it.
 /// Each edge has the hop word of where its statement stands, read under
 /// the codebase's lazy mode, and is certain where every such order loads
 /// its file, and is sure of it: the edge of `from a.b import c` to the
@@ -188,6 +193,8 @@ pub fn link(codebase: &Codebase<'_>) -> Result<Builder, Twice> {
     }
     linking.bear(&mut builder);
     linking.edges(&mut builder);
+    let paths: BTreeSet<&str> = codebase.files.iter().map(|file| file.path).collect();
+    pytest::give(&paths, &mut builder);
     Ok(builder)
 }
 

@@ -10,7 +10,7 @@ use ordy_graph::{
 };
 
 /// Every line of the census: what linking reads, then what it gives.
-pub(crate) const CENSUS: [&str; 71] = [
+pub(crate) const CENSUS: [&str; 73] = [
     "a package's file",
     "a module",
     "a source file",
@@ -71,6 +71,8 @@ pub(crate) const CENSUS: [&str; 71] = [
     "an edge possible later",
     "an edge possible for types",
     "an edge to a parent package",
+    "an edge to a parent package that no statement gives",
+    "an edge to a conftest",
     "an edge into an external package",
     "a missing import",
     "a missing import caught",
@@ -252,14 +254,23 @@ fn found(codebase: &Codebase<'_>, lines: &mut BTreeSet<&'static str>) {
 /// Returns the lines of what linking gives: each edge's manner and its
 /// mechanism, what a statement names outside the codebase, what each
 /// dotted name gives and the names that several files bear. Linking gives
-/// every edge with its statement's line, and a frozen graph lists only the
-/// names that give something, so neither an edge with no line nor a name
-/// that gives nothing is a line.
+/// every edge but those of pytest's loading with its statement's line, so
+/// an edge with no line is a line of an edge to a parent package alone;
+/// and a frozen graph lists only the names that give something, so a name
+/// that gives nothing is no line.
 fn given(builder: &Builder, graph: &Graph<'_, Head>, lines: &mut BTreeSet<&'static str>) {
     for file in graph.files() {
         for edge in graph.edges_from(file) {
-            if graph.label(edge.mechanism) == Some(ordy_graph::PARENT_PACKAGE) {
-                lines.insert("an edge to a parent package");
+            let label = graph.label(edge.mechanism);
+            if label == Some(ordy_graph::PARENT_PACKAGE) {
+                lines.insert(if graph.line(edge).is_none() {
+                    "an edge to a parent package that no statement gives"
+                } else {
+                    "an edge to a parent package"
+                });
+            }
+            if label == Some(ordy_graph::CONFTEST) {
+                lines.insert("an edge to a conftest");
             }
             lines.insert(match (edge.certainty, edge.loads) {
                 (Certainty::Certain, Loads::AtImport) => "an edge certain at import",

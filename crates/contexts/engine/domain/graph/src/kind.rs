@@ -34,13 +34,13 @@ impl Kind {
 }
 
 /// The name of the file that pytest reads for the tests of its folder.
-const CONFTEST: &str = "conftest.py";
+pub(crate) const CONFTEST: &str = "conftest.py";
 
 /// What the name of a test file may begin with.
-const PREFIX: &str = "test_";
+pub(crate) const PREFIX: &str = "test_";
 
 /// What the name of a test file may end with.
-const SUFFIX: &str = "_test.py";
+pub(crate) const SUFFIX: &str = "_test.py";
 
 /// The name of a folder whose files are kept with the tests.
 const TESTS: &str = "tests";

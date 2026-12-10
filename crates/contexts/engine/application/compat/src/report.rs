@@ -8,7 +8,7 @@ use crate::nominate::Nominated;
 pub enum Verdict {
     /// No pair breaks it: `KEPT`.
     Kept,
-    /// Some pair does: `BROKEN`.
+    /// Some pair does, or an undeclared child: `BROKEN`.
     Broken,
     /// It is not judged, with why: never kept.
     NotJudged(String),
@@ -45,6 +45,10 @@ pub struct Checked {
     /// For an `acyclic_siblings` contract, the imports nominated to break
     /// its cycles, by package, importer and imported, in order.
     pub cycles: Vec<Nominated>,
+    /// For an exhaustive `layers` contract, each child of its containers
+    /// that no layer declares, in the order of their names; for any other,
+    /// none.
+    pub undeclared: Vec<String>,
     /// How many imports, module to module, its ignored imports leave out.
     pub ignored: usize,
     /// Its warnings, each a line.

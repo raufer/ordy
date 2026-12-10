@@ -1,0 +1,332 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Exhaustive `layers` contracts: the modules one part below a container that no layer declares, and the order of their refusals.
+# Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
+
+case exhaustive-children-of-each-kind
+path .
+file pkg/__init__.py
+file pkg/high.py
+| from pkg import low
+file pkg/low.py
+file pkg/extra.py
+file pkg/jobs/__init__.py
+file pkg/jobs/run.py
+file pkg/loose/thing.py
+file pkg/my-file.py
+file pkg/two.dots.py
+file pkg/.hidden.py
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:children]
+| name = children
+| type = layers
+| layers =
+|     high
+|     low
+| containers =
+|     pkg
+| exhaustive = True
+contract children broken
+undeclared pkg.extra
+undeclared pkg.jobs
+undeclared pkg.my-file
+ignored 0
+end
+
+case exhaustive-ignores
+path .
+file pkg/__init__.py
+file pkg/high.py
+| from pkg import low
+file pkg/low.py
+file pkg/extra.py
+file pkg/jobs/__init__.py
+file pkg/jobs/run.py
+file pkg/loose/thing.py
+file pkg/my-file.py
+file pkg/two.dots.py
+file pkg/.hidden.py
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:ignored]
+| name = ignored
+| type = layers
+| layers =
+|     high
+|     low
+| containers =
+|     pkg
+| exhaustive = True
+| exhaustive_ignores =
+|     extra
+|     jobs
+|     my-file
+|
+| [importlinter:contract:dotted-ignore]
+| name = dotted-ignore
+| type = layers
+| layers =
+|     high
+|     low
+| containers =
+|     pkg
+| exhaustive = True
+| exhaustive_ignores =
+|     pkg.extra
+|     jobs
+|     my-file
+|
+| [importlinter:contract:one-ignore]
+| name = one-ignore
+| type = layers
+| layers =
+|     high
+|     low
+| containers =
+|     pkg
+| exhaustive = True
+| exhaustive_ignores = extra
+|
+| [importlinter:contract:not-exhaustive]
+| name = not-exhaustive
+| type = layers
+| layers =
+|     high
+|     low
+| containers =
+|     pkg
+| exhaustive_ignores =
+|     extra
+contract ignored kept
+ignored 0
+contract dotted-ignore broken
+undeclared pkg.extra
+ignored 0
+contract one-ignore broken
+undeclared pkg.jobs
+undeclared pkg.my-file
+ignored 0
+contract not-exhaustive kept
+ignored 0
+end
+
+case exhaustive-wildcard-containers
+path .
+file app/__init__.py
+file app/a/__init__.py
+file app/a/api.py
+file app/a/core.py
+| from app.a import api
+file app/b/__init__.py
+file app/b/core.py
+file app/b/util.py
+file .importlinter
+| [importlinter]
+| root_package = app
+|
+| [importlinter:contract:nested]
+| name = nested
+| type = layers
+| layers =
+|     (api)
+|     core
+| containers =
+|     app.*
+| exhaustive = True
+contract nested broken
+pair app.a.core app.a.api 1
+undeclared app.b.util
+ignored 0
+end
+
+case exhaustive-dotted-layer
+path .
+file pkg/__init__.py
+file pkg/a/__init__.py
+file pkg/a/b.py
+file pkg/c.py
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:dotted]
+| name = dotted
+| type = layers
+| layers =
+|     a.b
+|     c
+| containers =
+|     pkg
+| exhaustive = True
+contract dotted broken
+undeclared pkg.a
+ignored 0
+end
+
+case exhaustive-container-not-in-the-graph
+path .
+file pkg/__init__.py
+file pkg/a.py
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:gone]
+| name = gone
+| type = layers
+| layers =
+|     (x)
+|     (y)
+| containers =
+|     pkg.gone
+| exhaustive = True
+|
+| [importlinter:contract:gone-and-twice]
+| name = gone-and-twice
+| type = layers
+| layers =
+|     (x)
+|     (x)
+| containers =
+|     pkg.gone
+| exhaustive = True
+|
+| [importlinter:contract:twice]
+| name = twice
+| type = layers
+| layers =
+|     (x)
+|     (x)
+| containers =
+|     pkg.gone
+|
+| [importlinter:contract:missing-before-gone]
+| name = missing-before-gone
+| type = layers
+| layers =
+|     x
+|     (y)
+| containers =
+|     pkg.gone
+| exhaustive = True
+contract gone not_judged
+why "pkg.gone" not present in the graph.
+contract gone-and-twice not_judged
+why "pkg.gone" not present in the graph.
+contract twice not_judged
+why Modules can only belong to one layer, but the following appear in more than one: 'x'.
+contract missing-before-gone not_judged
+why Missing layer in container 'pkg.gone': module pkg.gone.x does not exist.
+end
+
+case exhaustive-in-a-namespace-root
+path .
+file ns/a.py
+file ns/b.py
+file ns/loose/x.py
+file ns/sub/__init__.py
+file .importlinter
+| [importlinter]
+| root_package = ns
+|
+| [importlinter:contract:namespace]
+| name = namespace
+| type = layers
+| layers =
+|     a
+|     b
+| containers =
+|     ns
+| exhaustive = True
+contract namespace broken
+undeclared ns.loose
+undeclared ns.sub
+ignored 0
+end
+
+case exhaustive-with-no-container
+path .
+file pkg/__init__.py
+file pkg/high.py
+file pkg/low.py
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:alone]
+| name = alone
+| type = layers
+| layers =
+|     pkg.high
+|     pkg.low
+| exhaustive = True
+|
+| [importlinter:contract:loud]
+| name = loud
+| type = layers
+| layers =
+|     pkg.high
+|     pkg.low
+| exhaustive = True
+| unmatched_ignore_imports_alerting = loud
+contract alone not_judged
+why The exhaustive option is not supported for contracts without containers.
+contract loud not_judged
+why Invalid value 'loud': expected 'none', 'warn' or 'error'.
+end
+
+case exhaustive-in-a-pyproject
+path .
+file pkg/__init__.py
+file pkg/high.py
+file pkg/low.py
+file pkg/extra.py
+file pkg/misc.py
+file pyproject.toml
+| [tool.importlinter]
+| root_package = "pkg"
+|
+| [[tool.importlinter.contracts]]
+| id = "toml"
+| name = "toml"
+| type = "layers"
+| layers = ["high", "low"]
+| containers = ["pkg"]
+| exhaustive = true
+| exhaustive_ignores = ["extra"]
+contract toml broken
+undeclared pkg.misc
+ignored 0
+end
+
+case exhaustive-child-that-git-ignores
+path .
+file pkg/__init__.py
+file pkg/high.py
+file pkg/low.py
+file pkg/generated.py
+file .gitignore
+| pkg/generated.py
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:ignored-file]
+| name = ignored-file
+| type = layers
+| layers =
+|     high
+|     low
+| containers =
+|     pkg
+| exhaustive = True
+contract ignored-file broken
+undeclared pkg.generated
+ignored 0
+differs kept
+because git ignores `pkg/generated.py`, so the working tree that the program reads does not list it, and it is no module (3.5 of `docs/spec/compat.md`)
+end

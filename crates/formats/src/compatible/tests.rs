@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What `check` returns in the compatible reading, as a reader sees it: the counts of each verdict, `why` only where a contract is not judged, import-linter's exit, and every result valid against its committed schema.
+//! What `check` returns in the compatible reading, as a reader sees it: the counts of each verdict, `why` only where a contract is not judged, the children that an exhaustive contract leaves undeclared, import-linter's exit, and every result valid against its committed schema.
 
 use serde_json::{Value, json};
 
@@ -20,6 +20,7 @@ fn judged(id: &str, kind: &str, verdict: Judgment) -> Judged {
         verdict,
         pairs: Vec::new(),
         cycles: Vec::new(),
+        undeclared: Vec::new(),
         ignored: 0,
         warnings: Vec::new(),
     }
@@ -40,12 +41,13 @@ fn checked(judged: Vec<Judged>, twice: &[&str]) -> Compatible {
 
 /// A result counts each verdict, carries `why` only for a contract that is not judged, and meets its schema.
 ///
-/// Scenario: a result of three contracts: `layers` kept, having left out one import; `forbidden` broken by one pair with one chain of three modules; and a custom one not judged; then the same with one `acyclic_siblings` contract broken by a nominated import between two children.
+/// Scenario: a result of three contracts: `layers` kept, having left out one import; `forbidden` broken by one pair with one chain of three modules; and a custom one not judged; then one of an `acyclic_siblings` contract broken by a nominated import between two children and an exhaustive `layers` contract broken by two children that no layer declares.
 ///
 /// Expected behavior:
 /// - the first counts one kept, one broken and one not judged, under `kept`, `broken` and `not_judged`;
 /// - only the contract not judged carries `why`, and the broken one carries its pair and its chain;
-/// - the second's contract carries its package, its two children and its one import;
+/// - each contract of the first carries `undeclared`, empty;
+/// - the second's first contract carries its package, its two children and its one import, and its second its two undeclared children in order;
 /// - each meets the committed schema.
 #[test]
 fn a_result_counts_each_verdict_and_says_why_only_where_a_contract_is_not_judged() {
@@ -74,7 +76,9 @@ fn a_result_counts_each_verdict_and_says_why_only_where_a_contract_is_not_judged
         imported: "shop.web".to_owned(),
         imports: vec![("shop.db.rows".to_owned(), "shop.web.views".to_owned())],
     });
-    let one = checked(vec![cycle], &[]).value();
+    let mut exhaustive = judged("exhaustive", "layers", Judgment::Broken);
+    exhaustive.undeclared = vec!["shop.extra".to_owned(), "shop.misc".to_owned()];
+    let one = checked(vec![cycle, exhaustive], &[]).value();
 
     let counts = [&three["kept"], &three["broken"], &three["not_judged"]];
     assert_eq!(counts, [&json!(1), &json!(1), &json!(1)]);
@@ -85,6 +89,13 @@ fn a_result_counts_each_verdict_and_says_why_only_where_a_contract_is_not_judged
         .map(|contract| contract.get("why").is_some())
         .collect();
     assert_eq!(whys, [false, false, true]);
+    let undeclared: Vec<&Value> = three["contracts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|contract| &contract["undeclared"])
+        .collect();
+    assert_eq!(undeclared, [&json!([]), &json!([]), &json!([])]);
     assert_eq!(
         three["contracts"][1]["pairs"][0]["chains"][0],
         json!(["shop.web", "shop.core", "shop.db"])
@@ -97,6 +108,10 @@ fn a_result_counts_each_verdict_and_says_why_only_where_a_contract_is_not_judged
             "imported": "shop.web",
             "imports": [["shop.db.rows", "shop.web.views"]],
         })
+    );
+    assert_eq!(
+        one["contracts"][1]["undeclared"],
+        json!(["shop.extra", "shop.misc"])
     );
     assert!(valid(&three));
     assert!(valid(&one));
@@ -115,7 +130,7 @@ fn a_check_is_kept_only_where_every_contract_is_kept_and_no_id_is_given_twice() 
     let not_judged = judged(
         "one",
         "layers",
-        Judgment::NotJudged("it is exhaustive".to_owned()),
+        Judgment::NotJudged("its type is no type of import-linter's own".to_owned()),
     );
     let broken = judged("one", "forbidden", Judgment::Broken);
 

@@ -22,6 +22,7 @@ fn contracted(file: &str, verdict: Verdict) -> Checked {
         verdict,
         pairs: Vec::new(),
         cycles: Vec::new(),
+        undeclared: Vec::new(),
         ignored: 0,
         warnings: Vec::new(),
     };
@@ -220,12 +221,12 @@ fn without_compat_the_check_is_of_the_change_and_each_reading_takes_its_own_opti
     );
 }
 
-/// A native result exits `4` where a held rule has a new breach, certain or possible, or was not judged, and `0` otherwise; a compatible one exits `1` where a contract is not kept; `--exit-zero` turns either to `0`, and a refusal keeps its class.
+/// A native result exits `4` where a held rule has a new certain breach, or was not judged, and `0` otherwise, a new possible breach among them; a compatible one exits `1` where a contract is not kept; `--exit-zero` turns either to `0`, and a refusal keeps its class.
 ///
 /// Scenario: on [`planted`], the leaf is asked `check new`, whose cycle rule has a new certain breach, `check possible`, a new possible one, `check owed`, an owed one alone, and `check unjudged`, a rule not judged; then `check new --exit-zero`, `check --compat broken`, `check --compat broken --exit-zero`, and `check nope --exit-zero`, refused.
 ///
 /// Expected behavior:
-/// - `new`, `possible` and `unjudged` exit `4`, and `owed` `0`;
+/// - `new` and `unjudged` exit `4`, and `possible` and `owed` `0`;
 /// - with `--exit-zero`, `new` exits `0`, and the line carries `exit_zero`;
 /// - the broken contracts exit `1`, and `0` with `--exit-zero`;
 /// - the refusal exits `3`, the class of `unknown_folder`, with `--exit-zero` too.
@@ -261,7 +262,7 @@ fn a_result_exits_as_its_reading_says_and_exit_zero_turns_it_to_zero() {
         exits,
         [
             (4, None),
-            (4, None),
+            (0, None),
             (0, None),
             (4, None),
             (0, zero.clone()),

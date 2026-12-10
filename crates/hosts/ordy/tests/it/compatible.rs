@@ -8,8 +8,8 @@
 //! ends with no line feed; then `refused` and 2.15's words, or each
 //! contract: `contract`, its id and its verdict, `why` where it was not
 //! judged, each `pair` with its importer, its imported and the length of
-//! its shortest chain, each `cycle`, `ignored`, and `differs` with the
-//! program's verdict and `because`; and `end`.
+//! its shortest chain, each `cycle`, each `undeclared` module, `ignored`,
+//! and `differs` with the program's verdict and `because`; and `end`.
 
 use std::path::Path;
 
@@ -19,7 +19,7 @@ use crate::lines::git;
 use crate::profile::{fresh, ran};
 
 /// The recorded cases, each file with its name.
-const TREES: [(&str, &str); 8] = [
+const TREES: [(&str, &str); 9] = [
     ("names", include_str!("trees/names.cases")),
     ("portions", include_str!("trees/portions.cases")),
     ("folders", include_str!("trees/folders.cases")),
@@ -28,6 +28,7 @@ const TREES: [(&str, &str); 8] = [
     ("cuts", include_str!("trees/cuts.cases")),
     ("missing", include_str!("trees/missing.cases")),
     ("chains", include_str!("trees/chains.cases")),
+    ("exhaustive", include_str!("trees/exhaustive.cases")),
 ];
 
 /// One contract's answer, as a case records it.
@@ -43,6 +44,8 @@ struct Answer {
     pairs: Vec<String>,
     /// Each nominated import: its package, its importer, its imported and how many module imports it holds.
     cycles: Vec<String>,
+    /// Each module that it leaves undeclared, in the order of their names.
+    undeclared: Vec<String>,
     /// How many imports its ignored imports left out.
     ignored: u64,
     /// The program's own verdict, where it differs from 2.15's.
@@ -98,6 +101,7 @@ fn cases(text: &str) -> Vec<Case> {
             ("why", Some(contract)) => contract.why = Some(rest.to_owned()),
             ("pair", Some(contract)) => contract.pairs.push(rest.to_owned()),
             ("cycle", Some(contract)) => contract.cycles.push(rest.to_owned()),
+            ("undeclared", Some(contract)) => contract.undeclared.push(rest.to_owned()),
             ("ignored", Some(contract)) => contract.ignored = rest.parse().unwrap_or(u64::MAX),
             ("differs", Some(contract)) => contract.differs = Some(rest.to_owned()),
             ("end", _) => cases.push(std::mem::take(&mut case)),
@@ -153,8 +157,31 @@ struct Judged {
     pairs: Vec<String>,
     /// Each nominated import, its package, its importer, its imported and how many imports it stands for, one space apart, in the program's order.
     cycles: Vec<String>,
+    /// Each module that it leaves undeclared, in the program's order.
+    undeclared: Vec<String>,
     /// How many of its imports it ignored.
     ignored: Option<u64>,
+}
+
+/// Returns how the program's refusal or result, `outcome`, differs from 2.15's where either refused, 2.15 with the words `refused`: none where both refused and the program's `why` opens 2.15's words, which it may cut.
+fn refused_differences(outcome: &Outcome, refused: Option<&str>) -> Vec<String> {
+    match (outcome, refused) {
+        (Outcome::Refusal { refusal, .. }, Some(words)) => {
+            let why = refusal.details().get("why").and_then(|why| why.as_str());
+            let said = why.map(|why| why.trim_end_matches('…'));
+            match said {
+                Some(said) if !said.is_empty() && words.starts_with(said) => Vec::new(),
+                _ => vec![format!("refused {why:?}, and 2.15 refused `{words}`")],
+            }
+        }
+        (Outcome::Refusal { refusal, .. }, None) => {
+            vec![format!("refused `{}`, and 2.15 judged", refusal.reason())]
+        }
+        (Outcome::Result { .. }, Some(words)) => {
+            vec![format!("judged, and 2.15 refused `{words}`")]
+        }
+        (Outcome::Result { .. }, None) => Vec::new(),
+    }
 }
 
 /// Returns how the program's answer, `printed`, differs from `case`'s record, each difference a line; none where it answers as recorded.
@@ -163,21 +190,8 @@ fn differences(case: &Case, printed: &str) -> Vec<String> {
         return vec![format!("no line: {printed}")];
     };
     let result = match (output.outcome(), &case.refused) {
-        (Outcome::Refusal { refusal, .. }, Some(words)) => {
-            let why = refusal.details().get("why").and_then(|why| why.as_str());
-            let said = why.map(|why| why.trim_end_matches('…'));
-            return match said {
-                Some(said) if !said.is_empty() && words.starts_with(said) => Vec::new(),
-                _ => vec![format!("refused {why:?}, and 2.15 refused `{words}`")],
-            };
-        }
-        (Outcome::Refusal { refusal, .. }, None) => {
-            return vec![format!("refused `{}`, and 2.15 judged", refusal.reason())];
-        }
-        (Outcome::Result { .. }, Some(words)) => {
-            return vec![format!("judged, and 2.15 refused `{words}`")];
-        }
         (Outcome::Result { result, .. }, None) => result,
+        (outcome, refused) => return refused_differences(outcome, refused.as_deref()),
     };
     let contracts = result["contracts"].as_array();
     let judged: Vec<Judged> = contracts
@@ -216,11 +230,16 @@ fn differences(case: &Case, printed: &str) -> Vec<String> {
                     )
                 })
                 .collect();
+            let undeclared = items("undeclared")
+                .iter()
+                .map(|module| module.as_str().unwrap_or_default().to_owned())
+                .collect();
             Judged {
                 verdict: text("verdict"),
                 why: text("why"),
                 pairs,
                 cycles,
+                undeclared,
                 ignored: contract["ignored"].as_u64(),
             }
         })
@@ -256,25 +275,32 @@ fn compared_with(answer: &Answer, judged: &Judged) -> Option<String> {
     recorded.sort();
     let same = judged.pairs == recorded
         && judged.cycles == answer.cycles
+        && judged.undeclared == answer.undeclared
         && judged.ignored == Some(answer.ignored);
     (!same).then(|| {
         format!(
-            "{id}: {:?} {:?} {:?}, and 2.15 said {recorded:?} {:?} {}",
-            judged.pairs, judged.cycles, judged.ignored, answer.cycles, answer.ignored
+            "{id}: {:?} {:?} {:?} {:?}, and 2.15 said {recorded:?} {:?} {:?} {}",
+            judged.pairs,
+            judged.cycles,
+            judged.undeclared,
+            judged.ignored,
+            answer.cycles,
+            answer.undeclared,
+            answer.ignored
         )
     })
 }
 
 /// Every recorded tree is answered as import-linter 2.15 answered it on grimp 3.20, save where its case states the difference and why.
 ///
-/// Scenario: for each case of the eight files under `trees/`, on a thread of its own, the tree's files are written in a folder of its own, which `git init` makes a repository, and the program is run in it as `ordy check --compat`, with `--config` where the case names a file, reading the working tree.
+/// Scenario: for each case of the nine files under `trees/`, on a thread of its own, the tree's files are written in a folder of its own, which `git init` makes a repository, and the program is run in it as `ordy check --compat`, with `--config` where the case names a file, reading the working tree.
 ///
 /// Expected behavior:
 /// - each repository is made;
 /// - each run prints one line;
 /// - a run that 2.15 refused is refused, its `why` 2.15's words, cut where the line cuts a value;
 /// - each other run is a result with as many contracts as 2.15 judged, in the same order;
-/// - each contract has 2.15's verdict, its words where it was not judged, and otherwise its pairs, each with the length of its shortest chain, its nominated imports, as a list in the order recorded, and its count of ignored imports;
+/// - each contract has 2.15's verdict, its words where it was not judged, and otherwise its pairs, each with the length of its shortest chain, its nominated imports, as a list in the order recorded, its undeclared modules, in the order of their names, and its count of ignored imports;
 /// - a contract whose case states that it differs has the verdict that the case states.
 #[test]
 fn every_recorded_tree_is_answered_as_import_linter_answered_it() {
@@ -294,6 +320,6 @@ fn every_recorded_tree_is_answered_as_import_linter_answered_it() {
             .collect()
     });
 
-    assert_eq!(recorded.len(), 51);
+    assert_eq!(recorded.len(), 60);
     assert!(found.is_empty(), "{found:#?}");
 }

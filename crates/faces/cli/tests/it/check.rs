@@ -29,6 +29,7 @@ fn contract(id: &str, kind: &str, verdict: Verdict) -> Contract {
         verdict,
         pairs: Vec::new(),
         cycles: Vec::new(),
+        undeclared: Vec::new(),
         ignored: 0,
         warnings: Vec::new(),
     }
@@ -47,10 +48,11 @@ fn checked(contracts: Vec<Contract>, twice: &[&str]) -> Checked {
     }
 }
 
-/// Returns a check whose contracts are broken: a `layers` contract by one pair with one chain, having left out an import, and an `acyclic_siblings` contract by one nominated import; and a custom one, not judged.
+/// Returns a check whose contracts are broken: a `layers` contract by one pair with one chain and two children that no layer declares, having left out an import, and an `acyclic_siblings` contract by one nominated import; and a custom one, not judged.
 fn broken() -> Checked {
     let mut layers = contract("layered", "layers", Verdict::Broken);
     layers.ignored = 1;
+    layers.undeclared = vec!["shop.jobs".to_owned(), "shop.misc".to_owned()];
     layers.pairs.push(Pair {
         importer: "shop.db".to_owned(),
         imported: "shop.web".to_owned(),
@@ -359,7 +361,7 @@ fn golden(case: &str, form: Form) -> PathBuf {
 
 /// Every answer of the leaf `check` is its golden, in the form of the line and in its rendering, and exits as its reading says.
 ///
-/// Scenario: eight cases are answered twice, as they are and with `--human`: `check` on the tree of the page's example result, a new cycle at import, and on that of its example refusal, no default branch; and on the program's tree, `check --base HEAD~1`, nothing new; `check --compat`, whose one contract is kept; `check --compat /work/broken`, two contracts broken and one not judged; `check --compat /work/twice`, one id given to two kept contracts; `check --compat shop`, which holds no file of contracts; and `describe check`; each text is compared with its golden.
+/// Scenario: eight cases are answered twice, as they are and with `--human`: `check` on the tree of the page's example result, a new cycle at import, and on that of its example refusal, no default branch; and on the program's tree, `check --base HEAD~1`, nothing new; `check --compat`, whose one contract is kept; `check --compat /work/broken`, two contracts broken, one of them by two children that no layer declares, and one not judged; `check --compat /work/twice`, one id given to two kept contracts; `check --compat shop`, which holds no file of contracts; and `describe check`; each text is compared with its golden.
 ///
 /// Expected behavior:
 /// - the line is the golden under `goldens/check/json/`, and the rendering the golden under `goldens/check/human/`, to the byte;

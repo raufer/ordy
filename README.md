@@ -4,9 +4,25 @@
 
 ordy makes a Python codebase's dependency graph a fact that tools and agents can ask: which imports are allowed, which tests a change owes, what the structure costs.
 
-## State
+## What it does today
 
-ordy is at its bootstrap. The repository holds its own tool, [`tools/xtask`](tools/xtask), which judges every change, and the crates that make the program `ordy`. The program has five commands: `ordy describe`, which prints its own command tree; `ordy profile`, which counts what the import graph of a repository's working tree holds; and `ordy why`, `ordy reach` and `ordy dependents`, which prove by which chain one set of files can load another, and list what a set can load or what can load it ([`docs/spec/questions.md`](docs/spec/questions.md)). [`docs/spec/output.md`](docs/spec/output.md) says what every command prints. The engine builds the graph; it judges no rule yet.
+- `ordy check` judges a change in a git repository against its default branch by two rules of its own: no two source files load each other at import, and no source file imports a name that does not exist ([`docs/spec/check.md`](docs/spec/check.md)). It answers which breaches the change adds and which the base already held, and fails only on a new breach that certain imports make: one that needs an import which may not happen is reported, and passes.
+- `ordy check --compat` reads a repository's import-linter contracts instead, and judges each as import-linter 2.15 judges it, save where the page states otherwise, with import-linter's verdicts and exit and a report in its form ([`docs/spec/compat.md`](docs/spec/compat.md)). It leaves out the files that git ignores, where import-linter reads every file on disk: run it before any step that writes such a file, as an install that writes `_version.py` does, or the two may differ (3.5 of that page).
+- `ordy why`, `ordy reach` and `ordy dependents` prove by which chain one set of files can load another, and list what a set can load or what can load it ([`docs/spec/questions.md`](docs/spec/questions.md)).
+- `ordy profile` counts what the import graph of a repository's working tree holds ([`docs/spec/profile.md`](docs/spec/profile.md)).
+- `ordy describe` prints the program's own command tree.
+
+Each command prints one JSON line, or text with `--human` ([`docs/spec/output.md`](docs/spec/output.md)).
+
+Not built yet: rules that a repository declares itself (no configuration key is read), the tests that a change owes, and a release.
+
+## Try it
+
+```sh
+cargo install --locked --git https://github.com/raufer/ordy ordy
+cd <a Python repository> && ordy profile --human
+ordy check --compat --human  # where the repository holds import-linter contracts
+```
 
 ## Verify a change
 

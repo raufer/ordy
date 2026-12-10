@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A `layers` or an `independence` contract read into forbids: one for each element of a layer in each container, to the elements above it and to its siblings in an independent layer, avoiding every other element, as import-linter's routes step through none (4.3 and 4.4 of `docs/spec/compat.md`).
+//! A `layers` or an `independence` contract read into forbids: one for each element of a layer in each container, to the elements above it and to its siblings in an independent layer, avoiding every other element, as import-linter's routes step through none; and an exhaustive contract's children that no layer declares (4.3 and 4.4 of `docs/spec/compat.md`).
+
+use std::collections::BTreeSet;
 
 use graph::Role;
 use rules::Forbids;
@@ -21,20 +23,22 @@ struct Element {
     text: String,
 }
 
-/// Returns the forbids of `form`, the contract `id`.
+/// Returns the forbids of `form`, the contract `id`, and, where it is
+/// exhaustive, the children of its containers that it leaves undeclared.
 ///
 /// # Errors
 ///
 /// Why the contract is not judged: a container outside the root packages,
 /// a layer that is not optional and that the codebase does not hold, a
-/// module in two layers, as grimp refuses it, or an `exhaustive`
-/// contract, whose bound this version does not judge.
+/// container of an exhaustive contract that the graph does not hold, in
+/// grimp's words, or a module in two layers, as grimp refuses it, in that
+/// order.
 pub(super) fn layered<R: Role>(
     modules: &Modules<'_, '_, R>,
     session: &Session,
     id: &str,
     form: &Layers,
-) -> Result<Vec<Paired>, String> {
+) -> Result<(Vec<Paired>, Vec<String>), String> {
     let containers = expanded(modules, &form.containers);
     let tails: Vec<&Tail> = form.stack.iter().flat_map(|layer| &layer.tails).collect();
     for container in &containers {
@@ -60,11 +64,13 @@ pub(super) fn layered<R: Role>(
             }
         }
     }
+    let undeclared = if form.exhaustive {
+        left_undeclared(modules, &containers, form)?
+    } else {
+        Vec::new()
+    };
     if let Some(why) = twice(&tails) {
         return Err(why);
-    }
-    if form.exhaustive {
-        return Err("it is exhaustive: that every child of a container is in a layer is a bound, which this version does not judge".to_owned());
     }
     let homes: Vec<Option<&str>> = if form.containers.is_empty() {
         vec![None]
@@ -79,7 +85,45 @@ pub(super) fn layered<R: Role>(
         let label = home.map_or_else(|| id.to_owned(), |home| format!("{id}/{home}"));
         rules.extend(of_elements(modules, session, &label, home, &form.stack)?);
     }
-    Ok(rules)
+    Ok((rules, undeclared))
+}
+
+/// Returns the children of `containers` that `form` leaves undeclared, in
+/// the order of their names, as import-linter's `_get_undeclared_modules`
+/// finds them: a module that the codebase holds one part below a
+/// container, as grimp's `find_children` gives it, whose last part is
+/// neither the name of an element of a layer, as the layer writes it, nor
+/// one of the contract's `exhaustive_ignores`.
+///
+/// # Errors
+///
+/// A container that the graph holds no module of, in grimp's words, as
+/// grimp's `find_children` refuses it.
+fn left_undeclared<R: Role>(
+    modules: &Modules<'_, '_, R>,
+    containers: &[String],
+    form: &Layers,
+) -> Result<Vec<String>, String> {
+    let declared: BTreeSet<&str> = form
+        .stack
+        .iter()
+        .flat_map(|layer| &layer.tails)
+        .map(|tail| tail.name.as_str())
+        .chain(form.exhaustive_ignores.iter().map(String::as_str))
+        .collect();
+    let mut undeclared = BTreeSet::new();
+    for container in containers {
+        if !modules.holds(container) {
+            return Err(format!("\"{container}\" not present in the graph."));
+        }
+        for child in modules.children(container) {
+            let last = child.rsplit('.').next().unwrap_or_default();
+            if !declared.contains(last) {
+                undeclared.insert(child);
+            }
+        }
+    }
+    Ok(undeclared.into_iter().collect())
 }
 
 /// Returns the forbids of `form`, the contract `id`: its modules one

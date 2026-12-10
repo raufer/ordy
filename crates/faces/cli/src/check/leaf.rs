@@ -89,7 +89,7 @@ pub fn command(engine: Arc<dyn Engine>) -> Command {
     let result = json!({ "anyOf": [record_schema(), compatible_schema()] });
     let leaf = Leaf {
         path: PATH.to_owned(),
-        description: "Check a change: hold the default rules on the graph of its head and of its base, and exit 4 where a held rule has a new breach; or, with `--compat`, check import-linter's contracts as import-linter judges them.".to_owned(),
+        description: "Check a change: hold the default rules on the graph of its head and of its base, and exit 4 where a held rule has a new certain breach; or, with `--compat`, check import-linter's contracts as import-linter judges them.".to_owned(),
         template: "ordy check [<folder>] [--base <revision>] [--at <revision>] [--exit-zero] [--compat] [--config <file>]".to_owned(),
         parameters: serde_json::from_value(parameters).unwrap_or_default(),
         result: serde_json::from_value(result).unwrap_or_default(),

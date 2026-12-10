@@ -53,7 +53,7 @@ BROKEN ordy/no-cycle-at-import: shop/vouchers.py and shop/wallet.py now load eac
   ordy/no-cycle-at-import: 1 new, 0 owed, 0 paid
   ordy/no-missing-import: 0 new, 0 owed, 0 paid
     0 missing imports left undecided: 0 installed, 0 caught, 0 looked up in a module, 0 by a file with no module name
-refused: a held rule has a new breach, or was not judged
+refused: a held rule has a new certain breach, or was not judged
 "
     );
     assert!(passed.ends_with("passed\n"));
@@ -61,4 +61,41 @@ refused: a held rule has a new breach, or was not judged
         two.contains("; 2 cycles at import, the largest of 2;"),
         "{two}"
     );
+}
+
+/// A new possible breach is rendered with its verdict, its chain and its fix, and the check passes: only a certain one, or a rule not judged, refuses the change (5.1 of `docs/spec/check.md`).
+///
+/// Scenario: the page's example result, its one new breach made possible, the second hop of its chain possible, and the cycle rule possibly broken with one new possible breach and no certain one, is rendered with no argument.
+///
+/// Expected behavior:
+/// - the breach stands as `POSSIBLY BROKEN`, with its message, its possible hop marked and its fix;
+/// - the rule counts it as new;
+/// - the exit's word is `passed`.
+#[test]
+fn a_new_possible_breach_is_rendered_whole_and_the_check_passes() {
+    let mut result = example();
+    result["rules"][0]["verdict"] = json!("possibly_broken");
+    result["rules"][0]["new"] = json!({ "certain": 0, "possible": 1 });
+    result["findings"][0]["verdict"] = json!("possibly_broken");
+    result["findings"][0]["chain"][1]["edge"] = json!("possible");
+    let outcome = Outcome::Result {
+        args: Map::new(),
+        result,
+    };
+
+    let rendered = render(&Output::new("ordy check", outcome, Vec::new()));
+
+    assert!(
+        rendered.contains(
+            "\
+POSSIBLY BROKEN ordy/no-cycle-at-import: shop/vouchers.py and shop/wallet.py now load each other at import.
+  shop/vouchers.py:1 imports shop/wallet.py (at import, import statement)  (added by the change)
+  shop/wallet.py:1 imports shop/vouchers.py (at import, import statement, possible)
+  fix: Move what both files need into a module that imports neither, or import it where it is used.
+  ordy/no-cycle-at-import: 1 new, 0 owed, 0 paid
+"
+        ),
+        "{rendered}"
+    );
+    assert!(rendered.ends_with("passed\n"), "{rendered}");
 }

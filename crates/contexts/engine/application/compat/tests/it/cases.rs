@@ -31,6 +31,9 @@ pub(crate) struct Case {
     pub(crate) cycles: Vec<(String, String, String, usize)>,
     /// How many imports its ignored imports left out.
     pub(crate) ignored: Option<usize>,
+    /// The children of its containers that no layer declares, where it is
+    /// exhaustive, as import-linter's set gave them.
+    pub(crate) undeclared: BTreeSet<String>,
 }
 
 /// A graph's modules, its external packages and its imports.
@@ -122,7 +125,9 @@ pub(crate) fn read(text: &str) -> Recorded {
                 ));
             }
             "ignored" => held.ignored = Some(rest.parse().unwrap()),
-            "undeclared" => {}
+            "undeclared" => {
+                held.undeclared.insert(rest.to_owned());
+            }
             "end" => cases.push(case.take().unwrap()),
             _ => panic!("unknown line in a case: {line}"),
         }
@@ -232,8 +237,9 @@ pub(crate) fn ini(case: &Case, modules: &Listed) -> String {
 }
 
 /// Returns how `case` differs from what the compatible reading answers of
-/// it, none where it does not: an exhaustive `layers` contract that
-/// import-linter judged is not judged here (4.3 of `docs/spec/compat.md`).
+/// it, none where it does not: its verdict, and for a contract that is not
+/// refused its pairs, its nominated imports, its ignored imports and its
+/// undeclared children.
 #[expect(
     clippy::unwrap_used,
     clippy::indexing_slicing,
@@ -280,29 +286,24 @@ pub(crate) fn differs(case: &Case, graphs: &BTreeMap<String, Listed>) -> Option<
     let ignored = case
         .ignored
         .is_none_or(|ignored| ignored == checked.ignored);
-    let exhaustive = case.options.iter().any(|(key, value, _)| {
-        key == "exhaustive"
-            && value
-                .as_deref()
-                .is_some_and(|value| value.eq_ignore_ascii_case("true"))
-    });
-    let expected = if exhaustive && case.verdict != "invalid" {
-        "invalid"
-    } else {
-        case.verdict.as_str()
-    };
+    let undeclared: BTreeSet<String> = checked.undeclared.iter().cloned().collect();
     let mut reported = case.cycles.clone();
     reported.sort();
-    let same = verdict == expected
-        && (verdict == "invalid" || (pairs == case.pairs && cycles == reported && ignored));
+    let same = verdict == case.verdict
+        && (verdict == "invalid"
+            || (pairs == case.pairs
+                && cycles == reported
+                && ignored
+                && undeclared == case.undeclared));
     (!same).then(|| {
         format!(
-            "{}: import-linter {} {:?} {:?} {:?}, compat {verdict} {pairs:?} {cycles:?} {} {:?}",
+            "{}: import-linter {} {:?} {:?} {:?} {:?}, compat {verdict} {pairs:?} {cycles:?} {} {undeclared:?} {:?}",
             case.name,
             case.verdict,
             case.pairs,
             case.cycles,
             case.ignored,
+            case.undeclared,
             checked.ignored,
             checked.verdict
         )

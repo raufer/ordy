@@ -22,7 +22,7 @@ result:
         description: List every file that can load a set of files or external packages, each certain where certain edges reach the set from it and possible otherwise, so that nothing that could load it is missed.
       -
         path: check
-        description: Check a change: hold the default rules on the graph of its head and of its base, and exit 4 where a held rule has a new breach; or, with `--compat`, check import-linter's contracts as import-linter judges them.
+        description: Check a change: hold the default rules on the graph of its head and of its base, and exit 4 where a held rule has a new certain breach; or, with `--compat`, check import-linter's contracts as import-linter judges them.
     options:
       -
         name: --human

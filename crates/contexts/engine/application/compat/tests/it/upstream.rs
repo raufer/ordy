@@ -41,9 +41,9 @@ fn each_forbidden_contract_of_import_linter_s_tests_is_judged_as_it_judged_it() 
 /// Scenario: each case recorded from `tests/unit/contracts/test_layers.py` run on import-linter 2.15, written as an INI file, read, and checked on the graph built from the case.
 ///
 /// Expected behavior:
-/// - each case is kept, broken or not judged where import-linter kept it, broke it or refused it;
+/// - each case is kept, broken or not judged where import-linter kept it, broke it or refused it, an exhaustive one among them;
 /// - a broken case is broken by the same pairs of layers, and leaves out as many ignored imports;
-/// - an exhaustive contract that import-linter kept or broke is not judged, since whether every child of a container is in a layer is a bound.
+/// - an exhaustive case leaves the same children of its containers undeclared, none where import-linter left none.
 #[test]
 fn each_layers_contract_of_import_linter_s_tests_is_judged_as_it_judged_it() {
     let (differing, count) = differing("tests/unit/contracts/test_layers.py");
@@ -80,7 +80,7 @@ fn each_protected_contract_of_import_linter_s_tests_is_judged_as_it_judged_it() 
     let (differing, count) = differing("tests/unit/contracts/test_protected.py");
     let named = |at: u8| {
         format!(
-            "tests/unit/contracts/test_protected.py TestProtectedContract::test_protect_external_package #{at}: import-linter kept {{}} [] Some(0), compat invalid {{}} [] 0 NotJudged(\"\\\"django\\\" not present in the graph.\")"
+            "tests/unit/contracts/test_protected.py TestProtectedContract::test_protect_external_package #{at}: import-linter kept {{}} [] Some(0) {{}}, compat invalid {{}} [] 0 {{}} NotJudged(\"\\\"django\\\" not present in the graph.\")"
         )
     };
 

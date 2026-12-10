@@ -19,14 +19,17 @@ pub(crate) fn failing(result: &Value) -> bool {
     counted("broken") + counted("not_judged") > 0 || twice
 }
 
-/// Returns whether a check's record says that a rule in the mode `hold` has a new breach, certain or possible, or was not judged (5.1 of `docs/spec/check.md`).
+/// Returns whether a check's record says that a rule in the mode `hold` has a new certain breach, or was not judged (5.1 of `docs/spec/check.md`): a new possible breach, which the record still names, refuses nothing.
 pub(crate) fn refusing(result: &Value) -> bool {
     let rules = result.get("rules").and_then(Value::as_array);
     rules.into_iter().flatten().any(|rule| {
         let held = rule.get("mode").and_then(Value::as_str) == Some("hold");
         let unjudged = rule.get("verdict").and_then(Value::as_str) == Some("not_judged");
-        let new = |sure: &str| rule["new"].get(sure).and_then(Value::as_u64).unwrap_or(0);
-        held && (unjudged || new("certain") + new("possible") > 0)
+        let certain = rule["new"]
+            .get("certain")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        held && (unjudged || certain > 0)
     })
 }
 

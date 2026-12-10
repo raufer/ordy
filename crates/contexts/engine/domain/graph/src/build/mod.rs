@@ -22,5 +22,5 @@ mod sets;
 mod tests;
 
 pub use builder::{Borne, Builder, Statements, Way};
-pub use declared::{Declarations, Declared};
+pub use declared::{Declarations, DeclaredLoad};
 pub use error::BuildError;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a file's strings and declarations load, by hand: a literal, a folded string's known values after each anchor, the start of an open value, a declaration of loads and one of another verb, and the hop word and line of each (2.68 to 2.74 of `docs/spec/graph.md`).
+//! What a file's strings and declarations load, by hand: a literal, a folded string's known values after each anchor, the start of an open value, a declaration of loads and one of another verb, and the hop word and line of each (2.68 to 2.74 of `docs/spec/graph.md`); `names.rs`, the names that two more anchors give and the files beneath one package of two whose names share a start.
 
 use std::num::NonZeroU32;
 
@@ -8,12 +8,17 @@ use facts::{
     Literal, ParseStatus, Place, Pragma, Values, Within,
 };
 
-use crate::{Builder, Certainty, Codebase, Declared, Found, Graph, Head, LazyMode, Loads, TOP};
+use crate::{Builder, Certainty, Codebase, DeclaredLoad, Found, Graph, Head, LazyMode, Loads, TOP};
 use crate::{Written, link};
+
+mod names;
 
 /// An edge as these tests read it: the path that it goes to, its label,
 /// its certainty, its hop word and the line that it keeps, 0 for none.
 type Read<'bytes> = (&'bytes str, &'bytes str, Certainty, Loads, u32);
+
+/// An edge as [`Read`] reads it, owning its path and its label.
+type Owned = (String, String, Certainty, Loads, u32);
 
 /// Returns the place at the start of `line`.
 fn at(line: u32) -> Place {
@@ -108,6 +113,12 @@ const FILES: [&str; 7] = [
 /// the top as its one root, each file of `FILES` saying what `says` gives
 /// it and nothing otherwise, and `app.py` saying `app`.
 fn built(app: &Facts, says: &[(&str, &Facts)]) -> Builder {
+    built_of(&FILES, app, says)
+}
+
+/// Returns the content of the codebase of `paths` and of `app.py`, as
+/// [`built`] gives that of `FILES`.
+fn built_of(paths: &[&str], app: &Facts, says: &[(&str, &Facts)]) -> Builder {
     let empty = nothing();
     let found = Found::Given(vec![TOP.to_owned()]);
     let facts_of = |path: &str| {
@@ -115,7 +126,7 @@ fn built(app: &Facts, says: &[(&str, &Facts)]) -> Builder {
             .find(|(at, _)| *at == path)
             .map_or(&empty, |it| it.1)
     };
-    let mut files: Vec<Written<'_>> = FILES
+    let mut files: Vec<Written<'_>> = paths
         .iter()
         .map(|path| Written {
             path,
@@ -154,12 +165,14 @@ fn read<'bytes>(graph: &Graph<'bytes, Head>, path: &str) -> Vec<Read<'bytes>> {
 }
 
 /// Returns the edges from `path` of the graph of `app` and `says`.
-fn edges_of(
-    app: &Facts,
-    says: &[(&str, &Facts)],
-    path: &str,
-) -> Vec<(String, String, Certainty, Loads, u32)> {
-    let snapshot = built(app, says).freeze().unwrap();
+fn edges_of(app: &Facts, says: &[(&str, &Facts)], path: &str) -> Vec<Owned> {
+    edges_in(&FILES, app, says, path)
+}
+
+/// Returns the edges from `path` of the graph of `paths`, as [`edges_of`]
+/// gives them of `FILES`.
+fn edges_in(paths: &[&str], app: &Facts, says: &[(&str, &Facts)], path: &str) -> Vec<Owned> {
+    let snapshot = built_of(paths, app, says).freeze().unwrap();
     let graph: Graph<'_, Head> = Graph::of(&snapshot);
     let read = read(&graph, path);
     let owned = |(to, label, certainty, loads, line): Read<'_>| {
@@ -169,13 +182,7 @@ fn edges_of(
 }
 
 /// Returns an edge as `edges_of` reads it.
-fn edge(
-    to: &str,
-    label: &str,
-    certainty: Certainty,
-    loads: Loads,
-    line: u32,
-) -> (String, String, Certainty, Loads, u32) {
+fn edge(to: &str, label: &str, certainty: Certainty, loads: Loads, line: u32) -> Owned {
     (to.to_owned(), label.to_owned(), certainty, loads, line)
 }
 
@@ -415,7 +422,7 @@ fn a_declaration_gives_certain_edges_and_its_names_that_name_nothing_are_kept() 
         declared("pkg/plugins/a.py"),
     ];
     assert_eq!(edges, expected);
-    let on = |line, written: &str| Declared {
+    let on = |line, written: &str| DeclaredLoad {
         path: "app.py".to_owned(),
         line: NonZeroU32::new(line),
         written: written.to_owned(),

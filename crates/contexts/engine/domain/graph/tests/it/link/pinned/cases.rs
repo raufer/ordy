@@ -339,16 +339,33 @@ fn of_pytest() -> Input {
 
 /// Returns the case written by hand of what strings and declarations
 /// load (2.68 to 2.74): a package `pkg` of plugins, a file that holds a
-/// literal, a folded string's known value after `__name__`, the open start
-/// of one, and a declaration of loads that lists a name of the package and
-/// one that names nothing, beside a declaration of another verb.
+/// literal, the open start of a folded string, a declaration of loads that
+/// lists a name of the package and one that names nothing, and one of
+/// another verb; and a folded string's known value after each anchor:
+/// `__name__` in a package's file, `__package__` in a module, and the
+/// names that `import lib.sub`, `import lib.sub as sub` and
+/// `from lib import sub` bind, each naming a file of `lib` of its own.
 fn of_strings() -> Input {
     let none = || holding(&[], &[]);
     let place = |line| Place {
         line: NonZeroU32::new(line).unwrap_or(NonZeroU32::MIN),
         column: NonZeroU32::MIN,
     };
-    let mut app = none();
+    let aliased = Imported::Module {
+        module: "lib.sub".to_owned(),
+        alias: Some("sub".to_owned()),
+    };
+    let imports = [module("lib.sub"), aliased, from("lib", "sub")];
+    let mut app = holding(&imports, &[]);
+    let after = |anchor, value: &str, line| Folded {
+        start: Some(anchor),
+        value: Values::Known(vec![value.to_owned()]),
+        place: place(line),
+        within: None,
+    };
+    for (at, value) in (0..).zip([".c", ".d", ".e"]) {
+        app.folded.push(after(Anchor::Imported(at), value, 6 + at));
+    }
     app.strings.push(Literal {
         text: "pkg.plugins.a.Thing".to_owned(),
         place: place(2),
@@ -373,18 +390,22 @@ fn of_strings() -> Input {
         .push(declare("loads", &["pkg.plugins.b", "pkg.typo"], 4));
     app.pragmas.push(declare("load", &["pkg.plugins.b"], 5));
     let mut plugins = none();
-    plugins.folded.push(Folded {
-        start: Some(Anchor::Module),
-        value: Values::Known(vec![".a".to_owned()]),
-        place: place(1),
-        within: None,
-    });
+    plugins.folded.push(after(Anchor::Module, ".a", 1));
+    let mut module = none();
+    module.folded.push(after(Anchor::Package, ".f", 1));
     case(
         vec![
             ("pkg/__init__.py", none()),
             ("pkg/plugins/__init__.py", plugins),
             ("pkg/plugins/a.py", none()),
             ("pkg/plugins/b.py", none()),
+            ("lib/__init__.py", none()),
+            ("lib/c.py", none()),
+            ("lib/sub/__init__.py", none()),
+            ("lib/sub/d.py", none()),
+            ("lib/sub/e.py", none()),
+            ("lib/sub/f.py", none()),
+            ("lib/sub/m.py", module),
             ("app.py", app),
         ],
         &["."],

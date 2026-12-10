@@ -6,10 +6,11 @@ use std::num::NonZeroU32;
 
 use super::builder::Builder;
 
-/// One thing that a declaration writes and that gives no edge: the path
-/// of its file, the line of its `#`, and what it writes, a name or a verb.
+/// One load that a declaration writes and that gives no edge, a missing
+/// name, or a directive of `ordy` with another verb: the path of its file,
+/// the line of its `#`, and what it writes, the name or the verb.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Declared {
+pub struct DeclaredLoad {
     /// The path of the file that writes it.
     pub path: String,
     /// The line on which the declaration's `#` stands.
@@ -25,10 +26,10 @@ pub struct Declared {
 pub struct Declarations {
     /// Each name that a declaration of loads lists and that names nothing
     /// that the codebase holds or that stands outside it: a missing name.
-    pub missing: Vec<Declared>,
+    pub missing: Vec<DeclaredLoad>,
     /// Each declaration of ordy's own written with another verb than
     /// `loads`, by that verb.
-    pub other: Vec<Declared>,
+    pub other: Vec<DeclaredLoad>,
 }
 
 /// Which of the two lists of [`Declarations`] a thing that a declaration
@@ -42,7 +43,7 @@ pub(super) enum Form {
 }
 
 /// What the declarations given write that gives no edge, each once.
-pub(super) type Kept = BTreeSet<(Form, Declared)>;
+pub(super) type Kept = BTreeSet<(Form, DeclaredLoad)>;
 
 impl Builder {
     /// Gives a name that a declaration of loads of the file at `path`
@@ -59,7 +60,7 @@ impl Builder {
 
     /// Keeps one thing that a declaration writes, in the list of `form`.
     fn keep(&mut self, form: Form, path: &str, line: Option<NonZeroU32>, written: &str) {
-        let declared = Declared {
+        let declared = DeclaredLoad {
             path: path.to_owned(),
             line,
             written: written.to_owned(),

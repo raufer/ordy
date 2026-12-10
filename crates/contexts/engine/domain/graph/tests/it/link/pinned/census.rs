@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use facts::{
-    Body, Change, Clause, Defined, Extent, Facts, Guard, Imported, Origin, Values, Within,
+    Anchor, Body, Change, Clause, Defined, Extent, Facts, Guard, Imported, Origin, Values, Within,
 };
 use ordy_graph::{
     Builder, Certainty, Codebase, Found, Given, Graph, Head, Kind, LazyMode, Loads, Rooted, Way,
@@ -12,7 +12,7 @@ use ordy_graph::{
 };
 
 /// Every line of the census: what linking reads, then what it gives.
-pub(crate) const CENSUS: [&str; 82] = [
+pub(crate) const CENSUS: [&str; 86] = [
     "a package's file",
     "a module",
     "a source file",
@@ -69,7 +69,11 @@ pub(crate) const CENSUS: [&str; 82] = [
     "a string literal",
     "a folded string of known values",
     "a folded string whose value is open",
-    "a folded string after an anchor",
+    "a folded string after `__name__`",
+    "a folded string after `__package__` in a module",
+    "a folded string after a name that `import` binds",
+    "a folded string after a name that `import ... as` binds",
+    "a folded string after a name that `from` binds",
     "a declaration of loads",
     "an edge certain at import",
     "an edge certain later",
@@ -174,10 +178,12 @@ const fn stands(within: &Within) -> &'static str {
     }
 }
 
-/// Returns the lines of what linking reads of a file's strings and its
-/// declarations: a literal, a folded string of each value and after an
-/// anchor, and a declaration of loads.
-fn strings(facts: &Facts, lines: &mut BTreeSet<&'static str>) {
+/// Returns the lines of what linking reads of the strings and the
+/// declarations of the file at `path`, whose facts are `facts`: a literal, a
+/// folded string of each value and after each anchor, and a declaration of
+/// loads.
+fn strings(path: &str, facts: &Facts, lines: &mut BTreeSet<&'static str>) {
+    let package = path.rsplit('/').next() == Some("__init__.py");
     if !facts.strings.is_empty() {
         lines.insert("a string literal");
     }
@@ -186,9 +192,29 @@ fn strings(facts: &Facts, lines: &mut BTreeSet<&'static str>) {
             Values::Known(_) => "a folded string of known values",
             Values::Open { .. } => "a folded string whose value is open",
         });
-        if folded.start.is_some() {
-            lines.insert("a folded string after an anchor");
-        }
+        let imported = |at: u32| {
+            usize::try_from(at)
+                .ok()
+                .and_then(|at| facts.imports.get(at))
+        };
+        let after = match folded.start {
+            Some(Anchor::Module) => Some("a folded string after `__name__`"),
+            Some(Anchor::Package) if !package => {
+                Some("a folded string after `__package__` in a module")
+            }
+            Some(Anchor::Imported(at)) => imported(at).and_then(|import| match &import.imported {
+                Imported::Module { alias: None, .. } => {
+                    Some("a folded string after a name that `import` binds")
+                }
+                Imported::Module { alias: Some(_), .. } => {
+                    Some("a folded string after a name that `import ... as` binds")
+                }
+                Imported::Name { .. } => Some("a folded string after a name that `from` binds"),
+                Imported::Star { .. } => None,
+            }),
+            Some(Anchor::Package) | None => None,
+        };
+        lines.extend(after);
     }
     if facts
         .pragmas
@@ -216,7 +242,7 @@ fn files(codebase: &Codebase<'_>, lines: &mut BTreeSet<&'static str>) {
             Kind::Source => "a source file",
             Kind::Test => "a test file",
         });
-        strings(file.facts, lines);
+        strings(file.path, file.facts, lines);
         for list in &file.facts.lazy_modules {
             lines.insert(match list.change {
                 Change::Sets => "a list of lazy modules set",

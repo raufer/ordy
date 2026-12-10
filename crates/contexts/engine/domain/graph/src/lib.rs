@@ -171,7 +171,7 @@ mod view;
 
 pub use algo::{Direction, Hop, Node, Reached, Witness};
 pub use aligned::{Alignment, Difference, Packages};
-pub use build::{Borne, BuildError, Builder, Declarations, Declared, Statements, Way};
+pub use build::{Borne, BuildError, Builder, Declarations, DeclaredLoad, Statements, Way};
 pub use edge::{Certainty, Edge, Loads};
 /// The class that Python raises for an import's failure, which [`Fails`]
 /// keeps (2.60 of `docs/spec/graph.md`).

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The committed workflow of the release's dry run: held whole by equality
-//! with the tables of `table.rs`, `table/` and `scripts/`, as the other
-//! workflows are by theirs; and held to admit no credential, by the allow-lists of
-//! `credentials.rs` through the holder of `../credentials/`, so that an edit that changes the workflow and its
-//! tables together still cannot make it publish. `planted.rs` plants each
+//! The committed workflow of the release, its dry run and its one job that
+//! publishes: held whole by equality with the tables of `table.rs`,
+//! `table/` and `scripts/`, as the other workflows are by theirs; and held
+//! to admit a credential to that job alone, from `main`, in its
+//! environment, by the allow-lists of `credentials.rs` through the holder
+//! of `../credentials/`, so that an edit that changes the workflow and its
+//! tables together still cannot make another job publish. `planted.rs` plants each
 //! way in, and `profiles.rs` holds what it builds with; `whole.rs` holds
 //! the workflow whole to its tables.
 

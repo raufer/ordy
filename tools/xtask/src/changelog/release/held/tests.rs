@@ -13,6 +13,7 @@ fn entry() -> Entry {
             major: 0,
             minor: 1,
             patch: 0,
+            alpha: None,
         },
         day: "2026-11-21".to_owned(),
         changes: vec![Change {
@@ -114,6 +115,7 @@ fn breaking(minor: u64, patch: u64, name: &str) -> Entry {
         major: 0,
         minor,
         patch,
+        alpha: None,
     };
     for change in &mut entry.changes {
         name.clone_into(&mut change.name);
@@ -143,6 +145,54 @@ fn a_patch_s_entry_holds_no_change_that_breaks() {
     );
     assert_eq!(patches(&[breaking(2, 0, "drop"), entry()]), Vec::new());
     assert_eq!(patches(&[breaking(1, 0, "drop")]), Vec::new());
+}
+
+/// The release before an entry is the newest one below it that is no alpha: a release above its own alphas alone may break, and an alpha of a patch may not.
+///
+/// Scenario: four sets of entries are judged: `0.1.0-alpha.1` and a `0.1.0` whose change breaks; `0.1.0-alpha.1` and a `0.1.0-alpha.2` whose change breaks; `0.1.0` and a `0.1.1-alpha.1` whose change `drop` breaks; and `0.1.0`, `0.1.1-alpha.1` and a `0.1.1` whose change `drop` breaks.
+///
+/// Expected behavior:
+/// - the first two give none: no release that is no alpha is below them;
+/// - the third is one `CHANGE-003` finding at `releases/0.1.1-alpha.1.toml`, which names `0.1.0` as the release that it is a patch above;
+/// - the fourth is one at `releases/0.1.1.toml`, which names `0.1.0` and not the alpha between them.
+#[test]
+fn the_release_before_an_entry_is_the_newest_below_it_that_is_no_alpha() {
+    let alpha = |minor: u64, patch: u64, number: u64, breaks: bool| {
+        let mut entry = breaking(minor, patch, "drop");
+        entry.version.alpha = Some(number);
+        for change in &mut entry.changes {
+            change.breaks = breaks;
+        }
+        entry
+    };
+    let lines = |entries: &[Entry]| {
+        patches(entries)
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+    };
+    let fix = "Release what breaks in a minor: `cargo xtask release` numbers one when a waiting file states `breaks = true`. An entry that its release wrote is restored as it was.";
+
+    assert_eq!(
+        lines(&[alpha(1, 0, 1, false), breaking(1, 0, "drop")]),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        lines(&[alpha(1, 0, 1, false), alpha(1, 0, 2, true)]),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        lines(&[entry(), alpha(1, 1, 1, true)]),
+        [format!(
+            "[CHANGE-003] releases/0.1.1-alpha.1.toml:1: The entry of `0.1.1-alpha.1` is a patch above `0.1.0`, and its change `drop` states `breaks = true`. — fix: {fix}"
+        )]
+    );
+    assert_eq!(
+        lines(&[entry(), alpha(1, 1, 1, false), breaking(1, 1, "drop")]),
+        [format!(
+            "[CHANGE-003] releases/0.1.1.toml:1: The entry of `0.1.1` is a patch above `0.1.0`, and its change `drop` states `breaks = true`. — fix: {fix}"
+        )]
+    );
 }
 
 /// A patch's change that breaks is found wherever it stands in its entry.
@@ -187,6 +237,7 @@ fn with_an_entry_the_program_s_version_is_the_newest_entry_s() {
         major: 0,
         minor,
         patch: 0,
+        alpha: None,
     };
     let found = |minor: u64| {
         program(&entries, at(minor), ("Cargo.toml", 5)).map(|finding| finding.to_string())

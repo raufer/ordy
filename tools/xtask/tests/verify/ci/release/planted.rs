@@ -3,7 +3,9 @@
 //! workflow: in another case or another form of YAML, through an escape, an
 //! anchor or a context read whole, a key or a form of `with` that the lists
 //! do not hold, and each is found by the allow-lists of `credentials.rs`;
-//! and the two plain spellings of an upload that the tripwire finds. The
+//! each way to publish but the one job's, from `main`, in its environment,
+//! with no secret; and the two plain spellings of an upload that the
+//! tripwire finds. The
 //! faults stand in `planted/faults.rs`, a table for each way in, and each
 //! table is a test of its own, so that no one test parses every planted
 //! copy of a workflow that long.
@@ -11,7 +13,8 @@
 mod faults;
 
 use self::faults::{
-    ACTIONS, EXPRESSIONS, GRANTS, KEYS, Planted, RUNNERS, TRIGGERS, UPLOADS, VARIABLES,
+    ACTIONS, EXPRESSIONS, GRANTS, KEYS, PUBLISHING, Planted, RUNNERS, TRIGGERS, UPLOADS,
+    VARIABLES,
 };
 use super::credentials::reaching;
 use super::whole::WORKFLOW;
@@ -67,19 +70,21 @@ fn each_secret_or_context_that_an_expression_reads_is_found() {
     assert_each_planted_is_found(&EXPRESSIONS);
 }
 
-/// A trigger beside the start by hand is found, and the start by hand
-/// alone, in each of its spellings, is not.
+/// A trigger beside the start by hand, or a start by hand with other inputs
+/// than its one, is found, and the start by hand with its one input, in two
+/// more spellings, is not.
 ///
 /// Scenario: in turn, one text of the committed workflow is replaced by
 /// each fault of `TRIGGERS`: `workflow_call` beside the start by hand as a
-/// list and as a map, inputs given to it, and a push of a tag beside it;
-/// and the start by hand alone as a string, a list and an empty map, the
-/// controls.
+/// list and as a map; the start by hand with no input; its input with a
+/// default that publishes; another input in its place; and a push of a tag
+/// beside it; and the committed trigger in the flow form of YAML, and with
+/// its keys quoted and in another order, the controls.
 ///
 /// Expected behavior:
 /// - each text that a fault replaces stands once in the committed workflow;
-/// - each planted workflow gives exactly the sentences beside it: the start
-///   by hand alone as a string, a list or an empty map gives none.
+/// - each planted workflow gives exactly the sentences beside it: the two
+///   controls give none.
 #[test]
 fn a_trigger_beside_the_start_by_hand_is_found_and_the_start_by_hand_alone_is_not() {
     assert_each_planted_is_found(&TRIGGERS);
@@ -107,8 +112,8 @@ fn each_permission_or_environment_granted_beyond_the_lists_is_found() {
 /// Each key that the lists do not hold, and each shell but bash, is found.
 ///
 /// Scenario: in turn, one text of the committed workflow is replaced by
-/// each fault of `KEYS`: a step's own `shell`; a job that calls another
-/// workflow; `secrets`, `container`, `services` and `if` on a job;
+/// each fault of `KEYS`: a step's own `shell`; a job, `called`, that calls
+/// another workflow; `secrets`, `container`, `services` and `if` on a job;
 /// `defaults` and `run-name` at the top; and a job's `defaults` with
 /// another shell.
 ///
@@ -148,6 +153,27 @@ fn each_action_and_each_form_of_with_that_the_lists_do_not_hold_is_found() {
 #[test]
 fn each_runner_that_the_lists_do_not_hold_is_found() {
     assert_each_planted_is_found(&RUNNERS);
+}
+
+/// Each way to publish but the one job's, from `main`, in its environment
+/// and with no secret, is found.
+///
+/// Scenario: in turn, one text of the committed workflow is replaced by
+/// each fault of `PUBLISHING`: the job `publish` on a condition that does
+/// not ask for `main`, on one for another ref, on one that asks for `main`
+/// or the input, on none, and on `always()`; the job with no environment,
+/// with another, and with its own given as a map; an identity token granted
+/// to the job `installers` and at the workflow's top, and the environment
+/// given to `installers`; a secret given to the upload as its password, in
+/// place of the run's token and in the job's `env`; and the run's token and
+/// the upload in a step of `installers`.
+///
+/// Expected behavior:
+/// - each text that a fault replaces stands once in the committed workflow;
+/// - each planted workflow gives exactly the sentences beside it.
+#[test]
+fn each_way_to_publish_but_the_one_job_s_is_found() {
+    assert_each_planted_is_found(&PUBLISHING);
 }
 
 /// Each plain spelling of an upload is found.

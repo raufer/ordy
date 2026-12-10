@@ -8,24 +8,26 @@ import pytest
 
 import ordy
 from ordy.native import built
-from ordy.version import VERSION, numbers
+from ordy.version import VERSION, numbers, spelled
 
 
 def test_the_package_states_the_workspace_s_version(workspace_version: str) -> None:
     """The package and its extension module state one version, the workspace's.
 
-    Scenario: the version is read from its one home, the workspace's manifest;
-    then from the module that holds the package's, from the package's own
-    `__version__`, and from the extension module, which was built from the
-    workspace.
+    Scenario: the version is read from its one home, the workspace's manifest,
+    which spells it as Cargo does; then from the module that holds the
+    package's, from the package's own `__version__`, and from the extension
+    module, which was built from the workspace.
 
     Expected behavior:
-    - the package's version is the one that the manifest states;
+    - the package's version is the one that the manifest states, as Python's
+      index spells it;
     - the package's `__version__` is that same version;
-    - the extension module was built from that same version.
+    - the extension module was built from the version that the manifest
+      states, in Cargo's spelling.
     """
-    assert workspace_version == VERSION
-    assert ordy.__version__ == workspace_version
+    assert spelled(workspace_version) == VERSION
+    assert ordy.__version__ == spelled(workspace_version)
     assert built() == workspace_version
 
 
@@ -39,7 +41,8 @@ def test_a_version_gives_its_three_numbers(workspace_version: str) -> None:
     - `12.0.345` gives 12, 0 and 345;
     - with no version given, the numbers are those of the workspace's version.
     """
-    major, minor, patch = (int(part) for part in workspace_version.split("."))
+    release = workspace_version.partition("-")[0]
+    major, minor, patch = (int(part) for part in release.split("."))
 
     assert numbers("12.0.345") == (12, 0, 345)
     assert numbers() == (major, minor, patch)
@@ -56,6 +59,48 @@ def test_a_pre_release_in_python_s_spelling_gives_the_numbers_of_its_release(ver
     - each gives 0, 2 and 0.
     """
     assert numbers(version) == (0, 2, 0)
+
+
+@pytest.mark.parametrize(
+    ("cargo", "python"),
+    [
+        ("0.1.0", "0.1.0"),
+        ("0.1.0-alpha.1", "0.1.0a1"),
+        ("0.2.3-beta.12", "0.2.3b12"),
+        ("10.0.0-rc.3", "10.0.0rc3"),
+    ],
+)
+def test_a_version_in_cargo_s_spelling_is_spelt_as_python_s_index_spells_it(
+    cargo: str, python: str
+) -> None:
+    """A version as Cargo spells it is spelt as Python's index spells it.
+
+    Scenario: a release, an alpha, a beta and a release candidate, each as
+    Cargo spells it, are spelt for Python's index.
+
+    Expected behavior:
+    - the release is spelt as it is;
+    - the alpha, the beta and the release candidate are spelt with `a`, `b` and
+      `rc` and their number after the three numbers, with no `-` and no `.`.
+    """
+    assert spelled(cargo) == python
+
+
+@pytest.mark.parametrize(
+    "version", ["0.2.0a1", "0.2.0-dev.1", "0.2.0-alpha", "0.2.0-alpha.01", "9.9.9 ", ""]
+)
+def test_a_text_that_is_no_pre_release_of_cargo_s_is_spelt_as_it_is(version: str) -> None:
+    """A text that is no pre-release in Cargo's spelling is returned as it is.
+
+    Scenario: an alpha already in Python's spelling, a pre-release whose mark
+    Python does not use, an alpha with no number, an alpha whose number opens
+    with a zero, a version with a space after it, and an empty text are spelt
+    for Python's index.
+
+    Expected behavior:
+    - each is returned as it was given.
+    """
+    assert spelled(version) == version
 
 
 @pytest.mark.parametrize(

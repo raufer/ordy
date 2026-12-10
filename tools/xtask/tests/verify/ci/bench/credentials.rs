@@ -15,6 +15,7 @@ use crate::ci::credentials::{CHECKOUT, Lists, UPLOAD};
 /// The benchmark's allow-lists, as the holder takes them.
 const BENCH: Lists = Lists {
     trigger: "workflow_dispatch",
+    inputs: None,
     top_keys: &["name", "on", "permissions", "env", "jobs"],
     job_keys: &["runs-on", "timeout-minutes", "permissions", "steps"],
     step_keys: &["name", "uses", "with", "run"],
@@ -25,6 +26,7 @@ const BENCH: Lists = Lists {
     actions: &[CHECKOUT, UPLOAD],
     expressions: &[],
     conditions: &[],
+    publishing: None,
 };
 
 /// Returns a sentence for each thing in the benchmark's workflow, whose text

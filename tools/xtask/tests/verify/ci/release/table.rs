@@ -12,13 +12,14 @@ mod linux_arm;
 mod macos_arm64;
 mod macos_x86_64;
 mod notices;
+mod publish;
 mod windows;
 mod windows_arm;
 
 use crate::ci::table::Step;
 
 /// Every job of the workflow, in its order, with its steps.
-pub(super) const JOBS: [(&str, &[Step]); 9] = [
+pub(super) const JOBS: [(&str, &[Step]); 10] = [
     ("ref", &guard::STEPS),
     ("notices", &notices::STEPS),
     ("linux", &linux::STEPS),
@@ -28,10 +29,11 @@ pub(super) const JOBS: [(&str, &[Step]); 9] = [
     ("windows", &windows::STEPS),
     ("windows-arm", &windows_arm::STEPS),
     ("installers", &installers::STEPS),
+    ("publish", &publish::STEPS),
 ];
 
 /// Every key of the workflow outside its jobs' steps, with its value, by key.
-pub(super) const REST: [(&str, &str); 89] = [
+pub(super) const REST: [(&str, &str); 104] = [
     ("env.CARGO_INCREMENTAL", "0"),
     ("env.CARGO_TERM_COLOR", "never"),
     ("jobs.installers.env.TOOLS", "dist"),
@@ -114,6 +116,22 @@ pub(super) const REST: [(&str, &str); 89] = [
     ("jobs.notices.permissions.contents", "read"),
     ("jobs.notices.runs-on", "ubuntu-latest"),
     ("jobs.notices.timeout-minutes", "15"),
+    ("jobs.publish.environment", "release"),
+    (
+        "jobs.publish.if",
+        "${{ inputs.publish && github.ref == 'refs/heads/main' }}",
+    ),
+    ("jobs.publish.needs.0", "linux"),
+    ("jobs.publish.needs.1", "linux-arm"),
+    ("jobs.publish.needs.2", "macos-arm64"),
+    ("jobs.publish.needs.3", "macos-x86_64"),
+    ("jobs.publish.needs.4", "windows"),
+    ("jobs.publish.needs.5", "installers"),
+    ("jobs.publish.permissions.attestations", "write"),
+    ("jobs.publish.permissions.contents", "write"),
+    ("jobs.publish.permissions.id-token", "write"),
+    ("jobs.publish.runs-on", "ubuntu-latest"),
+    ("jobs.publish.timeout-minutes", "30"),
     ("jobs.ref.permissions.contents", "read"),
     ("jobs.ref.runs-on", "ubuntu-latest"),
     ("jobs.ref.timeout-minutes", "5"),
@@ -140,6 +158,11 @@ pub(super) const REST: [(&str, &str); 89] = [
     ("jobs.windows.runs-on", "windows-latest"),
     ("jobs.windows.timeout-minutes", "60"),
     ("name", "release"),
-    ("on.workflow_dispatch", "null"),
+    ("on.workflow_dispatch.inputs.publish.default", "false"),
+    (
+        "on.workflow_dispatch.inputs.publish.description",
+        "Publish the alpha that the commit states, after the approval of the environment release: ordy to Python's package index, then the GitHub release and its tag. A run on main alone may; unticked, the run is a dry run.",
+    ),
+    ("on.workflow_dispatch.inputs.publish.type", "boolean"),
     ("permissions", "{}"),
 ];

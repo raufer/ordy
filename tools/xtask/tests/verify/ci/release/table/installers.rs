@@ -10,7 +10,7 @@ use crate::ci::release::scripts::build::{
 };
 use crate::ci::release::scripts::hold::{
     HOLD_EVERY_ARTEFACT_FREE_OF_EACH_RUNNER_S_PATHS,
-    SAY_WHAT_THE_RUN_BUILT_AND_THAT_IT_PUBLISHED_NOTHING,
+    SAY_WHAT_THE_RUN_BUILT,
 };
 use crate::ci::table::Step;
 
@@ -169,8 +169,8 @@ pub(super) const STEPS: [Step; 15] = [
     },
     Step {
         job: "installers",
-        name: "Say what the run built, and that it published nothing",
+        name: "Say what the run built",
         keys: &[("if", "${{ always() }}")],
-        run: Some(SAY_WHAT_THE_RUN_BUILT_AND_THAT_IT_PUBLISHED_NOTHING),
+        run: Some(SAY_WHAT_THE_RUN_BUILT),
     },
 ];

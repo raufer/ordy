@@ -12,6 +12,7 @@ import pytest
 
 import ordy
 from ordy.native import agree, built
+from ordy.version import spelled
 
 
 def declared(stub: str) -> set[str]:
@@ -45,24 +46,38 @@ def test_an_extension_module_built_from_the_package_s_version_is_accepted(
     """An extension module built from the package's own version is accepted.
 
     Scenario: the package holds the version that the workspace's manifest
-    states against its own version, and then `0.2.0` against a package of
-    `0.2.0`.
+    states against its own version; then `0.2.0` against a package of
+    `0.2.0`, and `0.2.0-alpha.1`, as Cargo spells it, against a package of
+    `0.2.0a1`, as Python's index spells it.
 
     Expected behavior:
-    - neither raises, and each returns `None`.
+    - none raises, and each returns `None`.
     """
     assert agree(workspace_version) is None
     assert agree("0.2.0", package="0.2.0") is None
+    assert agree("0.2.0-alpha.1", package="0.2.0a1") is None
 
 
-@pytest.mark.parametrize(("module", "package"), [("0.1.1", "0.1.0"), ("0.1.0", "0.2.0")])
+@pytest.mark.parametrize(
+    ("module", "package"),
+    [
+        ("0.1.1", "0.1.0"),
+        ("0.1.0", "0.2.0"),
+        ("0.2.0-alpha.2", "0.2.0a1"),
+        ("0.2.0-alpha.1", "0.2.0"),
+        ("0.2.0a1", "0.2.0-alpha.1"),
+    ],
+)
 def test_an_extension_module_built_from_another_version_is_refused(
     module: str, package: str
 ) -> None:
     """An extension module built from another version than the package's is refused.
 
     Scenario: a package of `0.1.0` holds an extension module built from
-    `0.1.1`, and a package of `0.2.0` one built from `0.1.0`.
+    `0.1.1`, and a package of `0.2.0` one built from `0.1.0`; then a package
+    of `0.2.0a1` one built from `0.2.0-alpha.2`, a package of `0.2.0` one
+    built from `0.2.0-alpha.1`, and a package that states `0.2.0-alpha.1`, in
+    Cargo's spelling, one built from `0.2.0a1`.
 
     Expected behavior:
     - each raises `ImportError`, whose message names both versions and says
@@ -104,17 +119,17 @@ def test_the_package_refuses_to_load_beside_an_extension_module_of_another_versi
 
     Scenario: the extension module that the package loaded is made to state
     `9.9.9`, and the package is loaded again; its own version is the one that
-    the workspace's manifest states.
+    the workspace's manifest states, as Python's index spells it.
 
     Expected behavior:
     - loading it raises `ImportError`, whose message names `9.9.9` and the
-      workspace's version, and says what to do.
+      workspace's version in Python's spelling, and says what to do.
     """
     module = importlib.import_module("ordy._native")
     monkeypatch.setattr(module, "version", lambda: "9.9.9")
     message = (
         "The extension module was built from version `9.9.9`, and the package is "
-        f"version `{workspace_version}`. Install the two from one build."
+        f"version `{spelled(workspace_version)}`. Install the two from one build."
     )
 
     with pytest.raises(ImportError, match=f"^{re.escape(message)}$"):

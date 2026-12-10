@@ -32,6 +32,7 @@ fn entry(minor: u64, patch: u64) -> Entry {
             major: 0,
             minor,
             patch,
+            alpha: None,
         },
         day: "2026-11-21".to_owned(),
         changes: Vec::new(),

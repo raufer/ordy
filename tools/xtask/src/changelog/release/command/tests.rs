@@ -10,12 +10,13 @@ fn words(line: &str) -> Vec<String> {
     line.split_whitespace().map(str::to_owned).collect()
 }
 
-/// Returns what a release of 21 November 2026 asks, with neither option.
+/// Returns what a release of 21 November 2026 asks, with no option.
 fn ask() -> Ask {
     Ask {
         day: "2026-11-21".to_owned(),
         minor: false,
         empty: false,
+        alpha: false,
     }
 }
 
@@ -35,12 +36,29 @@ fn empty() -> Ask {
     }
 }
 
+/// Returns what a release of 21 November 2026 asks with `--alpha`.
+fn alpha() -> Ask {
+    Ask {
+        alpha: true,
+        ..ask()
+    }
+}
+
+/// Returns the alpha `number` of the version `0.minor.patch`.
+const fn alpha_of(minor: u64, patch: u64, number: u64) -> Version {
+    Version {
+        alpha: Some(number),
+        ..at(minor, patch)
+    }
+}
+
 /// Returns the version `0.minor.patch`.
 const fn at(minor: u64, patch: u64) -> Version {
     Version {
         major: 0,
         minor,
         patch,
+        alpha: None,
     }
 }
 
@@ -77,16 +95,18 @@ fn change(name: &str) -> Change {
     }
 }
 
-/// The line of `release` gives the day, and its two options in any order.
+/// The line of `release` gives the day, and its three options in any order.
 ///
-/// Scenario: three lines are read: `--day 2026-11-21`; `--minor --day 2026-11-21`; and `--day 2026-11-21 --empty --minor`.
+/// Scenario: five lines are read: `--day 2026-11-21`; `--minor --day 2026-11-21`; `--day 2026-11-21 --empty --minor`; `--alpha --day 2026-11-21`; and `--day 2026-11-21 --alpha --minor --empty`.
 ///
 /// Expected behavior:
-/// - the first asks for a release of 21 November 2026, neither a minor nor empty;
+/// - the first asks for a release of 21 November 2026, neither a minor, nor empty, nor an alpha;
 /// - the second asks for a minor of that day;
-/// - the third asks for a minor of that day that gathers no file.
+/// - the third asks for a minor of that day that gathers no file;
+/// - the fourth asks for an alpha of that day;
+/// - the fifth asks for an alpha of a minor of that day that gathers no file.
 #[test]
-fn the_line_of_release_gives_the_day_and_its_two_options_in_any_order() {
+fn the_line_of_release_gives_the_day_and_its_three_options_in_any_order() {
     assert_eq!(parse(&words("--day 2026-11-21")), Ok(ask()));
     assert_eq!(parse(&words("--minor --day 2026-11-21")), Ok(minor()));
     assert_eq!(
@@ -96,19 +116,28 @@ fn the_line_of_release_gives_the_day_and_its_two_options_in_any_order() {
             ..minor()
         })
     );
+    assert_eq!(parse(&words("--alpha --day 2026-11-21")), Ok(alpha()));
+    assert_eq!(
+        parse(&words("--day 2026-11-21 --alpha --minor --empty")),
+        Ok(Ask {
+            minor: true,
+            empty: true,
+            ..alpha()
+        })
+    );
 }
 
 /// A line of `release` that cannot be read is refused with the command's own usage.
 ///
-/// Scenario: seven lines are read: `--minor`, with no day; `--day`, with nothing after it; `--day 2026-02-30`, which names no day; `--day 2026-11-21 --patch`; and each option given twice, `--day 2026-11-21 --day 2026-11-22`, `--day 2026-11-21 --minor --minor` and `--empty --day 2026-11-21 --empty`.
+/// Scenario: eight lines are read: `--minor`, with no day; `--day`, with nothing after it; `--day 2026-02-30`, which names no day; `--day 2026-11-21 --patch`; and each option given twice, `--day 2026-11-21 --day 2026-11-22`, `--day 2026-11-21 --minor --minor`, `--empty --day 2026-11-21 --empty` and `--alpha --alpha --day 2026-11-21`.
 ///
 /// Expected behavior:
 /// - each is refused as a failure of `xtask`, with the message written out here for it;
 /// - an option given twice is refused by its name, as in `` `--minor` is given twice. ``;
-/// - the fix of each is the usage of `release`, whole: the command with `--day`, `--minor` and `--empty`, what each asks, and that each is given once.
+/// - the fix of each is the usage of `release`, whole: the command with `--day`, `--minor`, `--empty` and `--alpha`, what each asks, and that each is given once.
 #[test]
 fn a_line_of_release_that_cannot_be_read_is_refused_with_its_usage() {
-    let usage = "Run `cargo xtask release --day YYYY-MM-DD [--minor] [--empty]`: `--day` gives the day of the release, `--minor` makes it the next minor whatever the waiting files ask, and `--empty` makes a release that gathers no file. Each is given once.";
+    let usage = "Run `cargo xtask release --day YYYY-MM-DD [--minor] [--empty] [--alpha]`: `--day` gives the day of the release, `--minor` makes it the next minor whatever the waiting files ask, `--empty` makes a release that gathers no file, and `--alpha` makes it an alpha of the release that it would be. Each is given once.";
     let refusal = |line: &str| {
         parse(&words(line))
             .err()
@@ -137,6 +166,10 @@ fn a_line_of_release_that_cannot_be_read_is_refused_with_its_usage() {
     assert_eq!(
         refusal("--empty --day 2026-11-21 --empty"),
         with("`--empty` is given twice.")
+    );
+    assert_eq!(
+        refusal("--alpha --alpha --day 2026-11-21"),
+        with("`--alpha` is given twice.")
     );
 }
 
@@ -176,6 +209,84 @@ fn a_later_release_is_the_next_minor_when_a_file_breaks_and_else_the_next_patch(
     assert_eq!(
         version(&ask(), program(at(3, 0)), &entries, &[change("a")]),
         Ok(at(3, 1))
+    );
+}
+
+/// An alpha is the first of the release that the command would make, or the one after the newest alpha of that release among the entries.
+///
+/// Scenario: with no entry and the program at `0.1.0`, an alpha gathers one file that does not break. With the entry of `0.1.0-alpha.1` and the program there, an alpha gathers one file that breaks. With the entries of `0.1.0` and of `0.2.0-alpha.1` and `0.2.0-alpha.2`, the program at the second alpha, an alpha gathers one file that does not break. With the entry of `0.1.0` and the program there, an alpha gathers one file that does not break, then one that breaks.
+///
+/// Expected behavior:
+/// - the first is `0.1.0-alpha.1`: the first alpha of the release that the manifest states;
+/// - the second is `0.1.0-alpha.2`: after an alpha of a minor, a break still leads to that minor;
+/// - the third is `0.2.0-alpha.3`;
+/// - the fourth is `0.1.1-alpha.1` and the fifth `0.2.0-alpha.1`: an alpha of the next patch, and of the next minor when a file breaks.
+#[test]
+fn an_alpha_is_the_first_of_its_release_or_the_one_after_the_newest_alpha_of_it() {
+    let one = [change("a")];
+    let breaks = [breaking("a")];
+    let alphas = [
+        entry(at(1, 0)),
+        entry(alpha_of(2, 0, 1)),
+        entry(alpha_of(2, 0, 2)),
+    ];
+
+    assert_eq!(
+        version(&alpha(), program(at(1, 0)), &[], &one),
+        Ok(alpha_of(1, 0, 1))
+    );
+    assert_eq!(
+        version(
+            &alpha(),
+            program(alpha_of(1, 0, 1)),
+            &[entry(alpha_of(1, 0, 1))],
+            &breaks
+        ),
+        Ok(alpha_of(1, 0, 2))
+    );
+    assert_eq!(
+        version(&alpha(), program(alpha_of(2, 0, 2)), &alphas, &one),
+        Ok(alpha_of(2, 0, 3))
+    );
+    assert_eq!(
+        version(&alpha(), program(at(1, 0)), &[entry(at(1, 0))], &one),
+        Ok(alpha_of(1, 1, 1))
+    );
+    assert_eq!(
+        version(&alpha(), program(at(1, 0)), &[entry(at(1, 0))], &breaks),
+        Ok(alpha_of(2, 0, 1))
+    );
+}
+
+/// The release after an alpha is the release that the alpha leads to, whether a file breaks or `--minor` asks; and an alpha below the newest entry is refused.
+///
+/// Scenario: with the entry of `0.1.0-alpha.2` and the program there, a release gathers one file that does not break; then one that breaks; then one that does not break, with `--minor`. Then, with the entries of `0.1.0-alpha.1` and `0.1.0` and the program at `0.1.0-alpha.1`, behind its newest entry, an alpha gathers one file that does not break.
+///
+/// Expected behavior:
+/// - the first three are each `0.1.0`;
+/// - the last is one `[release]` finding at `releases/0.1.0.toml`, which names the alpha that the release would be and the entry that it is not above.
+#[test]
+fn the_release_after_an_alpha_is_the_release_that_it_leads_to() {
+    let stated = program(alpha_of(1, 0, 2));
+    let entries = [entry(alpha_of(1, 0, 2))];
+
+    assert_eq!(version(&ask(), stated, &entries, &[change("a")]), Ok(at(1, 0)));
+    assert_eq!(
+        version(&ask(), stated, &entries, &[breaking("a")]),
+        Ok(at(1, 0))
+    );
+    assert_eq!(
+        version(&minor(), stated, &entries, &[change("a")]),
+        Ok(at(1, 0))
+    );
+    assert_eq!(
+        refused(
+            &alpha(),
+            program(alpha_of(1, 0, 1)),
+            &[entry(alpha_of(1, 0, 1)), entry(at(1, 0))],
+            &[change("a")]
+        ),
+        Some("[release] releases/0.1.0.toml:1: The release would be `0.1.0-alpha.2`, and this entry holds `0.1.0`: a number is never used twice, and a release is numbered above the last. — fix: State `0.1.0`, the last version released, as the program's version in `Cargo.toml`; the release then takes the number after it.".to_owned())
     );
 }
 
@@ -250,6 +361,7 @@ fn from_one_point_zero_on_the_command_numbers_no_release() {
         major: 1,
         minor: 0,
         patch: 0,
+        alpha: None,
     };
     let waiting = [change("a")];
     let finding = Some("[release] Cargo.toml:1: The program is at `1.0.0`, and the command numbers no release from 1.0 on. — fix: Keep the program below 1.0 until that numbering is built: `docs/versioning.md` lists it under \"Not built yet\".".to_owned());

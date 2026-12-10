@@ -9,6 +9,8 @@
 //! ([`page`]), raises each number where the tree states one ([`numbers`],
 //! [`program`]), brings the lock files in line ([`steps`]), and prints the
 //! release entry as one line of JSON, which a release attaches ([`command`]).
+//! With `--alpha` it prepares an alpha of the release that it would make,
+//! which it gathers, raises and writes alike.
 //!
 //! The day of a release is an argument of the command ([`day`]): nothing
 //! here reads a clock.

@@ -19,8 +19,42 @@ const NOTICES_HEAD: &str = "      TOOLS: cargo-about\n      TRIPLE: x86_64-unkno
 /// The last line of the script that writes the notices.
 const NOTICES_LINE: &str = "          grep -c . release-out/program/THIRD-PARTY-NOTICES.txt release-out/module/THIRD-PARTY-NOTICES.txt\n";
 
-/// The workflow's one trigger, as committed.
-const ON: &str = "on:\n  workflow_dispatch:\n";
+/// The description of the one input of the workflow's trigger, as
+/// committed.
+macro_rules! description {
+    () => {
+        "Publish the alpha that the commit states, after the approval of the environment release: ordy to Python's package index, then the GitHub release and its tag. A run on main alone may; unticked, the run is a dry run."
+    };
+}
+
+/// The workflow's one trigger, as committed, with its one input.
+const ON: &str = concat!(
+    "on:\n  workflow_dispatch:\n    inputs:\n      publish:\n        description: \"",
+    description!(),
+    "\"\n        type: boolean\n        default: false\n"
+);
+
+/// The condition that the job `publish` runs on, as committed.
+const CONDITION: &str = "    if: ${{ inputs.publish && github.ref == 'refs/heads/main' }}\n";
+
+/// The environment that the job `publish` runs in, as committed.
+const ENVIRONMENT: &str = "    environment: release\n";
+
+/// The head of the job `installers`, up to its permissions.
+const INSTALLERS_HEAD: &str = "  installers:\n    needs: [ref, notices, linux, linux-arm, macos-arm64, macos-x86_64, windows, windows-arm]\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    permissions:\n      contents: read\n";
+
+/// The last permission of the job `publish`, and the line after it.
+const PUBLISH_GRANTS_END: &str = "      attestations: write # to keep the attestation of each artefact with the repository\n    steps:\n";
+
+/// The `with` of the step that uploads to Python's package index.
+const UPLOAD_WITH: &str = "          packages-dir: release-pypi/\n          attestations: true\n";
+
+/// The run's token, as the step that makes the GitHub release reads it.
+const TOKEN: &str = "          GH_TOKEN: ${{ github.token }}\n";
+
+/// The `env` of the step of `installers` that holds every artefact free of
+/// each runner's paths.
+const INSTALLERS_ENV: &str = "        env:\n          UV_PYTHON_PREFERENCE: only-managed\n";
 
 /// A planted fault: a text of the committed workflow, what it is replaced
 /// by, and the sentences that the planted workflow gives.
@@ -138,39 +172,66 @@ pub(super) const EXPRESSIONS: [Planted; 9] = [
     ),
 ];
 
-/// The triggers: four that are more than a start by hand, and three
-/// spellings of a start by hand alone, which give nothing.
-pub(super) const TRIGGERS: [Planted; 7] = [
+/// The triggers: six that are not a start by hand with its one input, as
+/// committed, and two spellings of that one, which give nothing.
+pub(super) const TRIGGERS: [Planted; 8] = [
     (
         ON,
         "on: [workflow_dispatch, workflow_call]\n",
         &[
-            "the workflow starts on [\"workflow_dispatch\",\"workflow_call\"], and not by hand alone",
+            "the workflow starts on [\"workflow_dispatch\",\"workflow_call\"], and not by hand alone, with the inputs of its list",
         ],
     ),
     (
         ON,
         "on:\n  workflow_dispatch:\n  workflow_call:\n",
         &[
-            "the workflow starts on {\"workflow_dispatch\":null,\"workflow_call\":null}, and not by hand alone",
+            "the workflow starts on {\"workflow_dispatch\":null,\"workflow_call\":null}, and not by hand alone, with the inputs of its list",
         ],
     ),
-    (ON, "on: workflow_dispatch\n", &[]),
-    (ON, "on: [workflow_dispatch]\n", &[]),
-    (ON, "on:\n  workflow_dispatch: {}\n", &[]),
+    (
+        ON,
+        "on: workflow_dispatch\n",
+        &["the workflow starts on \"workflow_dispatch\", and not by hand alone, with the inputs of its list"],
+    ),
+    (
+        ON,
+        "on:\n  workflow_dispatch:\n    inputs:\n      publish:\n        type: boolean\n        default: true\n",
+        &[
+            "the workflow starts on {\"workflow_dispatch\":{\"inputs\":{\"publish\":{\"type\":\"boolean\",\"default\":true}}}}, and not by hand alone, with the inputs of its list",
+        ],
+    ),
     (
         ON,
         "on:\n  workflow_dispatch:\n    inputs:\n      x:\n        type: string\n",
         &[
-            "the workflow starts on {\"workflow_dispatch\":{\"inputs\":{\"x\":{\"type\":\"string\"}}}}, and not by hand alone",
+            "the workflow starts on {\"workflow_dispatch\":{\"inputs\":{\"x\":{\"type\":\"string\"}}}}, and not by hand alone, with the inputs of its list",
         ],
     ),
     (
         ON,
         "on:\n  workflow_dispatch:\n  push:\n    tags: [\"v*\"]\n",
         &[
-            "the workflow starts on {\"workflow_dispatch\":null,\"push\":{\"tags\":[\"v*\"]}}, and not by hand alone",
+            "the workflow starts on {\"workflow_dispatch\":null,\"push\":{\"tags\":[\"v*\"]}}, and not by hand alone, with the inputs of its list",
         ],
+    ),
+    (
+        ON,
+        concat!(
+            "on: {workflow_dispatch: {inputs: {publish: {default: false, type: boolean, description: \"",
+            description!(),
+            "\"}}}}\n"
+        ),
+        &[],
+    ),
+    (
+        ON,
+        concat!(
+            "\"on\":\n  \"workflow_dispatch\":\n    \"inputs\":\n      \"publish\": {\"type\": \"boolean\", \"default\": false, \"description\": \"",
+            description!(),
+            "\"}\n"
+        ),
+        &[],
     ),
 ];
 
@@ -239,11 +300,11 @@ pub(super) const KEYS: [Planted; 9] = [
     ),
     (
         "jobs:\n",
-        "jobs:\n  publish:\n    permissions:\n      contents: read\n    uses: ./.github/workflows/publish.yml\n",
+        "jobs:\n  called:\n    permissions:\n      contents: read\n    uses: ./.github/workflows/publish.yml\n",
         &[
-            "the job `publish` states `uses`",
-            "the job `publish` gives `steps` as null, where it is a list",
-            "the job `publish` runs on null, which is no hosted runner of the list",
+            "the job `called` states `uses`",
+            "the job `called` gives `steps` as null, where it is a list",
+            "the job `called` runs on null, which is no hosted runner of the list",
         ],
     ),
     (
@@ -366,5 +427,120 @@ pub(super) const UPLOADS: [Planted; 2] = [
         NOTICES_LINE,
         "          grep -c . release-out/program/THIRD-PARTY-NOTICES.txt release-out/module/THIRD-PARTY-NOTICES.txt\n          curl --upload-file x https://example.org/\n",
         &["a script of `notices` sends with `curl --upload-file`"],
+    ),
+];
+
+/// The four ways to publish that the job `publish` is held against: from
+/// another ref, without its environment, with an identity token granted to
+/// another job, and with a secret read; and the run's token, or the upload,
+/// outside that job.
+pub(super) const PUBLISHING: [Planted; 16] = [
+    (
+        CONDITION,
+        "    if: ${{ inputs.publish }}\n",
+        &[
+            "the job `publish` runs on the condition \"${{ inputs.publish }}\", where it runs on `${{ inputs.publish && github.ref == 'refs/heads/main' }}` alone",
+            "the workflow holds the expression `${{ inputs.publish }}`, which is none of the list",
+        ],
+    ),
+    (
+        CONDITION,
+        "    if: ${{ inputs.publish && github.ref == 'refs/heads/alpha' }}\n",
+        &[
+            "the job `publish` runs on the condition \"${{ inputs.publish && github.ref == 'refs/heads/alpha' }}\", where it runs on `${{ inputs.publish && github.ref == 'refs/heads/main' }}` alone",
+            "the workflow holds the expression `${{ inputs.publish && github.ref == 'refs/heads/alpha' }}`, which is none of the list",
+        ],
+    ),
+    (
+        CONDITION,
+        "    if: ${{ inputs.publish || github.ref == 'refs/heads/main' }}\n",
+        &[
+            "the job `publish` runs on the condition \"${{ inputs.publish || github.ref == 'refs/heads/main' }}\", where it runs on `${{ inputs.publish && github.ref == 'refs/heads/main' }}` alone",
+            "the workflow holds the expression `${{ inputs.publish || github.ref == 'refs/heads/main' }}`, which is none of the list",
+        ],
+    ),
+    (
+        CONDITION,
+        "",
+        &[
+            "the job `publish` runs on the condition null, where it runs on `${{ inputs.publish && github.ref == 'refs/heads/main' }}` alone",
+        ],
+    ),
+    (
+        CONDITION,
+        "    if: ${{ always() }}\n",
+        &[
+            "the job `publish` runs on the condition \"${{ always() }}\", where it runs on `${{ inputs.publish && github.ref == 'refs/heads/main' }}` alone",
+        ],
+    ),
+    (
+        ENVIRONMENT,
+        "",
+        &["the job `publish` runs in the environment null, where it runs in `release` alone"],
+    ),
+    (
+        ENVIRONMENT,
+        "    environment: pypi\n",
+        &["the job `publish` runs in the environment \"pypi\", where it runs in `release` alone"],
+    ),
+    (
+        ENVIRONMENT,
+        "    environment:\n      name: release\n",
+        &[
+            "the job `publish` runs in the environment {\"name\":\"release\"}, where it runs in `release` alone",
+        ],
+    ),
+    (
+        INSTALLERS_HEAD,
+        "  installers:\n    needs: [ref, notices, linux, linux-arm, macos-arm64, macos-x86_64, windows, windows-arm]\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    permissions:\n      contents: read\n      id-token: write\n",
+        &[
+            "the job `installers` is granted {\"contents\":\"read\",\"id-token\":\"write\"}, where it is granted `contents: read` alone",
+        ],
+    ),
+    (
+        "permissions: {}\n",
+        "permissions:\n  id-token: write\n",
+        &["the workflow grants {\"id-token\":\"write\"} at its top, where it grants nothing"],
+    ),
+    (
+        INSTALLERS_HEAD,
+        "  installers:\n    needs: [ref, notices, linux, linux-arm, macos-arm64, macos-x86_64, windows, windows-arm]\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    environment: release\n    permissions:\n      contents: read\n",
+        &["the job `installers` states `environment`"],
+    ),
+    (
+        UPLOAD_WITH,
+        "          packages-dir: release-pypi/\n          attestations: true\n          password: ${{ secrets.PYPI_API_TOKEN }}\n",
+        &[
+            "a step of `publish` gives its action {\"packages-dir\":\"release-pypi/\",\"attestations\":true,\"password\":\"${{ secrets.PYPI_API_TOKEN }}\"}, which is not the form of `with` that the list gives it",
+            "the workflow holds the expression `${{ secrets.PYPI_API_TOKEN }}`, which is none of the list",
+        ],
+    ),
+    (
+        TOKEN,
+        "          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n",
+        &["the workflow holds the expression `${{ secrets.GITHUB_TOKEN }}`, which is none of the list"],
+    ),
+    (
+        PUBLISH_GRANTS_END,
+        "      attestations: write # to keep the attestation of each artefact with the repository\n    env:\n      KEY: ${{ secrets.KEY }}\n    steps:\n",
+        &[
+            "the job `publish` sets `KEY` in its `env`",
+            "the workflow holds the expression `${{ secrets.KEY }}`, which is none of the list",
+        ],
+    ),
+    (
+        INSTALLERS_ENV,
+        "        env:\n          UV_PYTHON_PREFERENCE: only-managed\n          GH_TOKEN: ${{ github.token }}\n",
+        &[
+            "a step of `installers` sets `GH_TOKEN` in its `env`",
+            "the workflow holds the expression `${{ github.token }}` outside the job `publish`, the one job that may hold it",
+        ],
+    ),
+    (
+        INSTALLERS_ENV,
+        "        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086\n        with:\n          packages-dir: release-out/\n          attestations: true\n        env:\n          UV_PYTHON_PREFERENCE: only-managed\n",
+        &[
+            "a step of `installers` uses \"pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086\", which is no action of the list",
+        ],
     ),
 ];

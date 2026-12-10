@@ -6,7 +6,8 @@
 //! from the workspace, and the Python package states it three times, in
 //! `python/src/ordy/version.py` and twice in `python/pyproject.toml`, as
 //! its own version and as the version of the program's distribution
-//! ([`program::DISTRIBUTION`]) that it requires. Every other crate
+//! ([`program::DISTRIBUTION`]) that it requires, each as Python's index
+//! spells it ([`Version::python`]): an alpha's `-alpha.N` is `aN` there. Every other crate
 //! of the workspace states `0.0.N` itself, with one N, and so does each
 //! requirement of the workspace on a crate of its own, under
 //! `[workspace.dependencies]` of the root's manifest. The tool states
@@ -48,11 +49,13 @@ const TOOL_NUMBERED: &str = "State `version = \"0.0.0\"` in the tool's manifest:
 /// loaded, which alone take the workspace's version.
 const HOSTS: &str = "crates/hosts/";
 
-/// Names which of the two numbers a place states.
+/// Names which of the two numbers a place states, and how it spells it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Number {
-    /// The product's version.
+    /// The product's version, as Cargo spells it.
     Product,
+    /// The product's version, as Python's index spells it.
+    Package,
     /// The `N` of `0.0.N`.
     Internal,
 }
@@ -103,6 +106,7 @@ impl Numbers {
             return Vec::new();
         }
         let product = (self.product.to_string(), to.to_string());
+        let package = (self.product.python(), to.python());
         let internal = self.internal.map_or_else(
             || (String::new(), String::new()),
             |number| {
@@ -126,6 +130,7 @@ impl Numbers {
             for place in places {
                 let (old, new) = match place.number {
                     Number::Product => &product,
+                    Number::Package => &package,
                     Number::Internal => &internal,
                 };
                 let (start, end) = place.at;
@@ -275,9 +280,10 @@ impl Reader<'_> {
         }
     }
 
-    /// Notes the place of `path` at `at`, which should state `expected`,
-    /// the product's version as that place spells it, between its quotes or
-    /// without them, or refuses it.
+    /// Notes the place of the Python package at `at` of `path`, which
+    /// should state `expected`, the product's version as that place spells
+    /// it in Python's way, between its quotes or without them, or refuses
+    /// it.
     fn product(&mut self, path: &str, text: &str, at: Option<(usize, usize)>, expected: &str) {
         let stated = at
             .and_then(|(start, end)| text.get(start..end))
@@ -286,7 +292,7 @@ impl Reader<'_> {
             self.places.push(Place {
                 path: path.to_owned(),
                 at,
-                number: Number::Product,
+                number: Number::Package,
             });
         } else {
             self.faults.push(Finding::new(
@@ -305,13 +311,14 @@ impl Reader<'_> {
     }
 
     /// Reads the three places where the Python package states the product's
-    /// version, in a tree that holds the member.
+    /// version, as Python's index spells it, in a tree that holds the
+    /// member.
     fn package(&mut self) {
         let project = format!("{MEMBER}/{PROJECT}");
         let Some(text) = self.text(&project) else {
             return;
         };
-        let product = self.product.to_string();
+        let product = self.product.python();
         let requirement = format!("{DISTRIBUTION}=={product}");
         let (version, required) = DeTable::parse(&text).map_or((None, None), |document| {
             let spanned = |keys: &[&str]| value_at(document.get_ref(), keys);

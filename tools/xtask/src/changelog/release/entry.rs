@@ -170,7 +170,7 @@ pub fn read(name: &str, text: &str) -> Result<Entry, Fault> {
         .ok_or_else(|| {
             fault(
                 0,
-                &format!("The entry states no `version` that is three numbers and that its file's name, `{name}`, carries."),
+                &format!("The entry states no `version` that is three numbers, or an alpha of them, and that its file's name, `{name}`, carries."),
             )
         })?;
     let day = text_at(table, "day")

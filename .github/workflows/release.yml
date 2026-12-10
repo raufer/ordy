@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# The release as a dry run. It is started by hand, and on any ref but `main`
-# it is red before anything is built. From one commit it builds what a
-# release would publish, for every target: the program's wheel, the
+# The release: a dry run, and on a run from `main` that asks for it, an
+# alpha published. It is started by hand, and on any ref but `main` it is
+# red before anything is built. From one commit it builds what a release
+# would publish, for every target: the program's wheel, the
 # distribution `ordy`, and the Python package's, `ordy-api`, on the
 # stable ABI from 3.11, for Linux (glibc 2.17 and musl 1.2, by zig, on x86-64
 # and arm64), macOS (11.0 on arm64, 10.12 on x86-64) and Windows (x64 and
@@ -17,19 +18,35 @@
 # GIL off; and no artefact holds a root that a runner of the run noted, in
 # the forms that the gathering job's step lists.
 #
-# It publishes nothing, and nothing in it can: no job is granted more than to
-# read the repository's contents, none asks for an identity token or runs in
-# an environment, no expression reads a secret, and no step uploads to an
-# index, tags or makes a release. What a job built is kept with the run for
-# one day, for the next job, and the run's summary names each artefact with
-# its SHA-256. Every script and every key is held whole by a table of the
-# tool's tests, and a test of the tool holds that no credential can reach a
-# step (`tools/xtask/tests/verify/ci/release/`).
+# A run that does not ask to publish, the default, is a dry run, and
+# publishes nothing. One job alone, `publish`, can: it runs only where the
+# input `publish` is true and the ref is `main`, once every other job has
+# passed, in the environment `release`, which waits for the owner's
+# approval. It alone is granted an identity token, by which it attests what
+# it publishes and uploads the distribution `ordy`, its wheels and its
+# source distribution, to Python's package index by trusted publishing,
+# with attestations; then, with the run's own token, it makes the GitHub
+# release, marked as a pre-release, with the program's archives, their
+# checksums and their attestation, and its tag last. It publishes an alpha
+# alone, and never the Python package, `ordy-api`. No other job is granted
+# more than to read the repository's contents, none asks for a token or runs
+# in an environment, no expression reads a secret, and no other step
+# uploads to an index, tags or makes a release. What a job built is kept
+# with the run for one day, for the next job, and the run's summary names
+# each artefact with its SHA-256. Every script and every key is held whole
+# by a table of the tool's tests, and a test of the tool holds that no
+# credential can reach a step but the publishing job's
+# (`tools/xtask/tests/verify/ci/release/`).
 
 name: release
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the alpha that the commit states, after the approval of the environment release: ordy to Python's package index, then the GitHub release and its tag. A run on main alone may; unticked, the run is a dry run."
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -2554,14 +2571,14 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-      - name: Say what the run built, and that it published nothing
+      - name: Say what the run built
         if: ${{ always() }}
         run: |
           set -euo pipefail
           {
-            echo "## A dry run: nothing was published"
+            echo "## What the run built"
             echo
-            echo "This run built the release's distributions for every target from $GITHUB_SHA and held them. It uploaded nothing to any index, made no tag and no release, and kept its artefacts with the run for one day."
+            echo "This run built the release's distributions for every target from $GITHUB_SHA and held them, and kept its artefacts with the run for one day. Up to here it uploaded nothing, and made no tag and no release: only the job publish does, on a run from main that asks for it, once the environment release is approved, and its own summary then says what it published."
             echo
             if [ -f release-in/linux/free-threaded.txt ]; then
               cat release-in/linux/free-threaded.txt
@@ -2573,4 +2590,135 @@ jobs:
               ! -name paths.txt ! -path '*.unpacked*' | sort | while read -r artefact; do
                 echo "| \`${artefact#*/}\` | \`$(sha256sum "$artefact" | cut -d' ' -f1)\` |"
               done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # The alpha, published: on a run from `main` that asks for it, once every other job has passed and the owner has approved the environment `release`. The distribution `ordy` goes to Python's package index by trusted publishing, with attestations; then the program's archives and their checksums go to a GitHub release marked as a pre-release, whose tag is made last.
+  publish:
+    needs: [linux, linux-arm, macos-arm64, macos-x86_64, windows, installers]
+    if: ${{ inputs.publish && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: write # to make the GitHub release, and its tag
+      id-token: write # to upload by trusted publishing, and to sign the attestations
+      attestations: write # to keep the attestation of each artefact with the repository
+    steps:
+      - name: Fetch what the job linux built, by its id
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.linux.outputs.artifact }}
+          path: release-in/linux
+
+      - name: Fetch what the job linux-arm built, by its id
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.linux-arm.outputs.artifact }}
+          path: release-in/linux-arm
+
+      - name: Fetch what the job macos-arm64 built, by its id
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.macos-arm64.outputs.artifact }}
+          path: release-in/macos-arm64
+
+      - name: Fetch what the job macos-x86_64 built, by its id
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.macos-x86_64.outputs.artifact }}
+          path: release-in/macos-x86_64
+
+      - name: Fetch what the job windows built, by its id
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.windows.outputs.artifact }}
+          path: release-in/windows
+
+      - name: Fetch what the job installers built, by its id
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.installers.outputs.artifact }}
+          path: release-in/installers
+
+      # The version is the one that dist planned the run's archives at, and
+      # each file is found under that version's name: a run at another
+      # version finds none, and stops here.
+      - name: Gather what is published, and refuse a version that is no alpha or whose tag stands
+        run: |
+          set -euo pipefail
+          version=$(jq -r '.releases[] | select(.app_name == "ordy") | .app_version' release-in/installers/dist-manifest-global.json)
+          case "$version" in
+            [0-9]*.[0-9]*.[0-9]*-alpha.[0-9]*) ;;
+            *)
+              echo "::error title=release::the run is at '$version', and this job publishes an alpha alone, MAJOR.MINOR.PATCH-alpha.N, as docs/versioning.md says"
+              exit 1
+              ;;
+          esac
+          py="${version%-alpha.*}a${version##*-alpha.}"
+          found=0
+          git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/v$version" > /dev/null || found=$?
+          if [ "$found" != 2 ]; then
+            echo "::error title=release::the tag v$version stands, or the repository could not be asked (git ls-remote ended with $found): a version number is never used twice"
+            exit 1
+          fi
+          mkdir -p release-pypi release-github
+          for system in linux linux-arm macos-arm64 macos-x86_64 windows; do
+            find "release-in/$system" -maxdepth 1 -type f \( -name "ordy-$py-py3-none-*.whl" -o -name "ordy-$py.tar.gz" \) -exec cp {} release-pypi/ \;
+            find "release-in/$system" -maxdepth 1 -type f \( -name 'ordy-*.tar.xz' -o -name 'ordy-*.zip' \) -exec cp {} release-github/ \;
+          done
+          wheels=$(find release-pypi -name '*.whl' | grep -c . || true)
+          if [ "$wheels" != 8 ] || [ ! -f "release-pypi/ordy-$py.tar.gz" ]; then
+            echo "::error title=release::the distribution ordy at $py is $wheels wheels and $(find release-pypi -name '*.tar.gz' | grep -c . || true) source distribution, where it is the eight wheels of its targets and its one"
+            exit 1
+          fi
+          archives=$(find release-github -type f | sort)
+          if [ "$(printf '%s\n' "$archives" | grep -c .)" != 6 ]; then
+            echo "::error title=release::the program has $(printf '%s\n' "$archives" | grep -c .) archives, where the six targets owe six"
+            exit 1
+          fi
+          for archive in $archives; do
+            name=$(basename "$archive")
+            sum=$(sha256sum "$archive" | cut -d' ' -f1)
+            if ! grep -qFx "$sum *$name" release-in/installers/sha256.sum; then
+              echo "::error title=release::dist's sha256.sum does not give $name its SHA-256, $sum"
+              exit 1
+            fi
+          done
+          (cd release-github && sha256sum --binary ordy-* > sha256.sum)
+          printf '%s\n' "$version" > "$RUNNER_TEMP/version"
+          ls -l release-pypi release-github
+
+      - name: Attest each artefact's provenance
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release-pypi/*
+            release-github/ordy-*.tar.xz
+            release-github/ordy-*.zip
+
+      - name: Upload the distribution ordy to Python's package index, by trusted publishing
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: release-pypi/
+          attestations: true
+
+      # The release is made as a draft, with every asset; publishing it
+      # makes its tag, at the run's commit, last.
+      - name: Make the GitHub release, a pre-release, and its tag last
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          version=$(cat "$RUNNER_TEMP/version")
+          cp "$BUNDLE" "release-github/ordy-$version.attestation.jsonl"
+          gh release create "v$version" release-github/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
+            --title "ordy $version" \
+            --notes "An alpha of ordy: it promises nothing beyond what its reference pages state, and every surface is in preview. CHANGELOG.md says what it changed, and docs/versioning.md what an alpha promises."
+          gh release edit "v$version" --repo "$GITHUB_REPOSITORY" --draft=false
+          {
+            echo "## ordy $version, published"
+            echo
+            echo "The distribution ordy went to Python's package index, and the GitHub release v$version, a pre-release, holds the program's archives, their checksums and their attestation. Its tag, made last, names $GITHUB_SHA."
           } >> "$GITHUB_STEP_SUMMARY"

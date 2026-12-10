@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Every step of the job `publish` of the release's workflow, in its
+//! order: its name, or its action where it has no name; each key it
+//! states beside its name and its script; and its script.
+
+use crate::ci::release::scripts::publish::{
+    GATHER_WHAT_IS_PUBLISHED_AND_REFUSE_A_VERSION_THAT_IS_NO_ALPHA_OR_WHOSE_TAG_STANDS,
+    MAKE_THE_GITHUB_RELEASE_A_PRE_RELEASE_AND_ITS_TAG_LAST,
+};
+use crate::ci::table::Step;
+
+/// Every step of the job `publish`, in the workflow's order.
+pub(super) const STEPS: [Step; 10] = [
+    Step {
+        job: "publish",
+        name: "Fetch what the job linux built, by its id",
+        keys: &[
+            (
+                "uses",
+                "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+            ),
+            ("with.artifact-ids", "${{ needs.linux.outputs.artifact }}"),
+            ("with.path", "release-in/linux"),
+        ],
+        run: None,
+    },
+    Step {
+        job: "publish",
+        name: "Fetch what the job linux-arm built, by its id",
+        keys: &[
+            (
+                "uses",
+                "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+            ),
+            ("with.artifact-ids", "${{ needs.linux-arm.outputs.artifact }}"),
+            ("with.path", "release-in/linux-arm"),
+        ],
+        run: None,
+    },
+    Step {
+        job: "publish",
+        name: "Fetch what the job macos-arm64 built, by its id",
+        keys: &[
+            (
+                "uses",
+                "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+            ),
+            ("with.artifact-ids", "${{ needs.macos-arm64.outputs.artifact }}"),
+            ("with.path", "release-in/macos-arm64"),
+        ],
+        run: None,
+    },
+    Step {
+        job: "publish",
+        name: "Fetch what the job macos-x86_64 built, by its id",
+        keys: &[
+            (
+                "uses",
+                "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+            ),
+            ("with.artifact-ids", "${{ needs.macos-x86_64.outputs.artifact }}"),
+            ("with.path", "release-in/macos-x86_64"),
+        ],
+        run: None,
+    },
+    Step {
+        job: "publish",
+        name: "Fetch what the job windows built, by its id",
+        keys: &[
+            (
+                "uses",
+                "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+            ),
+            ("with.artifact-ids", "${{ needs.windows.outputs.artifact }}"),
+            ("with.path", "release-in/windows"),
+        ],
+        run: None,
+    },
+    Step {
+        job: "publish",
+        name: "Fetch what the job installers built, by its id",
+        keys: &[
+            (
+                "uses",
+                "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+            ),
+            ("with.artifact-ids", "${{ needs.installers.outputs.artifact }}"),
+            ("with.path", "release-in/installers"),
+        ],
+        run: None,
+    },
+    Step {
+        job: "publish",
+        name: "Gather what is published, and refuse a version that is no alpha or whose tag stands",
+        keys: &[],
+        run: Some(GATHER_WHAT_IS_PUBLISHED_AND_REFUSE_A_VERSION_THAT_IS_NO_ALPHA_OR_WHOSE_TAG_STANDS),
+    },
+    Step {
+        job: "publish",
+        name: "Attest each artefact's provenance",
+        keys: &[
+            ("id", "attest"),
+            (
+                "uses",
+                "actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8",
+            ),
+            (
+                "with.subject-path",
+                "release-pypi/*\nrelease-github/ordy-*.tar.xz\nrelease-github/ordy-*.zip\n",
+            ),
+        ],
+        run: None,
+    },
+    Step {
+        job: "publish",
+        name: "Upload the distribution ordy to Python's package index, by trusted publishing",
+        keys: &[
+            (
+                "uses",
+                "pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086",
+            ),
+            ("with.attestations", "true"),
+            ("with.packages-dir", "release-pypi/"),
+        ],
+        run: None,
+    },
+    Step {
+        job: "publish",
+        name: "Make the GitHub release, a pre-release, and its tag last",
+        keys: &[
+            ("env.BUNDLE", "${{ steps.attest.outputs.bundle-path }}"),
+            ("env.GH_TOKEN", "${{ github.token }}"),
+        ],
+        run: Some(MAKE_THE_GITHUB_RELEASE_A_PRE_RELEASE_AND_ITS_TAG_LAST),
+    },
+];

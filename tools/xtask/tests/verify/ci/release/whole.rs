@@ -22,10 +22,10 @@ pub(super) const WORKFLOW: &str = include_str!("../../../../../../.github/workfl
 ///
 /// Expected behavior:
 /// - the workflow is the third that the tool lists, `release.yml`;
-/// - its jobs are the nine of the table, in its order: `ref`, `notices`,
+/// - its jobs are the ten of the table, in its order: `ref`, `notices`,
 ///   `linux`, `linux-arm`, `macos-arm64`, `macos-x86_64`, `windows`,
-///   `windows-arm` and `installers`, and each job's table holds steps of
-///   that job alone;
+///   `windows-arm`, `installers` and `publish`, and each job's table holds
+///   steps of that job alone;
 /// - each job states as many steps as its table holds, each in its place
 ///   with the same name, the same keys with the same values, and the same
 ///   script, line for line.
@@ -50,7 +50,8 @@ fn every_step_of_the_workflow_of_the_release_is_the_table_s() {
             "macos-x86_64",
             "windows",
             "windows-arm",
-            "installers"
+            "installers",
+            "publish"
         ]
     );
     assert_eq!(jobs, tabled);
@@ -78,9 +79,10 @@ fn every_step_of_the_workflow_of_the_release_is_the_table_s() {
 /// Every other key of the workflow of the release is the table's.
 ///
 /// Scenario: the committed workflow is parsed, its jobs' steps are left
-/// out, and every key that remains is flattened: the name, the one event,
-/// the permissions and the environment at the top, and each job's needs,
-/// runner, time limit, permissions, shell, environment and outputs.
+/// out, and every key that remains is flattened: the name, the one event
+/// with its one input, the permissions and the variables at the top, and
+/// each job's needs, condition, runner, time limit, environment,
+/// permissions, shell, variables and outputs.
 ///
 /// Expected behavior:
 /// - the keys and their values are the table's: no key more, none less, and
@@ -110,8 +112,8 @@ fn every_other_key_of_the_workflow_of_the_release_is_the_table_s() {
     assert_eq!(stated, tabled);
 }
 
-/// No credential can reach a step of the workflow of the release, so it
-/// publishes nothing.
+/// No credential can reach a step of the workflow of the release but the
+/// job `publish`'s, which runs from `main` alone, in its environment.
 ///
 /// Scenario: the committed workflow is read whole, as text and as its
 /// parsed document, whatever its tables say, and held to the allow-lists:
@@ -122,12 +124,14 @@ fn every_other_key_of_the_workflow_of_the_release_is_the_table_s() {
 /// test, failed, holds the first.
 ///
 /// Expected behavior:
-/// - nothing is found: it starts by hand alone, grants nothing at its top
-///   and `contents: read` alone in each job, holds no expression, action or
-///   key outside its lists, and no script holds a plain spelling of an
-///   upload.
+/// - nothing is found: it starts by hand alone with its one input, grants
+///   nothing at its top and `contents: read` alone in each job but
+///   `publish`, which runs in the environment `release` on its one
+///   condition with its own grants; it holds no expression, action or key
+///   outside its lists, and no script of another job holds a plain
+///   spelling of an upload.
 #[test]
-fn no_credential_can_reach_a_step_of_the_workflow_of_the_release() {
+fn no_credential_can_reach_a_step_of_the_workflow_of_the_release_but_the_publishing_job_s() {
     let document = parse(WORKFLOW);
 
     let reached = super::credentials::reaching(WORKFLOW, &document);

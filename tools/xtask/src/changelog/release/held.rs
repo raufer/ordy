@@ -7,9 +7,12 @@
 //!   with `.` is a file that a system or an editor leaves in a folder, and
 //!   is no entry; a symbolic link there is never read through, and is a
 //!   finding.
-//! - An entry whose version is a patch above the entry before it holds no
-//!   change that states `breaks = true` ([`patches`]): what breaks is
-//!   released in a minor.
+//! - An entry whose version is a patch above the release before it holds
+//!   no change that states `breaks = true` ([`patches`]): what breaks is
+//!   released in a minor. An alpha promises nothing beyond its reference
+//!   pages, so the release before an entry is the newest one below it that
+//!   is no alpha, and a release above its own alphas alone is a patch of
+//!   none.
 //! - `CHANGELOG.md` is the text that [`page`] gives for the entries, to the
 //!   byte, and no symbolic link; with no entry there is no page, and one
 //!   that exists is a finding ([`held`]). `cargo xtask gen` writes it, and
@@ -87,18 +90,25 @@ pub fn gathered(root: &Path, system: &dyn System) -> (Vec<Entry>, Vec<Finding>) 
     (entries, findings)
 }
 
-/// Returns one finding for each entry that is a patch above the entry
-/// before it and holds a change that breaks.
+/// Returns one finding for each entry that is a patch above the release
+/// before it, the newest entry below it that is no alpha, and holds a
+/// change that breaks.
 #[must_use]
 pub fn patches(entries: &[Entry]) -> Vec<Finding> {
     let mut sorted: Vec<&Entry> = entries.iter().collect();
     sorted.sort_by_key(|entry| entry.version);
     sorted
         .iter()
-        .zip(sorted.iter().skip(1))
-        .filter(|(before, after)| {
-            (before.version.major, before.version.minor)
-                == (after.version.major, after.version.minor)
+        .enumerate()
+        .filter_map(|(at, after)| {
+            let before = sorted
+                .get(..at)?
+                .iter()
+                .rev()
+                .find(|before| before.version.alpha.is_none())?;
+            ((before.version.major, before.version.minor)
+                == (after.version.major, after.version.minor))
+                .then_some((before, after))
         })
         .filter_map(|(before, after)| {
             let breaking = after.changes.iter().find(|change| change.breaks)?;

@@ -66,6 +66,7 @@ const fn at(minor: u64, patch: u64) -> Version {
         major: 0,
         minor,
         patch,
+        alpha: None,
     }
 }
 
@@ -119,6 +120,76 @@ fn a_release_raises_each_number_where_it_is_stated_and_nothing_else() {
         ]
     );
     assert_eq!(numbers.raised(at(1, 0)), Vec::new());
+}
+
+/// An alpha is stated as Cargo spells it in the manifest and as Python's index spells it in the Python package, and a release raises each in its own spelling, to an alpha and from one.
+///
+/// Scenario: the stand-in's numbers are raised to `0.2.0-alpha.1`. Then a stand-in at `0.2.0-alpha.1` is read, stating `0.2.0a1` in the Python package, and raised to `0.2.0`. Last, the same stand-in is read with the module stating `0.2.0-alpha.1`, Cargo's spelling.
+///
+/// Expected behavior:
+/// - raised to the alpha, the root's manifest states `0.2.0-alpha.1`, and the project file and the module state `0.2.0a1`, the requirement `ordy==0.2.0a1`;
+/// - the stand-in at the alpha reads, with the product at `0.2.0-alpha.1`, and raised to `0.2.0` its root's manifest, project file and module state `0.2.0`, the requirement `ordy==0.2.0`;
+/// - the module in Cargo's spelling is one `[release]` finding at its line 5, which says that it does not state `0.2.0a1`.
+#[test]
+fn an_alpha_is_stated_in_cargo_s_spelling_and_in_python_s_and_raised_in_each() {
+    let alpha = Version {
+        alpha: Some(1),
+        ..at(2, 0)
+    };
+    let raised = located(&MEMBERS, TOOL, &|path| tree(&[], path))
+        .map_or_default(|numbers| numbers.raised(alpha));
+    let text = |raised: &[(String, String)], path: &str| {
+        raised
+            .iter()
+            .find(|(file, _)| file == path)
+            .map(|(_, text)| text.clone())
+    };
+    assert_eq!(
+        text(&raised, "Cargo.toml"),
+        Some(ROOT.replace("version = \"0.1.0\"", "version = \"0.2.0-alpha.1\"").replace("0.0.1", "0.0.2"))
+    );
+    assert_eq!(
+        text(&raised, "python/pyproject.toml"),
+        Some("[project]\nname = \"ordy-api\"\nversion = \"0.2.0a1\"\ndependencies = [\"left==0.1.0\", \"ordy==0.2.0a1\"]\n\n[tool.uv]\nrequired-version = \"==0.1.0\"\n".to_owned())
+    );
+    assert_eq!(
+        text(&raised, "python/src/ordy/version.py"),
+        Some(MODULE.replacen("0.1.0", "0.2.0a1", 1))
+    );
+
+    let at_alpha = [
+        ("Cargo.toml", ROOT.replace("version = \"0.1.0\"", "version = \"0.2.0-alpha.1\"")),
+        ("python/pyproject.toml", PROJECT.replace("version = \"0.1.0\"", "version = \"0.2.0a1\"").replace("ordy==0.1.0", "ordy==0.2.0a1")),
+        ("python/src/ordy/version.py", MODULE.replacen("0.1.0", "0.2.0a1", 1)),
+    ];
+    let numbers = located(&MEMBERS, TOOL, &|path| tree(&at_alpha, path))
+        .expect("the stand-in at an alpha states its numbers");
+    assert_eq!(numbers.product, alpha);
+    let released = numbers.raised(at(2, 0));
+    assert_eq!(
+        text(&released, "Cargo.toml"),
+        Some(ROOT.replace("version = \"0.1.0\"", "version = \"0.2.0\"").replace("0.0.1", "0.0.2"))
+    );
+    assert_eq!(
+        text(&released, "python/pyproject.toml"),
+        Some(PROJECT.replace("version = \"0.1.0\"", "version = \"0.2.0\"").replace("ordy==0.1.0", "ordy==0.2.0"))
+    );
+    assert_eq!(
+        text(&released, "python/src/ordy/version.py"),
+        Some(MODULE.replacen("0.1.0", "0.2.0", 1))
+    );
+
+    let mut cargo_spelt = at_alpha.to_vec();
+    cargo_spelt[2].1 = MODULE.replacen("0.1.0", "0.2.0-alpha.1", 1);
+    assert_eq!(
+        located(&MEMBERS, TOOL, &|path| tree(&cargo_spelt, path))
+            .err()
+            .unwrap_or_default()
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>(),
+        ["[release] python/src/ordy/version.py:5: `python/src/ordy/version.py` does not state `0.2.0a1`, and the program is at `0.2.0-alpha.1`. — fix: State the program's version in the three places of the Python package: `VERSION` of `python/src/ordy/version.py`, and `version` and the requirement `ordy==` of `[project]` in `python/pyproject.toml`."]
+    );
 }
 
 /// A tree with no Python member states its numbers in its manifests alone.

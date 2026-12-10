@@ -1,19 +1,24 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What could reach a step of the release's workflow, held by its own
 //! allow-lists through the holder of `../credentials/`:
-//! no upload, tag or release can authenticate without an identity token or
-//! a secret, so the workflow is held to admit no credential by structure,
-//! whatever its scripts say. Its trigger, its permissions, its runners,
-//! every expression, every action and every key of the workflow, of a job,
-//! of a step and of an `env` are each one of a fixed list written out here,
-//! and anything else is a finding, in any spelling. A list of refused spellings over the
-//! scripts stays beside them as a tripwire for the plain ones alone: a
-//! script can always be written another way, and the hold is that no
-//! credential reaches it.
+//! no upload, tag or release can authenticate without an identity token, a
+//! secret or the run's token, so the workflow is held to admit a credential
+//! to one job alone by structure, whatever its scripts say. Its trigger with
+//! its one input, its permissions, its runners, every expression, every
+//! action and every key of the workflow, of a job, of a step and of an `env`
+//! are each one of a fixed list written out here, and anything else is a
+//! finding, in any spelling. The one job that publishes, `publish`, runs in
+//! the environment `release`, whose approval it waits for, on the one
+//! condition that the run asks to publish and is on `main`; it alone is
+//! granted an identity token, and it alone reads the run's token. No
+//! expression anywhere reads a secret. A list of refused spellings over the
+//! other jobs' scripts stays beside them as a tripwire for the plain ones
+//! alone: a script can always be written another way, and the hold is that
+//! no credential reaches it.
 
 use serde_json::Value;
 
-use crate::ci::credentials::{CHECKOUT, DOWNLOAD, Lists, UPLOAD};
+use crate::ci::credentials::{ATTEST, CHECKOUT, DOWNLOAD, Lists, PUBLISH, Publishing, UPLOAD};
 
 /// The keys that the workflow states at its top.
 const TOP_KEYS: [&str; 5] = ["name", "on", "permissions", "env", "jobs"];
@@ -76,9 +81,38 @@ const EXPRESSIONS: [&str; 9] = [
 /// Every condition that a step runs on, byte for byte.
 const CONDITIONS: [&str; 1] = ["${{ always() }}"];
 
+/// The one input that a start by hand takes, as JSON: whether to publish,
+/// a boolean that is false unless it is given.
+const INPUTS: &str = "{\"publish\":{\"description\":\"Publish the alpha that the commit states, after the approval of the environment release: ordy to Python's package index, then the GitHub release and its tag. A run on main alone may; unticked, the run is a dry run.\",\"type\":\"boolean\",\"default\":false}}";
+
+/// The one job that publishes: in the environment `release`, on a run that
+/// asks for it from `main`, granted to write the repository's contents and
+/// its attestations and to ask for an identity token; with the two actions
+/// that attest and upload, the id of the artefact that the job `installers`
+/// keeps, the run's token and the path of the attestation that the run
+/// made, each in a step's `env` where a script reads it.
+const PUBLISHING: Publishing = Publishing {
+    job: "publish",
+    environment: "release",
+    condition: "${{ inputs.publish && github.ref == 'refs/heads/main' }}",
+    permissions: &[
+        ("contents", "write"),
+        ("id-token", "write"),
+        ("attestations", "write"),
+    ],
+    actions: &[ATTEST, PUBLISH],
+    expressions: &[
+        "${{ needs.installers.outputs.artifact }}",
+        "${{ github.token }}",
+        "${{ steps.attest.outputs.bundle-path }}",
+    ],
+    env_keys: &["GH_TOKEN", "BUNDLE"],
+};
+
 /// The release's allow-lists, as the holder takes them.
 const RELEASE: Lists = Lists {
     trigger: "workflow_dispatch",
+    inputs: Some(INPUTS),
     top_keys: &TOP_KEYS,
     job_keys: &JOB_KEYS,
     step_keys: &STEP_KEYS,
@@ -89,12 +123,14 @@ const RELEASE: Lists = Lists {
     actions: &[CHECKOUT, UPLOAD, DOWNLOAD],
     expressions: &EXPRESSIONS,
     conditions: &CONDITIONS,
+    publishing: Some(PUBLISHING),
 };
 
 /// Returns a sentence for each thing in the release's workflow, whose text
 /// is `text` and whose parsed document is `document`, that its allow-lists
 /// do not admit, and for each plain spelling that the tripwire finds;
-/// nothing for a workflow that no credential can reach.
+/// nothing for a workflow that no credential can reach but its job that
+/// publishes, as that job's lists admit.
 pub(super) fn reaching(text: &str, document: &Value) -> Vec<String> {
     crate::ci::credentials::reaching(text, document, &RELEASE)
 }

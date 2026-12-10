@@ -5,8 +5,9 @@
 //! own files, as committed: the table of archives held to the pins, and the
 //! workflow held to its structure and, whole, to the tables of `table.rs`
 //! and `scripts.rs`; the release's workflow, held whole and to publish
-//! from one job alone (`release/`); and the benchmark's run, held whole
-//! (`bench/`).
+//! from one job alone (`release/`); the benchmark's run, held whole
+//! (`bench/`); and every job of every workflow, held to one list of
+//! runners (`runners/`).
 
 mod archives;
 mod bench;
@@ -17,6 +18,7 @@ mod listed;
 mod plan;
 mod refused;
 mod release;
+mod runners;
 mod scripts;
 mod secrets;
 mod shape;

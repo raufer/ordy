@@ -12,5 +12,5 @@ mod hold;
 mod publishing;
 
 pub(super) use actions::{ATTEST, CHECKOUT, DOWNLOAD, PUBLISH, UPLOAD};
-pub(super) use hold::{Lists, reaching};
+pub(super) use hold::{Lists, reaching, unlisted};
 pub(super) use publishing::Publishing;

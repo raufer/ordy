@@ -13,7 +13,7 @@ const CONDITION: &str = "    if: ${{ inputs.publish && github.ref == 'refs/heads
 const ENVIRONMENT: &str = "    environment: release\n";
 
 /// The head of the job `installers`, up to its permissions.
-const INSTALLERS_HEAD: &str = "  installers:\n    needs: [ref, notices, linux, linux-arm, macos-arm64, macos-x86_64, windows, windows-arm]\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    permissions:\n      contents: read\n";
+const INSTALLERS_HEAD: &str = "  installers:\n    needs: [ref, notices, linux, linux-arm, macos-arm64, macos-x86_64, windows, windows-arm]\n    runs-on: ubuntu-26.04\n    timeout-minutes: 30\n    permissions:\n      contents: read\n";
 
 /// The last permission of the job `publish`, and the line after it.
 const PUBLISH_GRANTS_END: &str = "      attestations: write # to keep the attestation of each artefact with the repository\n    steps:\n";
@@ -133,7 +133,7 @@ pub(super) const PUBLISHING: [Planted; 16] = [
     ),
     (
         INSTALLERS_HEAD,
-        "  installers:\n    needs: [ref, notices, linux, linux-arm, macos-arm64, macos-x86_64, windows, windows-arm]\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    permissions:\n      contents: read\n      id-token: write\n",
+        "  installers:\n    needs: [ref, notices, linux, linux-arm, macos-arm64, macos-x86_64, windows, windows-arm]\n    runs-on: ubuntu-26.04\n    timeout-minutes: 30\n    permissions:\n      contents: read\n      id-token: write\n",
         &[
             "the job `installers` is granted {\"contents\":\"read\",\"id-token\":\"write\"}, where it is granted `contents: read` alone",
         ],
@@ -145,7 +145,7 @@ pub(super) const PUBLISHING: [Planted; 16] = [
     ),
     (
         INSTALLERS_HEAD,
-        "  installers:\n    needs: [ref, notices, linux, linux-arm, macos-arm64, macos-x86_64, windows, windows-arm]\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    environment: release\n    permissions:\n      contents: read\n",
+        "  installers:\n    needs: [ref, notices, linux, linux-arm, macos-arm64, macos-x86_64, windows, windows-arm]\n    runs-on: ubuntu-26.04\n    timeout-minutes: 30\n    environment: release\n    permissions:\n      contents: read\n",
         &["the job `installers` states `environment`"],
     ),
     (
@@ -209,7 +209,7 @@ pub(super) const ITS_OWN: [Planted; 7] = [
     ),
     (
         INSTALLERS_HEAD,
-        "  installers:\n    needs: [ref, notices, linux, linux-arm, macos-arm64, macos-x86_64, windows, windows-arm]\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    concurrency:\n      group: release-publish\n    permissions:\n      contents: read\n",
+        "  installers:\n    needs: [ref, notices, linux, linux-arm, macos-arm64, macos-x86_64, windows, windows-arm]\n    runs-on: ubuntu-26.04\n    timeout-minutes: 30\n    concurrency:\n      group: release-publish\n    permissions:\n      contents: read\n",
         &["the job `installers` states `concurrency`"],
     ),
     (

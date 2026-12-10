@@ -145,8 +145,9 @@ fn each_action_and_each_form_of_with_that_the_lists_do_not_hold_is_found() {
 /// Each runner that the lists do not hold is found.
 ///
 /// Scenario: in turn, one text of the committed workflow is replaced by
-/// each fault of `RUNNERS`: a job on a runner of its own, and on another
-/// hosted label.
+/// each fault of `RUNNERS`: a job on a runner of its own, on another
+/// hosted label, and on `ubuntu-latest` and on `windows-latest`, the two
+/// labels that GitHub moves in place of the list's.
 ///
 /// Expected behavior:
 /// - each text that a fault replaces stands once in the committed workflow;

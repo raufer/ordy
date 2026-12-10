@@ -6,6 +6,7 @@ use std::num::NonZeroU32;
 
 use super::lookup::Stands;
 use super::order::Group;
+use super::pytest::BASEDIR;
 use super::read::{IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::statement::{Asked, Statement};
 use super::walk::Way;
@@ -253,12 +254,36 @@ pub(super) type Edges = BTreeMap<(usize, Loads, &'static str), Kept>;
 type Kept = (Certainty, Option<NonZeroU32>);
 
 impl Folded {
-    /// Takes in the edges to files that `also` gives, each as possible:
-    /// what a reading through another basedir gives (2.71). It names no
-    /// external package and writes no missing import here.
+    /// Makes this what a statement gives through its file's own basedir
+    /// (2.70): each edge by [`BASEDIR`], with its certainty, and no
+    /// external package and no missing import.
+    pub(super) fn through_a_basedir(&mut self) {
+        for edge in &mut self.edges {
+            edge.1 = BASEDIR;
+        }
+        self.external.clear();
+        self.missing.clear();
+    }
+
+    /// Whether this names a file for the whole name that its statement
+    /// asks, with no external package and no missing import: where
+    /// Python's import of it finds every part (2.71).
+    pub(super) fn names_a_file(&self) -> bool {
+        let named = self.edges.iter().any(|edge| edge.1 == IMPORT_STATEMENT);
+        named && self.external.is_empty() && self.missing.is_empty()
+    }
+
+    /// Takes in each edge that `also`, a reading through a basedir that
+    /// does not decide, gives, by [`BASEDIR`] and possible, to a file that
+    /// this reading gives no edge to already (2.71); its external packages
+    /// and missing imports are not taken.
     pub(super) fn possibly(&mut self, also: Self) {
-        let possible = also.edges.into_iter();
-        let possible = possible.map(|(file, label, _)| (file, label, Certainty::Possible));
+        let reached: BTreeSet<usize> = self.edges.iter().map(|edge| edge.0).collect();
+        let possible = also
+            .edges
+            .into_iter()
+            .filter(|edge| !reached.contains(&edge.0));
+        let possible = possible.map(|(file, ..)| (file, BASEDIR, Certainty::Possible));
         self.edges.extend(possible);
     }
 

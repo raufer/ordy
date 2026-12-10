@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The basedirs that a file's statements are read through: the one that the file stands in, where it holds a package or a module of a name's first part, and each other that holds one, or the file's own where it holds only a folder of that name (2.68 to 2.72 of `docs/spec/graph.md`).
+//! The basedirs that a file's statements are read through: the one that the file stands in, where it holds a package or a module of a name's first part, and each other that holds one, or the file's own where it holds only a folder of that name; and what a statement gives through them (2.68 to 2.72 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::folders::Folders;
 use crate::link::codebase::Codebase;
+use crate::link::fold::Folded;
 use crate::link::lookup::Lookup;
+
+/// The mechanism of an edge that a statement gives through a basedir,
+/// which pytest's path finds, and not Python's look-up on the roots alone
+/// (2.7, 2.70).
+pub const BASEDIR: &str = "basedir";
 
 /// The basedirs of a codebase as its statements are read, each by its
 /// folder's number, those that are roots left out (2.70): the one that
@@ -25,12 +31,42 @@ pub(in crate::link) struct Through {
     /// The basedir that the file stands in, where it holds a package or
     /// a module of the name's first part: its edges are read with their
     /// own certainty (2.70).
-    pub(in crate::link) own: Option<u32>,
+    own: Option<u32>,
+    /// The basedir that the file stands in, where it holds only a folder
+    /// with no `__init__.py` of that first part: each edge read through
+    /// it alone is possible (2.71).
+    portion: Option<u32>,
     /// Each other basedir that holds a package or a module of that first
-    /// part, and the file's own where it holds only a folder with no
-    /// `__init__.py` of it: each edge read through one alone is possible
-    /// (2.71).
-    pub(in crate::link) others: Vec<u32>,
+    /// part: each edge read through one alone is possible, where that
+    /// reading names a file for the whole name (2.71).
+    others: Vec<u32>,
+}
+
+impl Through {
+    /// Returns what a statement gives through these basedirs, `reading`
+    /// giving what it gives through one, and with none on the roots alone:
+    /// through the file's own, each edge by [`BASEDIR`] with its
+    /// certainty, and no external package and no missing import, where it
+    /// decides (2.70), and else on the roots alone; and each edge that a
+    /// reading through the folder of the file's own or through another
+    /// gives as possible, through another only where it names a file for
+    /// the whole name, since Python's import fails there otherwise (2.71).
+    pub(in crate::link) fn read(self, mut reading: impl FnMut(Option<u32>) -> Folded) -> Folded {
+        let mut gives = reading(self.own);
+        if self.own.is_some() {
+            gives.through_a_basedir();
+        }
+        if let Some(portion) = self.portion {
+            gives.possibly(reading(Some(portion)));
+        }
+        for other in self.others {
+            let also = reading(Some(other));
+            if also.names_a_file() {
+                gives.possibly(also);
+            }
+        }
+        gives
+    }
 }
 
 impl<'given> Basedirs<'given> {
@@ -68,6 +104,7 @@ impl<'given> Basedirs<'given> {
         let Some(own) = self.own.get(file).copied().flatten() else {
             return Through {
                 own: None,
+                portion: None,
                 others: Vec::new(),
             };
         };
@@ -75,13 +112,10 @@ impl<'given> Basedirs<'given> {
         let held = lookup.in_basedir(own, first);
         let decides = held.is_some_and(|held| held.file().is_some());
         let others = self.holding.get(first).into_iter().flatten().copied();
-        let mut others: Vec<u32> = others.filter(|other| *other != own).collect();
-        if held.is_some() && !decides {
-            others.push(own);
-        }
         Through {
             own: decides.then_some(own),
-            others,
+            portion: (held.is_some() && !decides).then_some(own),
+            others: others.filter(|other| *other != own).collect(),
         }
     }
 }

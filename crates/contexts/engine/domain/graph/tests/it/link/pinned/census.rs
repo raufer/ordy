@@ -73,8 +73,8 @@ pub(crate) const CENSUS: [&str; 75] = [
     "an edge to a parent package",
     "an edge to a parent package that no statement gives",
     "an edge to a conftest",
-    "an edge by an import statement to a file that no root names",
-    "an edge by an import statement, possible, to a file that no root names",
+    "an edge through a basedir",
+    "an edge through a basedir, possible",
     "an edge into an external package",
     "a missing import",
     "a missing import caught",
@@ -274,14 +274,10 @@ fn given(builder: &Builder, graph: &Graph<'_, Head>, lines: &mut BTreeSet<&'stat
             if label == Some(ordy_graph::CONFTEST) {
                 lines.insert("an edge to a conftest");
             }
-            if label == Some(ordy_graph::IMPORT_STATEMENT) && graph.module(edge.to).is_none() {
+            if label == Some(ordy_graph::BASEDIR) {
                 lines.insert(match edge.certainty {
-                    Certainty::Certain => {
-                        "an edge by an import statement to a file that no root names"
-                    }
-                    Certainty::Possible => {
-                        "an edge by an import statement, possible, to a file that no root names"
-                    }
+                    Certainty::Certain => "an edge through a basedir",
+                    Certainty::Possible => "an edge through a basedir, possible",
                 });
             }
             lines.insert(match (edge.certainty, edge.loads) {

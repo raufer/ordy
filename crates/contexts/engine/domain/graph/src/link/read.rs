@@ -332,25 +332,17 @@ impl<'index, 'given> Linking<'index, 'given> {
 
     /// Returns what the import of `asked`, a statement of the file at
     /// `file`, gives: read through the basedir that the file stands in,
-    /// where it holds the name's first part, with no external package and
-    /// no missing import, and else on the roots alone (2.70); with each edge to a file that a
-    /// reading through another basedir gives, which holds a package or a
-    /// module of that part, possible (2.71).
+    /// where it holds a package or a module of the name's first part, and
+    /// else on the roots alone (2.70); with what a reading through each
+    /// other basedir gives where it names a file for the whole name (2.71).
     fn read_through(&mut self, file: usize, asked: &Asked<'_>) -> Folded {
         let through = self
             .basedirs
             .through(file, &asked.name, self.lookups.index());
-        let outcomes = self.outcomes(file, asked, through.own);
-        let mut gives = self.gives(&outcomes, asked);
-        if through.own.is_some() {
-            gives.missing.clear();
-            gives.external.clear();
-        }
-        for other in through.others {
-            let outcomes = self.outcomes(file, asked, Some(other));
-            gives.possibly(self.gives(&outcomes, asked));
-        }
-        gives
+        through.read(|basedir| {
+            let outcomes = self.outcomes(file, asked, basedir);
+            self.gives(&outcomes, asked)
+        })
     }
 
     /// Returns what the import of `asked` gives over `outcomes`, its

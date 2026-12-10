@@ -67,7 +67,7 @@ use census::{CENSUS, census};
 /// What linking gives over the inputs below, as a digest, with the number
 /// of linking that gave it: written again at a raised number, or at the
 /// same one with the reason in the change, as the module's doc says.
-const PINNED: (u32, &str) = (6, "36ab1e7d10c24408");
+const PINNED: (u32, &str) = (6, "7a7c3274036488cc");
 
 /// The files that a varied codebase holds beside its own: a name that
 /// `kind` reads as a test file's in each of its ways, a test folder that is

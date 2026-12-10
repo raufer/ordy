@@ -14,6 +14,7 @@ mod basedirs;
 mod edges;
 mod folders;
 
+pub use basedirs::BASEDIR;
 pub(super) use basedirs::Basedirs;
 pub use edges::CONFTEST;
 pub(crate) use edges::give;

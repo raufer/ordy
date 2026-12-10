@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The program's questions over a working tree: `ordy why`, `ordy reach` and `ordy dependents` of a repository that `git` made, asked from its top and from a folder below it, read by the engine that the program composes; and the reach of tests that name their helpers by bare names, held to what pytest ran.
+//! The program's questions over a working tree: `ordy why`, `ordy reach` and `ordy dependents` of a repository that `git` made, asked from its top and from a folder below it, read by the engine that the program composes; and the reach of tests that import their helpers by bare names, held to what pytest ran.
 
 use std::path::Path;
 
@@ -155,7 +155,7 @@ fn the_program_answers_each_question_from_the_top_and_from_a_folder_below_it() {
     );
 }
 
-/// The files of a project whose tests name their helpers by bare names, each with its text: a package `app` at the top, a conftest at the top, the folder `tests` with no `__init__.py`, whose conftest, helpers and package of tests `pkg` stand beside its test, and the folder `other/tests` with no `__init__.py`, whose own `helpers.py` bears the same name as the first's.
+/// The files of a project whose tests import their helpers by bare names, each with its text: a package `app` at the top, a conftest at the top, the folder `tests` with no `__init__.py`, whose conftest, helpers and package of tests `pkg` stand beside its test, and the folder `other/tests` with no `__init__.py`, whose own `helpers.py` bears the same name as the first's.
 const BARE: [(&str, &str); 14] = [
     ("pyproject.toml", "[project]\nname = \"app\"\n"),
     ("app/__init__.py", ""),
@@ -173,7 +173,7 @@ const BARE: [(&str, &str); 14] = [
     ("other/tests/test_c.py", "import helpers\n"),
 ];
 
-/// The reach of each test that names a helper by its bare name holds as certain each file that pytest loaded when it ran that test alone, and as possible the files of another basedir that bear the helper's name, which a run of every test loaded in its place.
+/// The reach of each test that imports a helper by its bare name holds as certain each file that pytest loaded when it ran that test alone, and as possible the files of another basedir that bear the helper's name, which a run of every test loaded in its place.
 ///
 /// Scenario: the files of `BARE` are each written with a first line that appends the file's own path to a log when Python loads it, and each test with a test that passes, and pytest 9.2.0 is run on them, offline, under `python3 -I -B`, with plugin autoload off and its default import mode, `prepend`: on each test alone, on every test, and on `tests` before `other/tests`. Run alone, `tests/test_a.py` loaded `conftest.py`, `tests/conftest.py`, `tests/helpers.py`, `tests/fakes.py` and the files of `app`; `tests/pkg/test_b.py` loaded the two conftests, `tests/helpers.py`, `tests/fakes.py`, `tests/pkg/__init__.py` and `tests/pkg/data.py`; and `other/tests/test_c.py` loaded `conftest.py`, `other/tests/conftest.py` and `other/tests/helpers.py`. Run on every test, pytest took `other/tests` first, and `tests/helpers.py` and `tests/fakes.py` were never loaded, since both tests of `tests` took `helpers` from `other/tests`; run on `tests` first, `other/tests/helpers.py` was never loaded. In a folder of its own, `git init` makes a repository of the files as `BARE` writes them, and the program is asked `reach` of each test.
 ///
@@ -182,7 +182,7 @@ const BARE: [(&str, &str); 14] = [
 /// - the reach of each test holds as certain the test and each file that its run alone loaded, and nothing else;
 /// - it holds as possible the helper of the other folder of tests and what that helper reaches, its conftest, and for `other/tests/test_c.py` the helper of `tests`, which imports `tests/fakes.py`; each loaded in a run of every test in one order, under the name `helpers` (2.71 of `docs/spec/graph.md`).
 #[test]
-fn the_reach_of_a_test_that_names_a_helper_by_its_bare_name_is_what_pytest_ran() {
+fn the_reach_of_a_test_that_imports_a_helper_by_its_bare_name_is_what_pytest_ran() {
     let (top, home) = fresh("questions-bare").unwrap();
     for (path, text) in BARE {
         placed(&top, path, text).unwrap();

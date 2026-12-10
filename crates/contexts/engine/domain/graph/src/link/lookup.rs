@@ -15,7 +15,7 @@ const PATH: &str = "__path__";
 
 /// The root that a basedir's places stand under: none, since a basedir
 /// is a folder that pytest puts on a run's path and no root (2.70).
-const BASEDIR: u32 = u32::MAX;
+const UNROOTED: u32 = u32::MAX;
 
 /// What a folder holds under one name: the three things that a part may
 /// be there (2.19).
@@ -300,7 +300,7 @@ impl<'given> Lookup<'given> {
     pub(super) fn before_the_roots(&self, folder: u32) -> Path {
         let basedir = Place {
             folder,
-            root: BASEDIR,
+            root: UNROOTED,
         };
         Path::of(vec![basedir], self.places.to_vec())
     }
@@ -310,7 +310,7 @@ impl<'given> Lookup<'given> {
     pub(super) fn in_basedir(&self, folder: u32, part: &str) -> Option<Stands> {
         let basedir = Place {
             folder,
-            root: BASEDIR,
+            root: UNROOTED,
         };
         self.stands(basedir, part).map(|(_, stands)| stands)
     }

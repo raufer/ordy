@@ -337,11 +337,11 @@ fn of_pytest() -> Input {
     )
 }
 
-/// Returns the case written by hand of what a statement names through
+/// Returns the case written by hand of what a statement imports through
 /// pytest's basedirs (2.68 to 2.72): under the root `src`, two folders of
 /// tests with no `__init__.py`, each with a conftest and a test module,
-/// the first with a helper that names another by its bare name, and its
-/// test naming the helper, a conftest and a package's module of its
+/// the first with a helper that imports another by its bare name, and its
+/// test importing the helper, a conftest and a package's module of its
 /// basedir by their bare names, and `app` of the root.
 fn of_basedirs() -> Input {
     let none = || holding(&[], &[]);

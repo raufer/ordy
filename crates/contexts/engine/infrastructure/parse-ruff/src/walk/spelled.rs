@@ -78,7 +78,7 @@ enum Bound {
 pub(super) enum Scope {
     /// The module's own.
     Module,
-    /// A function's body.
+    /// A function's body, a `lambda`'s among them.
     Function,
     /// A class's body.
     Class,
@@ -135,7 +135,8 @@ fn giver(module: &str) -> Option<usize> {
 }
 
 impl Spelled {
-    /// Enters the body of a function or of a class.
+    /// Enters the body of a function, a `lambda`'s among them, or of a
+    /// class.
     pub(super) fn enter(&mut self, scope: Scope) {
         self.scopes.push(Bindings::of(scope));
     }

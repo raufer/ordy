@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
-use crate::graph::Loads;
+use crate::graph::{Certainty, Loads};
 use crate::written::{AsRead, Caught, Codebase, Fails, Found, Import, Raised, read};
 
 use super::super::reading::{module, name, reading, relative};
@@ -31,7 +31,7 @@ const DECIDED: Fails = Fails {
     in_a_module: false,
     raised: Raised::ModuleNotFoundError,
     installed: false,
-    ignored: false,
+    certainty: Certainty::Certain,
 };
 
 /// A missing import that is caught, and looked up in no module.
@@ -40,7 +40,7 @@ const CAUGHT: Fails = Fails {
     in_a_module: false,
     raised: Raised::ModuleNotFoundError,
     installed: false,
-    ignored: false,
+    certainty: Certainty::Certain,
 };
 
 /// A missing import that is neither caught nor looked up in a module, whose
@@ -56,7 +56,7 @@ const IN_A_MODULE: Fails = Fails {
     in_a_module: true,
     raised: Raised::ModuleNotFoundError,
     installed: false,
-    ignored: false,
+    certainty: Certainty::Certain,
 };
 
 /// A missing import is caught where each statement of its file that writes it at its hop word stands in a `try` clause that catches an import's failure.

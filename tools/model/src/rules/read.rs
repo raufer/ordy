@@ -186,7 +186,6 @@ fn writing(
     name: &str,
     (point, positive): (Point, Certainty),
 ) -> Option<Vec<File>> {
-    let held = |ignored: bool| !ignored || positive == Certainty::Possible;
     files
         .iter()
         .find(|file| {
@@ -194,7 +193,7 @@ fn writing(
                 import.file == **file
                     && import.name == name
                     && point.includes(import.loads)
-                    && held(import.ignored)
+                    && import.certainty <= positive
             })
         })
         .map(|file| vec![file.clone(), name.to_owned()])

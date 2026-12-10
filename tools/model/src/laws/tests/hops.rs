@@ -116,7 +116,7 @@ pub(super) fn written(
         .iter()
         .filter(|import| universe.contains(&import.file) && includes(point, import.loads))
         .filter(|import| !import.caught && !import.in_a_module && !import.installed)
-        .filter(|import| !import.ignored || certainty == Certainty::Possible)
+        .filter(|import| import.certainty <= certainty)
         .filter(|import| graph.named_files().contains(&import.file))
         .map(|import| (import.file.clone(), import.name.clone()))
         .collect()

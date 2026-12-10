@@ -223,7 +223,7 @@ impl AsRead {
                 held.in_a_module |= fails.in_a_module;
                 held.raised = held.raised.max(fails.raised);
                 held.installed |= fails.installed;
-                held.ignored |= fails.ignored;
+                held.certainty = held.certainty.max(fails.certainty);
             })
             .or_insert(fails);
         self.missing.insert(missing);
@@ -268,7 +268,11 @@ impl AsRead {
                 in_a_module,
                 raised,
                 installed: false,
-                ignored: !at.is_empty(),
+                certainty: if at.is_empty() {
+                    Certainty::Certain
+                } else {
+                    Certainty::Possible
+                },
             };
             let written = Missing {
                 file: file.clone(),
@@ -420,7 +424,7 @@ pub fn read_ignoring(codebase: &Codebase, ignored: &dyn Fn(&str) -> bool) -> AsR
                     in_a_module: false,
                     raised: Raised::ImportError,
                     installed: false,
-                    ignored: false,
+                    certainty: Certainty::Certain,
                 };
                 read.write((file, import, statement), written, fails);
                 continue;

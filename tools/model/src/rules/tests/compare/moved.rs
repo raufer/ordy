@@ -291,7 +291,7 @@ fn writing(file: &str, unit: &str) -> Graph {
                     caught: false,
                     in_a_module: false,
                     installed: false,
-                    ignored: false,
+                    certainty: Certain,
                 }],
                 files(&[file]).into_iter().collect(),
             )

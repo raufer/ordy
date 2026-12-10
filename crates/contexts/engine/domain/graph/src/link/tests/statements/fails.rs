@@ -9,7 +9,7 @@ use facts::{Body, Catches, Catching, Clause, Facts, Guard, Raised, Within};
 use super::super::{built, defines, from, given, linked, module, says, standing, star, stated};
 use super::at_line;
 use crate::link::{Codebase, LazyMode, Written};
-use crate::{Fails, Graph, Head, Ignored, Kind, Loads, Snapshot, link_ignoring};
+use crate::{Certainty, Fails, Graph, Head, Ignored, Kind, Loads, Snapshot, link_ignoring};
 
 /// Returns how each missing import of the file at `path` in `graph` fails,
 /// by its name.
@@ -334,15 +334,15 @@ fn a_missing_import_whose_file_would_stand_at_an_ignored_path_is_kept_with_the_l
     ];
     assert_eq!(kept, expected);
     let fails = fails_of(&graph, "pkg/app.py");
-    let said: BTreeMap<&str, bool> = fails
+    let said: BTreeMap<&str, Certainty> = fails
         .iter()
-        .map(|(name, fails)| (*name, fails.ignored))
+        .map(|(name, fails)| (*name, fails.certainty))
         .collect();
     let expected = BTreeMap::from([
-        ("pkg.plain", false),
-        ("pkg.six.x", true),
-        ("pkg.sub.deep.x", true),
-        ("pkg.version", true),
+        ("pkg.plain", Certainty::Certain),
+        ("pkg.six.x", Certainty::Possible),
+        ("pkg.sub.deep.x", Certainty::Possible),
+        ("pkg.version", Certainty::Possible),
     ]);
     assert_eq!(said, expected);
     let mut asked = asked.into_inner();

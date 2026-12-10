@@ -110,7 +110,7 @@ pub trait Tree {
     /// alone, and never a user's: at a fixed revision, those of the
     /// `.gitignore` files that the revision holds; in the working tree,
     /// those of the `.gitignore` files that stand on disk, and of the files
-    /// of rules outside its folders that [`Tree::rules_outside`] gives.
+    /// of rules outside its folders, as [`Tree::rules_read`] gives them.
     /// Where the tree holds the path, the rules are asked of it all the
     /// same. None by default, as for a tree that holds no rules.
     ///
@@ -124,12 +124,16 @@ pub trait Tree {
         Ok(None)
     }
 
-    /// Returns the bytes of the repository's own files of ignore rules that
-    /// stand outside the tree's folders and that [`Tree::ignored`] reads,
-    /// each after its name and its length, so that what is kept under them
-    /// can be keyed by them: no entry of the tree holds them. None for a
-    /// tree that reads no such file, as a fixed revision, and by default.
-    fn rules_outside(&self) -> Vec<u8> {
+    /// Returns the bytes of the repository's own ignore rules that
+    /// [`Tree::ignored`] reads, so that what is kept under them can be
+    /// keyed by them: in the working tree, the files of rules outside its
+    /// folders, each after its name and its length, and then each
+    /// folder's own file of rules that the last listing read, after its
+    /// path and its token, whether the listing holds that file or its
+    /// rules leave it out. The rules that a tree in memory states are
+    /// given too. None for a tree whose rules are its own files, as a
+    /// fixed revision, whose id covers them, and by default.
+    fn rules_read(&self) -> Vec<u8> {
         Vec::new()
     }
 

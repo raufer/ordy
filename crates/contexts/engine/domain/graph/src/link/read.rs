@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase as written, read into a builder: each file with its kind and its module name, what each dotted name gives, the names that several files bear, and each import, read on every order of the roots that counts for its file, as its edges, an edge into an external package or a missing import (2.21 to 2.27, 2.36 and 2.53 to 2.59 of `docs/spec/graph.md`).
+//! A codebase as written, read into a builder: each file with its kind and its module name, what each dotted name gives, the names that several files bear, and each import, read on every order of the roots that counts for its file, as its edges, an edge into an external package or a missing import (2.21 to 2.27, 2.36 and 2.53 to 2.59 of `docs/spec/graph.md`); `read/missing.rs` gives the builder the missing imports once every file is read.
 
 use std::fmt;
 
@@ -21,9 +21,10 @@ use super::table::{Asker, given};
 use super::walk::{Lookups, Outcomes};
 use crate::build::Builder;
 use crate::edge::Loads;
-use crate::graph::Fails;
 use crate::kind::TEST_NAMES;
 use crate::stdlib::{NAMES, READ};
+
+mod missing;
 
 /// The number of what linking gives: raised with every change to what
 /// [`link`], [`roots`](crate::roots), [`kind`](crate::kind) and a freeze
@@ -444,61 +445,13 @@ impl<'index, 'given> Linking<'index, 'given> {
             put_edges(builder, from, edges, &|target| self.path(target));
         }
         let installs = self.codebase.files.iter().map(|file| file.facts.installs);
-        let tainted = tainted(installs.collect(), &at_import);
-        // Each path is asked once, whichever missing imports would have
-        // their file there.
-        let mut answers: BTreeMap<String, bool> = BTreeMap::new();
-        for missing in pending {
-            let Some(path) = self.path(missing.file) else {
-                continue;
-            };
-            let installed = missing
-                .on_the_way
-                .iter()
-                .any(|file| tainted.get(*file).copied().unwrap_or(false));
-            let mut asked = |at: &String| {
-                *answers
-                    .entry(at.clone())
-                    .or_insert_with(|| ignored(at.as_str()))
-            };
-            let at = missing.would_be.iter().filter(|at| asked(at)).min();
-            if let Some(at) = at {
-                builder.ignored_at(path, &missing.name, missing.loads, at);
-            }
-            let fails = Fails {
-                installed,
-                ignored: at.is_some(),
-                ..missing.fails
-            };
-            builder.missing(path, &missing.name, missing.loads, missing.line, fails);
-        }
+        let paths = |file: usize| self.path(file);
+        missing::put(
+            builder,
+            pending,
+            (installs.collect(), &at_import),
+            &paths,
+            ignored,
+        );
     }
-}
-
-/// Returns, for each file by its place, whether it reaches at import a
-/// file that installs names, itself among them (2.62): one walk back from
-/// the installers, `installs` saying which files are, over the edges at
-/// import `at_import`, each a file's place and its target's.
-fn tainted(installs: Vec<bool>, at_import: &[(usize, usize)]) -> Vec<bool> {
-    let mut back: Vec<Vec<usize>> = vec![Vec::new(); installs.len()];
-    for (from, to) in at_import {
-        if let Some(sources) = back.get_mut(*to) {
-            sources.push(*from);
-        }
-    }
-    let mut waiting: Vec<usize> = (0..installs.len())
-        .filter(|file| installs.get(*file).copied().unwrap_or(false))
-        .collect();
-    let mut tainted = installs;
-    while let Some(file) = waiting.pop() {
-        for source in back.get(file).into_iter().flatten() {
-            if let Some(slot) = tainted.get_mut(*source)
-                && !*slot
-            {
-                *slot = true;
-                waiting.push(*source);
-            }
-        }
-    }
-    tainted
 }

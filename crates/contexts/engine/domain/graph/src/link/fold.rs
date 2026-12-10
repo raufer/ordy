@@ -304,7 +304,7 @@ impl Folded {
             in_a_module: self.in_a_module,
             raised: self.raised,
             installed: false,
-            ignored: false,
+            certainty: Certainty::Certain,
         };
         for name in &self.missing {
             pending.push(Pending {

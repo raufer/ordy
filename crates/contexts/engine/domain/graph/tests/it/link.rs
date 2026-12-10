@@ -140,7 +140,10 @@ pub(crate) fn failing(graph: &Graph<'_, Head>) -> Failing {
                 in_a_module: fails.in_a_module,
                 raised,
                 installed: fails.installed,
-                ignored: fails.ignored,
+                certainty: match fails.certainty {
+                    Certainty::Certain => graph::Certainty::Certain,
+                    Certainty::Possible => graph::Certainty::Possible,
+                },
             };
             failing.insert(key, fails);
         }
@@ -237,8 +240,8 @@ fn linking_reads_the_edges_the_external_packages_and_the_missing_imports_that_th
         census[9] += count_fails(&|fails| fails.raised == Raised::ImportError);
         census[10] += count_fails(&|fails| fails.installed);
         census[11] += count_fails(&|fails| !fails.caught && !fails.in_a_module && !fails.installed);
-        census[12] += count_fails(&|fails| fails.ignored);
-        census[13] += count_fails(&|fails| !fails.ignored);
+        census[12] += count_fails(&|fails| fails.certainty == graph::Certainty::Possible);
+        census[13] += count_fails(&|fails| fails.certainty == graph::Certainty::Certain);
         let count =
             |holds: &dyn Fn(&Edge) -> bool| as_read.edges.iter().filter(|e| holds(e)).count();
         census[0] += as_read.edges.len();

@@ -308,7 +308,7 @@ fn given(builder: &Builder, graph: &Graph<'_, Head>, lines: &mut BTreeSet<&'stat
             if fails.installed {
                 lines.insert("a missing import installed");
             }
-            if fails.ignored {
+            if fails.certainty == Certainty::Possible {
                 lines.insert("a missing import at an ignored path");
             }
         }

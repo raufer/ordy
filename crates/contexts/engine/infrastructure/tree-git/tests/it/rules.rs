@@ -463,3 +463,31 @@ fn a_rule_that_no_commit_holds_ignores_a_path_in_the_working_tree_alone() {
     );
     assert_eq!(at_second.ignored(&path("pkg/version.py")), Ok(None));
 }
+
+/// A rule matches a name in another case in the working tree, where the repository ignores case, and never at a revision, which reads each name by its bytes.
+///
+/// Scenario: the suite's tree with ignore rules is committed and checked out, and the repository's own configuration states that it ignores case; its working tree and the tree at `HEAD` are asked of `pkg/VERSION.py`, which line 1 of `pkg/.gitignore` names as `version.py`.
+///
+/// Expected behavior:
+/// - the working tree says that line 1 of `pkg/.gitignore` ignores it;
+/// - the tree at `HEAD` says that no rule does.
+#[test]
+fn a_rule_matches_a_name_in_another_case_in_the_working_tree_alone() {
+    let folder = checkout(room(), "ignored-case", &Prepared::ignoring());
+    let _ = git(
+        folder.home(),
+        folder.path(),
+        &["config", "core.ignorecase", "true"],
+    );
+    let path = TreePath::new(b"pkg/VERSION.py".to_vec()).expect("the path is a path");
+    let tree = working(&folder).expect("the repository has a working tree");
+    let repository = opened(&folder).expect("the folder is a repository");
+    let at_head = repository.tree("HEAD").expect("the history holds HEAD");
+
+    let rule = Ignoring {
+        file: "pkg/.gitignore".to_owned(),
+        line: NonZeroU32::MIN,
+    };
+    assert_eq!(tree.ignored(&path), Ok(Some(rule)));
+    assert_eq!(at_head.ignored(&path), Ok(None));
+}

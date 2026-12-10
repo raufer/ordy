@@ -204,6 +204,10 @@ pub(super) struct Excludes<'tree> {
     outside: usize,
     /// Whether a rule matches a name in another case.
     case: Case,
+    /// Each folder's own file of rules that was handed over, from the disk
+    /// or from the index, by its path as the repository holds it, with its
+    /// bytes, in the order handed.
+    read: Vec<(Vec<u8>, Vec<u8>)>,
 }
 
 impl<'tree> Excludes<'tree> {
@@ -221,7 +225,18 @@ impl<'tree> Excludes<'tree> {
             } else {
                 Case::Sensitive
             },
+            read: Vec::new(),
         }
+    }
+
+    /// Takes each folder's own file of rules that was handed over so far,
+    /// by its path as the repository holds it, with its bytes, in the
+    /// order of their paths: a file whose rules leave it out of the
+    /// listing among them, since its rules are read all the same.
+    pub(super) fn take_read(&mut self) -> Vec<(Vec<u8>, Vec<u8>)> {
+        let mut read = std::mem::take(&mut self.read);
+        read.sort_unstable();
+        read
     }
 }
 
@@ -244,12 +259,17 @@ impl Rules for Excludes<'_> {
             Some(_) => None,
             None => (self.left_off)(&rules)?,
         };
-        let bytes = stated.or(of_the_index.as_deref()).unwrap_or_default();
+        let given = stated.or(of_the_index.as_deref());
+        let bytes = given.unwrap_or_default();
         let refused = |error: &dyn std::fmt::Display| unreadable("A folder's exclude rules", error);
         let source = gix::path::from_byte_slice(&rules).map_err(|error| refused(&error))?;
         self.lists
             .add_patterns_buffer(bytes, source, Some(Path::new("")), AS_GIT)
-            .map_err(|error| refused(&error))
+            .map_err(|error| refused(&error))?;
+        if let Some(bytes) = given {
+            self.read.push((rules, bytes.to_vec()));
+        }
+        Ok(())
     }
 
     fn ignores(&self, path: &[u8], what: What) -> bool {

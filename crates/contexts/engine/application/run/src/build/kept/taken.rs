@@ -100,10 +100,7 @@ pub(crate) fn taken<'t, T: Tree + Sync>(
     let Some(contents) = contents else {
         return Err(read);
     };
-    let Some(rules) = key::rules(tree, entries) else {
-        return Err(read);
-    };
-    if key::key(context, entries, &contents, &rules) != record.key {
+    if key::key(context, entries, &contents, &tree.rules_read()) != record.key {
         return Err(read);
     }
     let Record {
@@ -175,16 +172,13 @@ pub(crate) fn keep<T: Tree>(
     let Some(table) = key::table(tree, &needed, &contents) else {
         return Stored::NotWritten("a file that linking read has no content id".to_owned());
     };
-    let Some(rules) = key::rules(tree, entries) else {
-        return Stored::NotWritten("a file of ignore rules has no token".to_owned());
-    };
     let pairs: Vec<(&TreePath, [u8; 32])> = needed
         .iter()
         .zip(&table)
         .map(|(path, row)| (*path, row.content))
         .collect();
     let record = Record {
-        key: key::key(context, entries, &pairs, &rules),
+        key: key::key(context, entries, &pairs, &tree.rules_read()),
         begun: caches.begun(),
         table,
         statements: statements.clone(),

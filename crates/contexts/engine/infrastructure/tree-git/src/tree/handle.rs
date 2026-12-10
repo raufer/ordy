@@ -3,8 +3,9 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use encoded::Writer;
 use ports::{
     Changes, Entry, Ignoring, Moved, Place, Revision, Stamp, Token, Tree, TreeError, TreePath,
 };
@@ -84,9 +85,13 @@ pub struct GitTree {
     /// The exclude rules that stand outside the working tree's folders,
     /// as they stood when the tree was made.
     rules: gix::ignore::Search,
-    /// The bytes of the rules outside the folders, each after its name,
-    /// as [`Tree::rules_outside`] gives them.
+    /// The bytes of the rules outside the folders, each after its name
+    /// and its length, with which [`Tree::rules_read`] starts.
     outside: Vec<u8>,
+    /// The bytes of the rules that the last listing read, as
+    /// [`Tree::rules_read`] gives them: none where no listing was asked,
+    /// and as [`material`] gives them otherwise.
+    read: Mutex<Vec<u8>>,
     /// Which spellings of a name the repository holds to be one.
     fold: Fold,
     /// Where the tree stands.
@@ -135,13 +140,12 @@ impl GitTree {
             index,
             rules,
             outside,
+            read: Mutex::default(),
             fold,
             disk,
         })
     }
 
-    /// Returns the tree's memory of the disk, for one request, once the
-    /// request before it is done.
     /// Returns what `asked` gives with the rules of one listing, those
     /// outside the folders to start with, and the disk.
     ///
@@ -169,6 +173,8 @@ impl GitTree {
         asked(&mut rules, &mut *self.disk()?)
     }
 
+    /// Returns the tree's memory of the disk, for one request, once the
+    /// request before it is done.
     fn disk(&self) -> Result<MutexGuard<'_, Disk>, TreeError> {
         let mut disk = self
             .disk
@@ -186,10 +192,16 @@ impl Tree for GitTree {
 
     fn entries(&self) -> Result<Vec<Entry>, TreeError> {
         let mut stamps = BTreeMap::new();
-        let entries =
-            self.with_rules(|rules, disk| working::entries(&self.index, rules, disk, &mut stamps))?;
+        let (entries, stated) = self.with_rules(|rules, disk| {
+            let entries = working::entries(&self.index, rules, disk, &mut stamps)?;
+            Ok((entries, rules.take_read()))
+        })?;
+        let read = material(self.hash, &self.outside, &stated)?;
         if let Ok(mut kept) = self.stamps.lock() {
             *kept = stamps;
+        }
+        if let Ok(mut kept) = self.read.lock() {
+            *kept = read;
         }
         Ok(entries)
     }
@@ -198,8 +210,11 @@ impl Tree for GitTree {
         self.with_rules(|rules, disk| working::ignored(rules, disk, path))
     }
 
-    fn rules_outside(&self) -> Vec<u8> {
-        self.outside.clone()
+    fn rules_read(&self) -> Vec<u8> {
+        self.read
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     fn tokens(&self, paths: &[TreePath]) -> Result<Vec<Token>, TreeError> {
@@ -259,4 +274,31 @@ impl Tree for GitTree {
     fn moved_since<B: Tree>(&self, base: &B) -> Result<Vec<Moved>, TreeError> {
         crate::changed::moved(base, self)
     }
+}
+
+/// Returns the bytes of the rules that a listing read, as
+/// [`Tree::rules_read`] gives them: `outside`, the rules outside the
+/// folders, then how many folders' own files of rules `stated` holds, and
+/// each one's path and token, the id that git gives its bytes by the
+/// object hash `hash`, in the order of their paths.
+///
+/// # Errors
+///
+/// [`TreeError::Unreadable`], where the git library gives no id of a
+/// file's bytes.
+fn material(
+    hash: gix::hash::Kind,
+    outside: &[u8],
+    stated: &[(Vec<u8>, Vec<u8>)],
+) -> Result<Vec<u8>, TreeError> {
+    let mut material = Writer::default();
+    material.run(outside);
+    material.count(stated.len());
+    for (path, bytes) in stated {
+        let token = gix::objs::compute_hash(hash, gix::objs::Kind::Blob, bytes)
+            .map_err(|error| unreadable("A folder's exclude rules", &error))?;
+        material.run(path);
+        material.run(token.as_bytes());
+    }
+    Ok(material.into_bytes())
 }

@@ -3,6 +3,8 @@
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
+use crate::graph::Certainty;
+
 use super::{Graph, Missing, Random, facts};
 
 /// The names that [`missing`] draws a missing import of: two under the
@@ -22,7 +24,8 @@ pub(super) fn stream_of(drawn: &impl std::fmt::Debug) -> Random {
 /// Returns `graph` with, from each of its files once in four, a missing
 /// import of a name of [`MISSING`], each as likely, with a hop word drawn
 /// as [`edge`] draws one, caught once in four, looked up in a module once
-/// in four, installed once in four and at an ignored path once in four;
+/// in four, installed once in four and possible, at an ignored path, once
+/// in four;
 /// and each file given a module name
 /// but once in five; all
 /// drawn from a stream of its own (see [`stream_of`]).
@@ -39,7 +42,11 @@ pub(super) fn missing(graph: Graph) -> Graph {
                 caught: random.one_in(4),
                 in_a_module: random.one_in(4),
                 installed: random.one_in(4),
-                ignored: random.one_in(4),
+                certainty: if random.one_in(4) {
+                    Certainty::Possible
+                } else {
+                    Certainty::Certain
+                },
             });
         }
     }
@@ -50,4 +57,30 @@ pub(super) fn missing(graph: Graph) -> Graph {
         .cloned()
         .collect();
     graph.writing(imports, named)
+}
+
+/// Returns `graph` with the certainty of each of its missing imports
+/// turned once in four, drawn from a stream of its own (see
+/// [`stream_of`]): what a change makes that adds or drops the rule that
+/// ignores the file of a missing part (2.68 of `docs/spec/graph.md`).
+#[must_use]
+pub(super) fn turned(graph: Graph) -> Graph {
+    let random = &mut stream_of(&graph);
+    let missing = graph
+        .missing()
+        .iter()
+        .map(|import| {
+            let certainty = match (random.one_in(4), import.certainty) {
+                (true, Certainty::Certain) => Certainty::Possible,
+                (true, Certainty::Possible) => Certainty::Certain,
+                (false, certainty) => certainty,
+            };
+            Missing {
+                certainty,
+                ..import.clone()
+            }
+        })
+        .collect();
+    let named = graph.named_files().clone();
+    graph.writing(missing, named)
 }

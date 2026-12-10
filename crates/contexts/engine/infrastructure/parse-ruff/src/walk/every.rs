@@ -6,7 +6,9 @@
 //! (`chains.rs`) and the calls of pytest (`pytest.rs`) that the facts keep;
 //! and, wherever it runs, a method called on `globals()`, which binds the
 //! module's `__name__`, and a `:=` or a `case` capture of a name that the
-//! scope declares `global`, which binds it in the module's scope (2.6).
+//! scope declares `global`, which binds it in the module's scope (2.6). A
+//! `lambda`'s body is a scope of its own, which declares nothing `global`:
+//! a `:=` there binds the lambda's own name.
 //!
 //! The statements say when their expressions are looked at
 //! (`statements.rs`), each where it is written, so that the innermost
@@ -21,6 +23,7 @@ use ruff_python_ast::{
 };
 
 use super::names::on_globals;
+use super::spelled::Scope;
 use super::statements::Walk;
 
 /// One step of looking at the expressions of a statement.
@@ -31,6 +34,10 @@ pub(super) enum Look<'a> {
     Fields(&'a InterpolatedStringElements),
     /// Look at a pattern of a `case`.
     Pattern(&'a Pattern),
+    /// Enter the body of a `lambda`, a function's scope of its own.
+    Enter,
+    /// Leave the body of the `lambda` entered last.
+    Leave,
 }
 
 impl<'a> Walk<'a> {
@@ -92,6 +99,8 @@ impl<'a> Walk<'a> {
                 Look::Expression(expression) => self.seen(expression),
                 Look::Fields(fields) => self.look_fields(fields),
                 Look::Pattern(pattern) => self.look_pattern(pattern),
+                Look::Enter => self.spelled.enter(Scope::Function),
+                Look::Leave => self.spelled.leave(),
             }
         }
     }
@@ -266,7 +275,11 @@ impl<'a> Walk<'a> {
             }
             Expr::UnaryOp(unary) => self.wait(&unary.operand),
             Expr::Lambda(lambda) => {
+                // The body is looked at in a scope of its own, entered after
+                // the defaults, which stand in the scope around it.
+                self.looks.push(Look::Leave);
                 self.wait(&lambda.body);
+                self.looks.push(Look::Enter);
                 if let Some(parameters) = &lambda.parameters {
                     self.look_gathered(
                         parameters

@@ -65,6 +65,11 @@ if git cat-file -e "HEAD~1:$entry" 2> /dev/null; then
   echo "::error title=release::$entry was added before the run's commit, so the entry and CHANGELOG.md would not say all that the commit holds: $way"
   exit 1
 fi
+waiting=$(git ls-tree --name-only HEAD changes/ | grep -v '^changes/\.' || true)
+if [ -n "$waiting" ]; then
+  echo "::error title=release::the run's commit adds $entry while files of changes/ still wait, $(printf '%s\n' "$waiting" | paste -sd ' ' -): they landed after the alpha was prepared, so it would ship their changes while the entry and CHANGELOG.md leave them out; prepare the next alpha from the current main with cargo xtask release --alpha, which gathers them, and publish it once it lands"
+  exit 1
+fi
 echo "The run's commit added $entry."
 "#;
 

@@ -5,6 +5,9 @@
 //! is: it alters none and removes none, so that what a release recorded
 //! stays what it recorded. It adds one entry at most, the entry of its own
 //! release, and that entry's version is above every entry that it leaves.
+//! No file of `changes/` waits where it adds one: a release gathers every
+//! waiting file, so a file that waits there landed after the release was
+//! prepared, with a merge of the base, and would ship unsaid.
 //!
 //! The lint reads the changed set alone: a path under `releases/` that the
 //! base holds and that is in the changed set was altered or removed, since
@@ -21,6 +24,9 @@ use crate::finding::Finding;
 
 /// The id of a change that rewrites a release.
 pub const LINT: &str = "CHANGE-004";
+
+/// What mends a change that adds an entry while a file waits beside it.
+const WAITING: &str = "Prepare the release again from the current `main`: `cargo xtask release` gathers every file that waits there, those that landed since the release was prepared among them.";
 
 /// What mends a change that alters, removes or misplaces an entry.
 const FIX: &str = "Restore each entry as the base holds it, and add none but the entry of the change's own release, which `cargo xtask release` writes above every release before it.";
@@ -111,6 +117,33 @@ pub fn findings(
         ));
     }
     found
+}
+
+/// Returns the finding of each entry that the change against `base` adds,
+/// of the paths `added`, while files of `changes/` wait at its head, the
+/// paths `waiting`: the release would ship their changes while its entry
+/// and `CHANGELOG.md` leave them out.
+#[must_use]
+pub fn waiting(base: &str, added: &[&str], waiting: &[&str]) -> Vec<Finding> {
+    if waiting.is_empty() {
+        return Vec::new();
+    }
+    let named: Vec<String> = waiting.iter().map(|path| format!("`{path}`")).collect();
+    added
+        .iter()
+        .map(|path| {
+            Finding::new(
+                LINT,
+                path,
+                1,
+                &format!(
+                    "The change against `{base}` adds this entry while files of `changes/` still wait beside it, {}: a release gathers every waiting file, so these landed after it was prepared, and it would ship their changes while its entry and `CHANGELOG.md` leave them out.",
+                    named.join(", ")
+                ),
+                WAITING,
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]

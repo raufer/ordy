@@ -16,8 +16,8 @@ mod publishing;
 use self::faults::{
     ACTIONS, EXPRESSIONS, GRANTS, KEYS, Planted, RUNNERS, TRIGGERS, UPLOADS, VARIABLES,
 };
-use self::publishing::{ITS_OWN, ITS_STEPS, PUBLISHING};
-use super::credentials::reaching;
+use self::publishing::{EDITED, ITS_OWN, ITS_STEPS, PUBLISHING};
+use super::credentials::{reaching, reaching_with_conditions};
 use super::whole::WORKFLOW;
 use crate::ci::shape::parse;
 
@@ -229,4 +229,31 @@ fn what_the_publishing_job_alone_holds_is_found_changed_or_elsewhere() {
 #[test]
 fn each_step_of_the_publishing_job_is_found_where_it_runs_otherwise() {
     assert_each_planted_is_found(&ITS_STEPS);
+}
+
+/// A status function on a step of the job that publishes is found though
+/// its list is edited beside the workflow to give that step that condition:
+/// the code, and not the list, names the one step that may run on one.
+///
+/// Scenario: in turn, one text of the committed workflow is replaced by
+/// each fault of `EDITED`, and the planted workflow is held to the
+/// release's lists with the conditions of the job `publish` that the fault
+/// gives: the upload on `Always()`, in capitals, and the step that makes
+/// the GitHub release on `success() || failure()`.
+///
+/// Expected behavior:
+/// - each text that a fault replaces stands once in the committed workflow;
+/// - each planted workflow gives exactly the sentences beside it.
+#[test]
+fn a_status_function_on_a_step_of_the_publishing_job_is_found_whatever_its_list_gives() {
+    for (old, new, conditions, expected) in &EDITED {
+        let planted = WORKFLOW.replacen(old, new, 1);
+        let mut found = reaching_with_conditions(&planted, &parse(&planted), conditions);
+        found.sort();
+        let mut expected: Vec<String> = expected.iter().map(|line| (*line).to_owned()).collect();
+        expected.sort();
+
+        assert_eq!(WORKFLOW.matches(old).count(), 1, "{old}");
+        assert_eq!(found, expected, "{new}");
+    }
 }

@@ -22,7 +22,7 @@ use std::collections::BTreeSet;
 
 use serde_json::{Map, Value};
 
-use super::publishing::{Publishing, condition, fitting, kept, publishing_head};
+use super::publishing::{Publishing, condition, fitting, kept, ordered, publishing_head};
 use crate::ci::workflow::flat;
 
 /// The allow-lists that one workflow is held to.
@@ -90,6 +90,15 @@ const SENDING: [&str; 8] = [
     "--request",
     "-X ",
 ];
+
+/// Returns the name of `step`, or its action where it has no name: what a
+/// list knows it by.
+pub(super) fn named(step: &Map<String, Value>) -> &str {
+    step.get("name")
+        .or_else(|| step.get("uses"))
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+}
 
 /// Returns a value as one line of JSON.
 pub(super) fn shown(value: Option<&Value>) -> String {
@@ -231,8 +240,29 @@ fn job(id: &str, job: &Value, lists: &Lists, found: &mut Vec<String>) {
     for step in steps {
         self::step(id, step, lists, publishing, found);
     }
+    named_once(id, steps, found);
     if let Some(publishing) = publishing {
         kept(id, steps, publishing, found);
+        ordered(id, steps, publishing, found);
+    }
+}
+
+/// Each step of the job `id` that has a name, or an action, has one of its
+/// own: a list knows a step by it, and the condition of a step of the job
+/// that publishes is found by it.
+fn named_once(id: &str, steps: &[Value], found: &mut Vec<String>) {
+    let mut names = BTreeSet::new();
+    for name in steps
+        .iter()
+        .filter_map(Value::as_object)
+        .map(named)
+        .filter(|name| !name.is_empty())
+    {
+        if !names.insert(name) {
+            found.push(format!(
+                "the job `{id}` names two steps \"{name}\", where a list knows each step by its own name"
+            ));
+        }
     }
 }
 

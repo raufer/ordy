@@ -3,9 +3,10 @@
 //! release entry of its version. A start by hand runs on a branch, and so
 //! builds the newest commit of `main`; the entry and `CHANGELOG.md` say
 //! what changed up to the commit that added the entry. So an alpha is
-//! published from that commit alone: this file runs the step, as the
-//! committed workflow holds it, in checkouts of a tree of three commits,
-//! each fetched two commits deep as the job's checkout fetches it.
+//! published from that commit alone, and that commit holds no waiting file
+//! of `changes/`, which would ship unsaid. This file runs the step, as the
+//! committed workflow holds it, in checkouts of a small tree, each fetched
+//! two commits deep as the job's checkout fetches it.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -37,10 +38,16 @@ fn git(folder: &Path, words: &[&str]) -> bool {
         .is_ok_and(|output| output.status.success())
 }
 
-/// Makes, under `root`, the tree `tree` of three commits on three
-/// branches: `before`, which holds no entry; `added`, which adds
-/// `releases/0.1.0-alpha.1.toml`; and `later`, which changes another file.
-fn three_commits(root: &Path) -> PathBuf {
+/// Makes, under `root`, the tree `tree`, with a branch at each commit:
+/// `before`, which holds the waiting file `changes/a-fix.toml` and the
+/// folder's own `changes/.keep`; `added`, the alpha's release, which
+/// gathers the file into `releases/0.1.0-alpha.1.toml`; `later`, which
+/// changes another file after it; `moved`, a change that lands on
+/// `before` with the waiting file `changes/b-later.toml` while the release
+/// waits for review; `caught-up`, the release once it merged `moved`; and
+/// the two ways that it lands then, `squash`, one commit on `moved`, and
+/// `merged`, a merge commit on `moved`.
+fn history(root: &Path) -> PathBuf {
     let tree = root.join("tree");
     let written = |name: &str, text: &str| {
         let file = tree.join(name);
@@ -48,23 +55,40 @@ fn three_commits(root: &Path) -> PathBuf {
             .is_some_and(|parent| fs::create_dir_all(parent).is_ok())
             && fs::write(file, text).is_ok()
     };
+    let committed = |message: &str| {
+        git(&tree, &["add", "--all", "."])
+            && git(&tree, &["commit", "--quiet", "--message", message])
+    };
+    let branch =
+        |name: &str, from: &str| git(&tree, &["switch", "--quiet", "--create", name, from]);
     assert!(fs::create_dir_all(&tree).is_ok());
     assert!(git(&tree, &["init", "--quiet", "--initial-branch=before"]));
     assert!(written("README.md", "ordy\n"));
-    assert!(git(&tree, &["add", "."]));
-    assert!(git(&tree, &["commit", "--quiet", "--message", "before"]));
-    assert!(git(&tree, &["switch", "--quiet", "--create", "added"]));
+    assert!(written("changes/.keep", ""));
+    assert!(written("changes/a-fix.toml", "kind = \"fixed\"\n"));
+    assert!(committed("before"));
+    assert!(branch("added", "before"));
+    assert!(fs::remove_file(tree.join("changes/a-fix.toml")).is_ok());
     assert!(written(
         "releases/0.1.0-alpha.1.toml",
         "version = \"0.1.0-alpha.1\"\n"
     ));
-    assert!(git(&tree, &["add", "."]));
-    assert!(git(&tree, &["commit", "--quiet", "--message", "added"]));
-    assert!(git(&tree, &["switch", "--quiet", "--create", "later"]));
+    assert!(committed("added"));
+    assert!(branch("later", "added"));
     assert!(written("README.md", "ordy, later\n"));
+    assert!(committed("later"));
+    assert!(branch("moved", "before"));
+    assert!(written("changes/b-later.toml", "kind = \"added\"\n"));
+    assert!(committed("moved"));
+    assert!(branch("caught-up", "added"));
+    assert!(git(&tree, &["merge", "--quiet", "--no-edit", "moved"]));
+    assert!(branch("squash", "moved"));
+    assert!(git(&tree, &["merge", "--quiet", "--squash", "caught-up"]));
+    assert!(committed("squash"));
+    assert!(branch("merged", "moved"));
     assert!(git(
         &tree,
-        &["commit", "--quiet", "--all", "--message", "later"]
+        &["merge", "--quiet", "--no-ff", "--no-edit", "caught-up"]
     ));
     tree
 }
@@ -105,28 +129,32 @@ fn step(root: &Path, tree: &Path, branch: &str, depth: &str, version: &str) -> (
 }
 
 /// An alpha is published from the commit that added its release entry, and
-/// from no other.
+/// from no other, and not where a file of `changes/` still waits.
 ///
-/// Scenario: a tree of three commits, `before` with no entry, `added`,
-/// which adds the entry of `0.1.0-alpha.1`, and `later`, which changes
-/// another file. The step runs in a checkout two commits deep of `added`;
-/// of `later`; of `later`, for a run at `0.1.0-alpha.2`; and in a checkout
-/// of `added` one commit deep.
+/// Scenario: the tree of [`history`]. The step runs in a checkout two
+/// commits deep of `added`; of `later`; of `later`, for a run at
+/// `0.1.0-alpha.2`; in a checkout of `added` one commit deep; and two
+/// commits deep, of `squash` and of `merged`, the release landed after it
+/// merged `main`, which had brought `changes/b-later.toml`.
 ///
 /// Expected behavior:
-/// - `added` passes, and the step says that the commit added the entry;
+/// - `added` passes, `changes/.keep` aside, and the step says that the
+///   commit added the entry;
 /// - `later` is refused: the entry was added before it, and the step says
 ///   what to do instead, to start the release right after the alpha's pull
 ///   request lands or to prepare the next alpha;
 /// - at `0.1.0-alpha.2`, `later` is refused: it holds no entry of it;
 /// - the checkout one commit deep is refused: it holds no parent, so it
-///   cannot tell whether the commit added the entry.
+///   cannot tell whether the commit added the entry;
+/// - `squash` and `merged` are each refused, though each added the entry:
+///   `changes/b-later.toml` waits there, and the step names it and says to
+///   prepare the next alpha from the current `main`.
 #[test]
 fn an_alpha_is_published_from_the_commit_that_added_its_entry_alone() {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("release-added");
     let _ = fs::remove_dir_all(&root);
     assert!(fs::create_dir_all(&root).is_ok());
-    let tree = three_commits(&root);
+    let tree = history(&root);
     let entry = "releases/0.1.0-alpha.1.toml";
 
     assert_eq!(
@@ -160,4 +188,16 @@ fn an_alpha_is_published_from_the_commit_that_added_its_entry_alone() {
             )
         )
     );
+    for landed in ["squash", "merged"] {
+        assert_eq!(
+            step(&root, &tree, landed, "2", "0.1.0-alpha.1"),
+            (
+                false,
+                format!(
+                    "::error title=release::the run's commit adds {entry} while files of changes/ still wait, changes/b-later.toml: they landed after the alpha was prepared, so it would ship their changes while the entry and CHANGELOG.md leave them out; prepare the next alpha from the current main with cargo xtask release --alpha, which gathers them, and publish it once it lands\n"
+                )
+            ),
+            "{landed}"
+        );
+    }
 }

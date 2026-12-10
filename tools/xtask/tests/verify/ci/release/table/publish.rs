@@ -170,6 +170,7 @@ pub(super) const STEPS: [Step; 16] = [
             ),
             ("with.if-no-files-found", "error"),
             ("with.name", "release-github"),
+            ("with.overwrite", "true"),
             ("with.path", "release-github/"),
             ("with.retention-days", "1"),
         ],

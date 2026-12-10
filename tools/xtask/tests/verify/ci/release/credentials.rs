@@ -93,8 +93,9 @@ const INPUTS: &str = "{\"publish\":{\"description\":\"Publish the alpha that the
 /// of the artefact that the job `installers` keeps, the run's token and the
 /// path of the attestation that the run made, each in a step's `env` where
 /// a script reads it; with one step alone on a condition, the one that says
-/// how to finish an upload that stopped; and keeping what the GitHub
-/// release attaches with the run before it uploads.
+/// how to finish an upload that stopped; keeping what the GitHub release
+/// attaches with the run before it uploads, by an artefact that a second
+/// attempt of the run overwrites; and its steps in their order.
 const PUBLISHING: Publishing = Publishing {
     job: "publish",
     environment: "release",
@@ -106,7 +107,13 @@ const PUBLISHING: Publishing = Publishing {
         ("attestations", "write"),
     ],
     actions: &[ATTEST, PUBLISH],
-    forms: &[(CHECKOUT, r#"{"fetch-depth":2,"persist-credentials":false}"#)],
+    forms: &[
+        (CHECKOUT, r#"{"fetch-depth":2,"persist-credentials":false}"#),
+        (
+            UPLOAD,
+            r#"{"name":"release-github","path":"release-github/","retention-days":1,"if-no-files-found":"error","overwrite":true}"#,
+        ),
+    ],
     expressions: &[
         "${{ needs.installers.outputs.artifact }}",
         "${{ github.token }}",
@@ -118,7 +125,21 @@ const PUBLISHING: Publishing = Publishing {
         "${{ failure() && steps.upload.outcome == 'failure' }}",
     )],
     keeps: "release-github/",
+    order: &ORDER,
 };
+
+/// The steps of the job `publish` after it gathers, in the order that they
+/// run.
+const ORDER: [&str; 8] = [
+    "Refuse a commit that did not add the release entry of its version",
+    "Write the release entry as JSON, and sum what the release attaches",
+    "Attest each artefact's provenance",
+    "Put the attestation beside what the release attaches",
+    "Keep what the GitHub release attaches with the run",
+    "Upload the distribution ordy to Python's package index, by trusted publishing",
+    "Say how to finish an upload that stopped",
+    "Make the GitHub release, a pre-release, and its tag last",
+];
 
 /// The release's allow-lists, as the holder takes them.
 const RELEASE: Lists = Lists {
@@ -144,4 +165,23 @@ const RELEASE: Lists = Lists {
 /// publishes, as that job's lists admit.
 pub(super) fn reaching(text: &str, document: &Value) -> Vec<String> {
     crate::ci::credentials::reaching(text, document, &RELEASE)
+}
+
+/// Returns what [`reaching`] returns of the workflow whose text is `text`
+/// and whose parsed document is `document`, held to the release's lists
+/// with `conditions` in place of the conditions that they give the steps
+/// of the job that publishes: a workflow and its lists edited together.
+pub(super) fn reaching_with_conditions(
+    text: &str,
+    document: &Value,
+    conditions: &'static [(&'static str, &'static str)],
+) -> Vec<String> {
+    let lists = Lists {
+        publishing: Some(Publishing {
+            conditions,
+            ..PUBLISHING
+        }),
+        ..RELEASE
+    };
+    crate::ci::credentials::reaching(text, document, &lists)
 }

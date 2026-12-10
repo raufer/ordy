@@ -260,6 +260,8 @@ fn against(
     let (gathered, left, mut findings) = added_entries(context, system, data, &added, &gone);
     let brought = owed::released(owed::files(paths, &said, &was, &gone), &gathered);
     findings.extend(release::history::findings(base, paths, &was.holds, entries));
+    let waiting: Vec<&str> = files.iter().map(|(path, _)| path.as_str()).collect();
+    findings.extend(release::history::waiting(base, &added, &waiting));
     for (path, read) in files {
         let known = if brought
             .brought

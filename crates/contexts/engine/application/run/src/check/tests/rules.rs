@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The default rules judged on the head and its base: their breaches as findings, the missing imports left undecided by why, the head's profile in a few lines, and a rule that holds missing names where they are refused, judged on no graph, and a route that pytest's loading alone closes, which they do not follow (3.1, 3.7, 4.1, 4.2 and 4.4 of `docs/spec/check.md`, section 11 of `docs/spec/rules.md`).
+//! The default rules judged on the head and its base: their breaches as findings, the missing imports left undecided by why, the head's profile in a few lines, and a rule that holds missing names where they are refused, judged on no graph, and a route that pytest's loading alone closes, or a string or a declaration alone, which they do not follow (3.1, 3.7, 4.1, 4.2 and 4.4 of `docs/spec/check.md`, section 11 of `docs/spec/rules.md`).
 
 use graph::{Base, Builder, Followed, Graph, Head, Kind, Point, Selector, Snapshot};
 use ports::MemoryProjects;
@@ -224,6 +224,52 @@ fn a_route_that_pytest_s_loading_alone_closes_is_no_breach_of_the_default_rules(
         ("shop/a.py", "x = 1\n"),
         ("shop/conftest.py", "import shop.a\n"),
         ("shop/test_a.py", ""),
+    ];
+    let engine = engine(
+        &head,
+        history(&[("README.md", "# shop\n")], &head),
+        MemoryProjects::new(),
+    );
+
+    let judged = judged(&engine).unwrap();
+
+    let verdicts: Vec<(&str, Option<Verdict>)> = judged
+        .rules
+        .iter()
+        .map(|rule| (rule.id.as_str(), rule.verdict))
+        .collect();
+    assert_eq!(
+        verdicts,
+        [
+            ("ordy/no-cycle-at-import", Some(Verdict::Kept)),
+            ("ordy/no-missing-import", Some(Verdict::Kept)),
+        ]
+    );
+    assert!(judged.new.is_empty() && judged.owed.is_empty() && judged.paid.is_empty());
+    assert_eq!(judged.profile.cycles().len(), 0);
+}
+
+/// A cycle that a string or a declaration alone closes is no breach of the default rules, which follow the edges by an import statement alone.
+///
+/// Scenario: the base holds `README.md` alone; the head holds a package `shop` whose `a.py` imports `shop.b`, while `b.py` names `shop.a` in a string that it imports by `importlib`, and whose `c.py` imports `shop.d`, while `d.py` declares that a call loads `shop.c`; so each pair loads each other at import only through an edge by `string` or by `declared`, the second certain. The check is asked.
+///
+/// Expected behavior:
+/// - both default rules are kept, with no breach new, owed or paid;
+/// - the profile's lines count no cycle.
+#[test]
+fn a_cycle_that_a_string_or_a_declaration_alone_closes_is_no_breach_of_the_default_rules() {
+    let head = [
+        ("shop/__init__.py", ""),
+        ("shop/a.py", "import shop.b\n"),
+        (
+            "shop/b.py",
+            "import importlib\nimportlib.import_module(\"shop.a\")\n",
+        ),
+        ("shop/c.py", "import shop.d\n"),
+        (
+            "shop/d.py",
+            "import importlib\nimportlib.import_module(NAME)  # ordy: loads(shop.c)\n",
+        ),
     ];
     let engine = engine(
         &head,

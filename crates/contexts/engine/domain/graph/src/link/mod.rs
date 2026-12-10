@@ -16,8 +16,10 @@
 //! `sure.rs` whether a package's file loads a module on every order of
 //! a way; `fold.rs` what an import gives over the orders that count;
 //! `read.rs` the whole codebase read into a [`Builder`](crate::Builder),
-//! each edge with its statement's line; and `pytest/` what pytest loads
-//! for a file besides what its statements load (2.63 to 2.67).
+//! each edge with its statement's line; `strings/` what a file's strings
+//! and declarations load besides what its statements load (2.68 to 2.74);
+//! and `pytest/` what pytest loads for a file besides what its statements
+//! load (2.63 to 2.67).
 //! Nothing here reads a file or a
 //! clock, and the one setting of a run, its lazy mode, is given with the
 //! codebase: the same codebase gives the same content.
@@ -33,6 +35,7 @@ mod order;
 mod pytest;
 mod read;
 mod statement;
+mod strings;
 mod sure;
 mod table;
 mod walk;
@@ -43,3 +46,4 @@ mod tests;
 pub use codebase::{Codebase, LazyMode, TOP, Written};
 pub use pytest::CONFTEST;
 pub use read::{IMPORT_STATEMENT, LINKER, LINKER_READS, PARENT_PACKAGE, Twice, link};
+pub use strings::{DECLARED, STRING};

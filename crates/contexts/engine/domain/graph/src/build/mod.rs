@@ -4,10 +4,12 @@
 //! text that is given once; `freeze.rs` puts the content in its order,
 //! refuses what makes no graph and has the snapshot written, with
 //! `names.rs` for what the dotted names give and `outside.rs` for the
-//! external packages and the missing imports; `error.rs` says what makes
-//! no graph.
+//! external packages and the missing imports; `declared.rs` keeps what
+//! declarations write that gives no edge; `error.rs` says what makes no
+//! graph.
 
 mod builder;
+mod declared;
 mod error;
 mod freeze;
 mod intern;
@@ -20,4 +22,5 @@ mod sets;
 mod tests;
 
 pub use builder::{Borne, Builder, Statements, Way};
+pub use declared::{Declarations, Declared};
 pub use error::BuildError;

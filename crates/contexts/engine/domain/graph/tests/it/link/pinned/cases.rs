@@ -4,8 +4,8 @@
 use std::num::NonZeroU32;
 
 use facts::{
-    Catches, Catching, Clause, Defined, Definition, Enclosure, Facts, Guard, Import, Imported,
-    Origin, Place, Within,
+    Anchor, Catches, Catching, Clause, Defined, Definition, Enclosure, Facts, Folded, Guard,
+    Import, Imported, Literal, Origin, Place, Pragma, Values, Within,
 };
 use model::recorded::Text;
 use ordy_graph::{LazyMode, StatedRoot, States};
@@ -337,13 +337,70 @@ fn of_pytest() -> Input {
     )
 }
 
+/// Returns the case written by hand of what strings and declarations
+/// load (2.68 to 2.74): a package `pkg` of plugins, a file that holds a
+/// literal, a folded string's known value after `__name__`, the open start
+/// of one, and a declaration of loads that lists a name of the package and
+/// one that names nothing, beside a declaration of another verb.
+fn of_strings() -> Input {
+    let none = || holding(&[], &[]);
+    let place = |line| Place {
+        line: NonZeroU32::new(line).unwrap_or(NonZeroU32::MIN),
+        column: NonZeroU32::MIN,
+    };
+    let mut app = none();
+    app.strings.push(Literal {
+        text: "pkg.plugins.a.Thing".to_owned(),
+        place: place(2),
+        within: None,
+    });
+    app.folded.push(Folded {
+        start: None,
+        value: Values::Open {
+            prefix: "pkg.plugins.".to_owned(),
+            suffix: String::new(),
+        },
+        place: place(3),
+        within: None,
+    });
+    let declare = |verb: &str, arguments: &[&str], line| Pragma {
+        tool: "ordy".to_owned(),
+        verb: verb.to_owned(),
+        arguments: arguments.iter().map(|one| (*one).to_owned()).collect(),
+        place: place(line),
+    };
+    app.pragmas
+        .push(declare("loads", &["pkg.plugins.b", "pkg.typo"], 4));
+    app.pragmas.push(declare("load", &["pkg.plugins.b"], 5));
+    let mut plugins = none();
+    plugins.folded.push(Folded {
+        start: Some(Anchor::Module),
+        value: Values::Known(vec![".a".to_owned()]),
+        place: place(1),
+        within: None,
+    });
+    case(
+        vec![
+            ("pkg/__init__.py", none()),
+            ("pkg/plugins/__init__.py", plugins),
+            ("pkg/plugins/a.py", none()),
+            ("pkg/plugins/b.py", none()),
+            ("app.py", app),
+        ],
+        &["."],
+        Vec::new(),
+    )
+}
+
 /// Returns the cases written by hand, of names, of roots, of how missing
-/// imports fail and of what pytest loads.
+/// imports fail, of what pytest loads and of what strings and declarations
+/// load.
 pub(super) fn cases() -> Vec<Input> {
     let mut cases = of_names();
     cases.extend(of_roots());
     cases.push(of_failing());
     cases.push(of_installing());
     cases.push(of_pytest());
+    cases.push(of_strings());
     cases
 }

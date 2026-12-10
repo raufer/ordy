@@ -250,7 +250,7 @@ pub(super) type Edges = BTreeMap<(usize, Loads, &'static str), Kept>;
 
 /// How an edge is kept while its file is read: how sure, and the line of
 /// the first statement that gives it so.
-type Kept = (Certainty, Option<NonZeroU32>);
+pub(super) type Kept = (Certainty, Option<NonZeroU32>);
 
 impl Folded {
     /// Gives `builder` what `statement`, written in the file `from`, was
@@ -296,18 +296,22 @@ impl Folded {
             builder.statement_missing(path, statement.at);
         }
         for (target, mechanism, certainty) in self.edges.iter().filter(|edge| edge.0 != place) {
-            let given = (*certainty, line);
-            let kept = edges
-                .entry((*target, statement.loads, *mechanism))
-                .or_insert(given);
-            // A certain giving stands before a possible one, and of one
-            // certainty the least line, a line before none.
-            let rank =
-                |(certainty, line): Kept| (certainty, crate::line::rank(crate::line::word(line)));
-            if rank(given) < rank(*kept) {
-                *kept = given;
-            }
+            let key = (*target, statement.loads, *mechanism);
+            keep(edges, key, (*certainty, line));
         }
+    }
+}
+
+/// Keeps among `edges` the edge `key`, given as `given`: an edge given
+/// twice is one edge, kept as certain where it is given as certain, with
+/// the least line of the givings so kept (2.3, 2.32).
+pub(super) fn keep(edges: &mut Edges, key: (usize, Loads, &'static str), given: Kept) {
+    let kept = edges.entry(key).or_insert(given);
+    // A certain giving stands before a possible one, and of one
+    // certainty the least line, a line before none.
+    let rank = |(certainty, line): Kept| (certainty, crate::line::rank(crate::line::word(line)));
+    if rank(given) < rank(*kept) {
+        *kept = given;
     }
 }
 

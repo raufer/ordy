@@ -16,6 +16,7 @@ use super::names::{KEYWORDS, Named};
 use super::order::Group;
 use super::pytest;
 use super::statement::{Asked, Reader, Statement, asked};
+use super::strings;
 use super::sure::{Asking, Sure, may_make};
 use super::table::{Asker, given};
 use super::walk::{Lookups, Outcomes};
@@ -31,7 +32,7 @@ use crate::stdlib::{NAMES, READ};
 /// keeps under it is never read for what another linking gives. The pin
 /// of `tests/it/link/pinned.rs` fails where what they give over its inputs
 /// moves and this number does not.
-pub const LINKER: u32 = 5;
+pub const LINKER: u32 = 6;
 
 /// What linking reads that no codebase gives, each list whole and in its
 /// order, so that the pin beside [`LINKER`] holds them: the names of the
@@ -193,6 +194,7 @@ pub fn link(codebase: &Codebase<'_>) -> Result<Builder, Twice> {
     }
     linking.bear(&mut builder);
     linking.edges(&mut builder);
+    strings::give(&mut linking, &mut builder);
     let paths: BTreeSet<&str> = codebase.files.iter().map(|file| file.path).collect();
     pytest::give(&paths, &mut builder);
     Ok(builder)
@@ -201,14 +203,14 @@ pub fn link(codebase: &Codebase<'_>) -> Result<Builder, Twice> {
 /// A codebase while it is linked: its lookups, each file's module name
 /// and the orders that count for it, its imports as they are written,
 /// and what each file makes.
-struct Linking<'index, 'given> {
+pub(super) struct Linking<'index, 'given> {
     /// The codebase.
-    codebase: &'index Codebase<'given>,
+    pub(super) codebase: &'index Codebase<'given>,
     /// The lookups of its names.
-    lookups: Lookups<'index, 'given>,
+    pub(super) lookups: Lookups<'index, 'given>,
     /// Each file's module name, by the file's place; none for a path
     /// given before, which is read once.
-    named: Vec<Option<Named<'given>>>,
+    pub(super) named: Vec<Option<Named<'given>>>,
     /// For each file, the orders that count among those that have its
     /// own project first (2.56).
     own: Vec<Group>,
@@ -275,7 +277,7 @@ impl<'index, 'given> Linking<'index, 'given> {
     }
 
     /// Returns the path of the file at `file` in the codebase's list.
-    fn path(&self, file: usize) -> Option<&'given str> {
+    pub(super) fn path(&self, file: usize) -> Option<&'given str> {
         self.codebase.files.get(file).map(|file| file.path)
     }
 
@@ -304,7 +306,7 @@ impl<'index, 'given> Linking<'index, 'given> {
     /// the name passes through a namespace package of which several
     /// roots hold an `__init__.py`, those that have the projects in any
     /// order (2.59).
-    fn outcomes(&mut self, file: usize, asked: &Asked<'_>) -> Outcomes {
+    pub(super) fn outcomes(&mut self, file: usize, asked: &Asked<'_>) -> Outcomes {
         let own = self.own.get(file).copied().unwrap_or_default();
         let (name, from) = (asked.name.as_str(), asked.from);
         let Some(first) = self.lookups.index().stands_first(file) else {
@@ -326,7 +328,7 @@ impl<'index, 'given> Linking<'index, 'given> {
 
     /// Returns what the import of `asked` gives over `outcomes`, its
     /// ways on the orders that count (2.57, 2.58).
-    fn gives(&mut self, outcomes: &Outcomes, asked: &Asked<'_>) -> Folded {
+    pub(super) fn gives(&mut self, outcomes: &Outcomes, asked: &Asked<'_>) -> Folded {
         let (makes, statements) = (&self.makes, &self.statements);
         let may_make = |file: usize, name: &str| may_make(makes, statements, file, name);
         let sure = &mut self.sure;

@@ -7,9 +7,12 @@ path .
 file pkg/__init__.py
 file pkg/a.py
 | x = 1
+file pkg/c.py
+| x = 1
 file pkg/conftest.py
 | import pkg.a
 file pkg/sub/__init__.py
+| import pkg.c
 file pkg/sub/test_b.py
 | import pkg.a
 file .importlinter
@@ -25,12 +28,12 @@ file .importlinter
 |     pkg.conftest
 |
 | [importlinter:contract:runner]
-| name = test not its package
+| name = test not what its package imports
 | type = forbidden
 | source_modules =
 |     pkg.sub.test_b
 | forbidden_modules =
-|     pkg.sub
+|     pkg.c
 contract scope kept
 ignored 0
 contract runner kept

@@ -19,8 +19,23 @@ const NOTICES_HEAD: &str = "      TOOLS: cargo-about\n      TRIPLE: x86_64-unkno
 /// The last line of the script that writes the notices.
 const NOTICES_LINE: &str = "          grep -c . release-out/program/THIRD-PARTY-NOTICES.txt release-out/module/THIRD-PARTY-NOTICES.txt\n";
 
-/// The workflow's one trigger, as committed.
-const ON: &str = "on:\n  workflow_dispatch:\n";
+/// The description of the one input of the workflow's trigger, as
+/// committed.
+macro_rules! description {
+    () => {
+        "Publish the alpha that the commit states, after the approval of the environment release: ordy to Python's package index, then the GitHub release and its tag. A run on main alone may; unticked, the run is a dry run."
+    };
+}
+
+/// The workflow's one trigger, as committed, with its one input.
+const ON: &str = concat!(
+    "on:\n  workflow_dispatch:\n    inputs:\n      publish:\n        description: \"",
+    description!(),
+    "\"\n        type: boolean\n        default: false\n"
+);
+
+/// The run's token, as the step that makes the GitHub release reads it.
+pub(super) const TOKEN: &str = "          GH_TOKEN: ${{ github.token }}\n";
 
 /// A planted fault: a text of the committed workflow, what it is replaced
 /// by, and the sentences that the planted workflow gives.
@@ -138,39 +153,68 @@ pub(super) const EXPRESSIONS: [Planted; 9] = [
     ),
 ];
 
-/// The triggers: four that are more than a start by hand, and three
-/// spellings of a start by hand alone, which give nothing.
-pub(super) const TRIGGERS: [Planted; 7] = [
+/// The triggers: six that are not a start by hand with its one input, as
+/// committed, and two spellings of that one, which give nothing.
+pub(super) const TRIGGERS: [Planted; 8] = [
     (
         ON,
         "on: [workflow_dispatch, workflow_call]\n",
         &[
-            "the workflow starts on [\"workflow_dispatch\",\"workflow_call\"], and not by hand alone",
+            "the workflow starts on [\"workflow_dispatch\",\"workflow_call\"], and not by hand alone, with the inputs of its list",
         ],
     ),
     (
         ON,
         "on:\n  workflow_dispatch:\n  workflow_call:\n",
         &[
-            "the workflow starts on {\"workflow_dispatch\":null,\"workflow_call\":null}, and not by hand alone",
+            "the workflow starts on {\"workflow_dispatch\":null,\"workflow_call\":null}, and not by hand alone, with the inputs of its list",
         ],
     ),
-    (ON, "on: workflow_dispatch\n", &[]),
-    (ON, "on: [workflow_dispatch]\n", &[]),
-    (ON, "on:\n  workflow_dispatch: {}\n", &[]),
+    (
+        ON,
+        "on: workflow_dispatch\n",
+        &[
+            "the workflow starts on \"workflow_dispatch\", and not by hand alone, with the inputs of its list",
+        ],
+    ),
+    (
+        ON,
+        "on:\n  workflow_dispatch:\n    inputs:\n      publish:\n        type: boolean\n        default: true\n",
+        &[
+            "the workflow starts on {\"workflow_dispatch\":{\"inputs\":{\"publish\":{\"type\":\"boolean\",\"default\":true}}}}, and not by hand alone, with the inputs of its list",
+        ],
+    ),
     (
         ON,
         "on:\n  workflow_dispatch:\n    inputs:\n      x:\n        type: string\n",
         &[
-            "the workflow starts on {\"workflow_dispatch\":{\"inputs\":{\"x\":{\"type\":\"string\"}}}}, and not by hand alone",
+            "the workflow starts on {\"workflow_dispatch\":{\"inputs\":{\"x\":{\"type\":\"string\"}}}}, and not by hand alone, with the inputs of its list",
         ],
     ),
     (
         ON,
         "on:\n  workflow_dispatch:\n  push:\n    tags: [\"v*\"]\n",
         &[
-            "the workflow starts on {\"workflow_dispatch\":null,\"push\":{\"tags\":[\"v*\"]}}, and not by hand alone",
+            "the workflow starts on {\"workflow_dispatch\":null,\"push\":{\"tags\":[\"v*\"]}}, and not by hand alone, with the inputs of its list",
         ],
+    ),
+    (
+        ON,
+        concat!(
+            "on: {workflow_dispatch: {inputs: {publish: {default: false, type: boolean, description: \"",
+            description!(),
+            "\"}}}}\n"
+        ),
+        &[],
+    ),
+    (
+        ON,
+        concat!(
+            "\"on\":\n  \"workflow_dispatch\":\n    \"inputs\":\n      \"publish\": {\"type\": \"boolean\", \"default\": false, \"description\": \"",
+            description!(),
+            "\"}\n"
+        ),
+        &[],
     ),
 ];
 
@@ -239,11 +283,11 @@ pub(super) const KEYS: [Planted; 9] = [
     ),
     (
         "jobs:\n",
-        "jobs:\n  publish:\n    permissions:\n      contents: read\n    uses: ./.github/workflows/publish.yml\n",
+        "jobs:\n  called:\n    permissions:\n      contents: read\n    uses: ./.github/workflows/publish.yml\n",
         &[
-            "the job `publish` states `uses`",
-            "the job `publish` gives `steps` as null, where it is a list",
-            "the job `publish` runs on null, which is no hosted runner of the list",
+            "the job `called` states `uses`",
+            "the job `called` gives `steps` as null, where it is a list",
+            "the job `called` runs on null, which is no hosted runner of the list",
         ],
     ),
     (

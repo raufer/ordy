@@ -19,6 +19,7 @@ const fn version(major: u64, minor: u64, patch: u64) -> Version {
         major,
         minor,
         patch,
+        alpha: None,
     }
 }
 
@@ -54,15 +55,15 @@ fn the_version_of_a_manifest_reads_at_its_keys_and_raising_it_alters_that_one_te
 
 /// A manifest that states no version of three numbers at its keys is a finding.
 ///
-/// Scenario: `package.version` is read from a text that is no TOML; from a manifest with no `version`; from one whose `version` is a pre-release, at line 3; and from one whose `version` is a number.
+/// Scenario: `package.version` is read from a text that is no TOML; from a manifest with no `version`; from one whose `version` is a release candidate, at line 3; and from one whose `version` is a number.
 ///
 /// Expected behavior:
 /// - each is one `[release]` finding in the manifest, whose fix says where the version is stated and in what form;
 /// - the first says that the manifest is not TOML, and the second that it states no `package.version`, each at line 1;
-/// - the third and the fourth say that `package.version` is not a version of three numbers, at line 3.
+/// - the third and the fourth say that `package.version` is not a version of three numbers, nor an alpha of one, at line 3.
 #[test]
 fn a_manifest_that_states_no_version_of_three_numbers_is_a_finding() {
-    let fix = "State the program's version as `version = \"MAJOR.MINOR.PATCH\"`, three numbers with no pre-release, under `[package]` of the manifest of `ordy`, or under `[workspace.package]` of the root's when that manifest says `version.workspace = true`.";
+    let fix = "State the program's version as `version = \"MAJOR.MINOR.PATCH\"`, three numbers, or as `\"MAJOR.MINOR.PATCH-alpha.N\"` for an alpha, under `[package]` of the manifest of `ordy`, or under `[workspace.package]` of the root's when that manifest says `version.workspace = true`.";
     let found = |text: &str| {
         read("m/Cargo.toml", text, &["package", "version"])
             .err()
@@ -88,7 +89,7 @@ fn a_manifest_that_states_no_version_of_three_numbers_is_a_finding() {
         assert_eq!(
             found(text),
             Some(format!(
-                "[release] m/Cargo.toml:3: `package.version` of `m/Cargo.toml` is not a version of three numbers. — fix: {fix}"
+                "[release] m/Cargo.toml:3: `package.version` of `m/Cargo.toml` is not a version of three numbers, nor an alpha of one. — fix: {fix}"
             ))
         );
     }

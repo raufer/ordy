@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{added, findings, is_entry};
+use super::{added, findings, is_entry, waiting};
 use crate::changed::Changed;
 use crate::changelog::release::entry::Entry;
 use crate::changelog::release::version::Version;
@@ -32,6 +32,7 @@ fn entry(minor: u64, patch: u64) -> Entry {
             major: 0,
             minor,
             patch,
+            alpha: None,
         },
         day: "2026-11-21".to_owned(),
         changes: Vec::new(),
@@ -163,4 +164,31 @@ fn an_entry_removed_or_held_by_the_base_is_not_one_that_the_change_adds() {
         added(&paths, &holding(&["releases/0.1.0.toml"])),
         ["releases/0.2.0.toml"]
     );
+}
+
+/// An entry that a change adds while a file of `changes/` waits beside it is a finding: the file landed after the release was prepared, and would ship in it unsaid.
+///
+/// Scenario: a change against `main` adds `releases/0.2.0.toml` while `changes/later.toml` and `changes/other.toml` wait; then adds it while none waits; then adds no entry while `changes/later.toml` waits.
+///
+/// Expected behavior:
+/// - the first is one `CHANGE-004` finding at the entry, which names both waiting files and says that the release would ship their changes while its entry and `CHANGELOG.md` leave them out, and whose fix is to prepare the release again from the current `main`;
+/// - the second and the third give none: a release that gathered every file, and a change that adds no entry, leave nothing out.
+#[test]
+fn an_entry_added_while_a_file_of_changes_waits_is_a_finding() {
+    let entry = ["releases/0.2.0.toml"];
+    let lines = |added: &[&str], files: &[&str]| {
+        waiting("main", added, files)
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(
+        lines(&entry, &["changes/later.toml", "changes/other.toml"]),
+        [
+            "[CHANGE-004] releases/0.2.0.toml:1: The change against `main` adds this entry while files of `changes/` still wait beside it, `changes/later.toml`, `changes/other.toml`: a release gathers every waiting file, so these landed after it was prepared, and it would ship their changes while its entry and `CHANGELOG.md` leave them out. — fix: Prepare the release again from the current `main`: `cargo xtask release` gathers every file that waits there, those that landed since the release was prepared among them."
+        ]
+    );
+    assert_eq!(lines(&entry, &[]), Vec::<String>::new());
+    assert_eq!(lines(&[], &["changes/later.toml"]), Vec::<String>::new());
 }

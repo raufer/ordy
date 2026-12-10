@@ -108,7 +108,7 @@ fn the_stage_holds_the_program_s_version_and_a_patch_s_entry() {
 /// Expected behavior:
 /// - the first prints one `CHANGE-004` finding at the entry, and nothing for the page, which is what the altered entry gives;
 /// - the second prints one `CHANGE-004` finding at the entry removed;
-/// - the third prints one `CHANGE-004` finding at the entry that left its name;
+/// - the third prints one `CHANGE-004` finding at the entry that left its name, and one at the entry under its new name, which the change adds while the stand-in's `changes/a-fix.toml` waits;
 /// - the fourth prints nothing.
 #[test]
 fn a_change_that_alters_removes_or_renames_an_entry_of_the_base_is_a_finding() {
@@ -144,7 +144,13 @@ fn a_change_that_alters_removes_or_renames_an_entry_of_the_base_is_a_finding() {
 
     assert_eq!(found(&altered), ["[CHANGE-004] releases/0.1.0.toml:1"]);
     assert_eq!(found(&removed), ["[CHANGE-004] releases/0.1.0.toml:1"]);
-    assert_eq!(found(&renamed), ["[CHANGE-004] releases/0.1.0.toml:1"]);
+    assert_eq!(
+        found(&renamed),
+        [
+            "[CHANGE-004] releases/0.1.0.toml:1",
+            "[CHANGE-004] releases/0.1.5.toml:1"
+        ]
+    );
     assert_eq!(found(&untouched), Vec::<String>::new());
 }
 
@@ -280,6 +286,35 @@ fn only_the_entry_that_a_change_adds_answers_for_a_file_that_it_removes() {
         ]
     );
     assert_eq!(found(&two), ["[CHANGE-004] releases/0.1.2.toml:1"]);
+}
+
+/// A release whose head holds a file of `changes/` that it did not gather is a finding in the stage, and a file there that is no change's is not.
+///
+/// Scenario: in git, `verify --fast` judges the release of `0.1.1`, which removes the waiting file `changes/a-fix.toml` and adds its entry, after `main` brought in `changes/b-later.toml`, which the change does not touch; and, as a control, the same release with `changes/.keep` beside it in place of that file.
+///
+/// Expected behavior:
+/// - the first prints one `CHANGE-004` finding at the entry that the change adds;
+/// - the control prints nothing.
+#[test]
+fn a_release_that_main_overtook_is_a_finding_at_its_entry() {
+    let release = "D\0changes/a-fix.toml\0M\0CHANGELOG.md\0M\0crates/hosts/ordy/Cargo.toml\0";
+    let git = |fake: Fake| {
+        fake.in_git(release, "releases/0.1.1.toml\0")
+            .answering(
+                "git ls-tree -r -z --name-only",
+                exits(0, "changes/a-fix.toml\0"),
+            )
+            .answering(
+                "git show 0123456789ab:./changes/a-fix.toml",
+                exits(0, &waiting("output.v1")),
+            )
+    };
+    let overtaken = git(released("A refusal names its option.")
+        .with_file("/r/changes/b-later.toml", &waiting("output.v1")));
+    let kept_aside = git(released("A refusal names its option.").with_file("/r/changes/.keep", ""));
+
+    assert_eq!(found(&overtaken), ["[CHANGE-004] releases/0.1.1.toml:1"]);
+    assert_eq!(found(&kept_aside), Vec::<String>::new());
 }
 
 /// Each change of the entry that a change adds is held as a waiting file is.

@@ -6,11 +6,13 @@
 //! from the workspace, and the Python package states it three times, in
 //! `python/src/ordy/version.py` and twice in `python/pyproject.toml`, as
 //! its own version and as the version of the program's distribution
-//! ([`program::DISTRIBUTION`]) that it requires. Every other crate
-//! of the workspace states `0.0.N` itself, with one N, and so does each
-//! requirement of the workspace on a crate of its own, under
-//! `[workspace.dependencies]` of the root's manifest. The tool states
-//! `0.0.0`, and is not raised. Only a crate under `crates/hosts/` takes the
+//! ([`program::DISTRIBUTION`]) that it requires, each as Python's index
+//! spells it ([`Version::python`]): an alpha's `-alpha.N` is `aN` there.
+//! Every other crate of the workspace states `0.0.N` itself, with one N,
+//! and so does each requirement of the workspace on a crate of its own:
+//! under `[workspace.dependencies]` of the root's manifest, and in a
+//! member's own tables of requirements, where one names a crate by its
+//! `path` and a `version`. The tool states `0.0.0`, and is not raised. Only a crate under `crates/hosts/` takes the
 //! workspace's version: any other that does would carry the product's.
 //!
 //! A release raises the product's version to its own and N by one, in every
@@ -20,6 +22,7 @@
 
 use std::collections::BTreeMap;
 
+use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
 use crate::changelog::release::program::{self, DISTRIBUTION, MANIFEST, OWN, ROOT, value_at};
@@ -48,11 +51,17 @@ const TOOL_NUMBERED: &str = "State `version = \"0.0.0\"` in the tool's manifest:
 /// loaded, which alone take the workspace's version.
 const HOSTS: &str = "crates/hosts/";
 
-/// Names which of the two numbers a place states.
+/// The tables of a manifest that list its requirements, at its top or
+/// under a target of `[target]`.
+const REQUIRING: [&str; 3] = ["dependencies", "dev-dependencies", "build-dependencies"];
+
+/// Names which of the two numbers a place states, and how it spells it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Number {
-    /// The product's version.
+    /// The product's version, as Cargo spells it.
     Product,
+    /// The product's version, as Python's index spells it.
+    Package,
     /// The `N` of `0.0.N`.
     Internal,
 }
@@ -103,6 +112,7 @@ impl Numbers {
             return Vec::new();
         }
         let product = (self.product.to_string(), to.to_string());
+        let package = (self.product.python(), to.python());
         let internal = self.internal.map_or_else(
             || (String::new(), String::new()),
             |number| {
@@ -126,6 +136,7 @@ impl Numbers {
             for place in places {
                 let (old, new) = match place.number {
                     Number::Product => &product,
+                    Number::Package => &package,
                     Number::Internal => &internal,
                 };
                 let (start, end) = place.at;
@@ -217,6 +228,7 @@ impl Reader<'_> {
         let Some(text) = self.text(path) else {
             return;
         };
+        self.own(path, &text);
         if program::inherits(&text) {
             if !path.starts_with(HOSTS) {
                 self.no_host(path, NUMBERED);
@@ -243,21 +255,10 @@ impl Reader<'_> {
         }
     }
 
-    /// Reads the requirements of the workspace on its own crates: each entry
-    /// of `[workspace.dependencies]` that has a `path` and a `version`.
-    fn requirements(&mut self) {
-        let Some(text) = self.text(ROOT) else {
-            return;
-        };
-        let Ok(document) = DeTable::parse(&text) else {
-            return;
-        };
-        let Some(listed) = value_at(document.get_ref(), &["workspace", "dependencies"]) else {
-            return;
-        };
-        let DeValue::Table(listed) = listed.get_ref() else {
-            return;
-        };
+    /// Notes each requirement on a crate of the workspace that `listed`, a
+    /// table of requirements of the manifest at `path` whose text is
+    /// `text`, holds: each entry that has a `path` and a `version`.
+    fn listed(&mut self, path: &str, text: &str, listed: &DeTable<'_>) {
         for (_, requirement) in listed {
             let DeValue::Table(requirement) = requirement.get_ref() else {
                 continue;
@@ -270,14 +271,58 @@ impl Reader<'_> {
             };
             if let DeValue::String(stated) = value.get_ref() {
                 let span = value.span();
-                self.internal(ROOT, &text, stated, (span.start, span.end));
+                self.internal(path, text, stated, (span.start, span.end));
             }
         }
     }
 
-    /// Notes the place of `path` at `at`, which should state `expected`,
-    /// the product's version as that place spells it, between its quotes or
-    /// without them, or refuses it.
+    /// Reads the requirements of the workspace on its own crates: each entry
+    /// of `[workspace.dependencies]` that has a `path` and a `version`.
+    fn requirements(&mut self) {
+        let Some(text) = self.text(ROOT) else {
+            return;
+        };
+        let Ok(document) = DeTable::parse(&text) else {
+            return;
+        };
+        if let Some(DeValue::Table(listed)) =
+            value_at(document.get_ref(), &["workspace", "dependencies"]).map(Spanned::get_ref)
+        {
+            self.listed(ROOT, &text, listed);
+        }
+    }
+
+    /// Reads the requirements of the member at `path`, whose text is
+    /// `text`, on the workspace's own crates: each entry of a table of
+    /// [`REQUIRING`], at its top or under a target, that has a `path` and a
+    /// `version`.
+    fn own(&mut self, path: &str, text: &str) {
+        let Ok(document) = DeTable::parse(text) else {
+            return;
+        };
+        let top = document.get_ref();
+        let mut tables = vec![top];
+        if let Some(DeValue::Table(targets)) = value_at(top, &["target"]).map(Spanned::get_ref) {
+            for (_, target) in targets {
+                if let DeValue::Table(target) = target.get_ref() {
+                    tables.push(target);
+                }
+            }
+        }
+        for table in tables {
+            for name in REQUIRING {
+                if let Some(DeValue::Table(listed)) = value_at(table, &[name]).map(Spanned::get_ref)
+                {
+                    self.listed(path, text, listed);
+                }
+            }
+        }
+    }
+
+    /// Notes the place of the Python package at `at` of `path`, which
+    /// should state `expected`, the product's version as that place spells
+    /// it in Python's way, between its quotes or without them, or refuses
+    /// it.
     fn product(&mut self, path: &str, text: &str, at: Option<(usize, usize)>, expected: &str) {
         let stated = at
             .and_then(|(start, end)| text.get(start..end))
@@ -286,7 +331,7 @@ impl Reader<'_> {
             self.places.push(Place {
                 path: path.to_owned(),
                 at,
-                number: Number::Product,
+                number: Number::Package,
             });
         } else {
             self.faults.push(Finding::new(
@@ -305,13 +350,14 @@ impl Reader<'_> {
     }
 
     /// Reads the three places where the Python package states the product's
-    /// version, in a tree that holds the member.
+    /// version, as Python's index spells it, in a tree that holds the
+    /// member.
     fn package(&mut self) {
         let project = format!("{MEMBER}/{PROJECT}");
         let Some(text) = self.text(&project) else {
             return;
         };
-        let product = self.product.to_string();
+        let product = self.product.python();
         let requirement = format!("{DISTRIBUTION}=={product}");
         let (version, required) = DeTable::parse(&text).map_or((None, None), |document| {
             let spanned = |keys: &[&str]| value_at(document.get_ref(), keys);
@@ -401,7 +447,7 @@ pub fn located(
             &format!(
                 "`{apart}` states `0.0.{other}`, and `{path}` states `0.0.{number}`: the crates that are no host state one N."
             ),
-            "Give every crate that is no host, and every requirement under `[workspace.dependencies]`, the same `0.0.N`.",
+            "Give every crate that is no host, and every requirement on one by its path, under `[workspace.dependencies]` or in a member's own tables, the same `0.0.N`.",
         ));
     }
     if reader.faults.is_empty() {

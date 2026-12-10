@@ -16,7 +16,7 @@ mod publishing;
 use self::faults::{
     ACTIONS, EXPRESSIONS, GRANTS, KEYS, Planted, RUNNERS, TRIGGERS, UPLOADS, VARIABLES,
 };
-use self::publishing::PUBLISHING;
+use self::publishing::{ITS_OWN, PUBLISHING};
 use super::credentials::reaching;
 use super::whole::WORKFLOW;
 use crate::ci::shape::parse;
@@ -189,4 +189,23 @@ fn each_way_to_publish_but_the_one_job_s_is_found() {
 #[test]
 fn each_plain_spelling_of_an_upload_is_found() {
     assert_each_planted_is_found(&UPLOADS);
+}
+
+/// What the job that publishes alone holds is found where it is changed or
+/// held by another job.
+///
+/// Scenario: in turn, one text of the committed workflow is replaced by
+/// each fault of `ITS_OWN`: the job `publish` with no concurrency, and with
+/// one that cancels the run in progress; a concurrency given to the job
+/// `installers`; the condition of the step that says how to finish an
+/// upload that stopped given to a step of `installers`; the attestation
+/// with a key beside its subjects; and the upload with its attestations
+/// turned off, and with the files that the index holds skipped.
+///
+/// Expected behavior:
+/// - each text that a fault replaces stands once in the committed workflow;
+/// - each planted workflow gives exactly the sentences beside it.
+#[test]
+fn what_the_publishing_job_alone_holds_is_found_changed_or_elsewhere() {
+    assert_each_planted_is_found(&ITS_OWN);
 }

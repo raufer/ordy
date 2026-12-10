@@ -86,15 +86,18 @@ const CONDITIONS: [&str; 1] = ["${{ always() }}"];
 const INPUTS: &str = "{\"publish\":{\"description\":\"Publish the alpha that the commit states, after the approval of the environment release: ordy to Python's package index, then the GitHub release and its tag. A run on main alone may; unticked, the run is a dry run.\",\"type\":\"boolean\",\"default\":false}}";
 
 /// The one job that publishes: in the environment `release`, on a run that
-/// asks for it from `main`, granted to write the repository's contents and
+/// asks for it from `main`, in a concurrency group of its own that keeps a
+/// second run waiting, granted to write the repository's contents and
 /// its attestations and to ask for an identity token; with the two actions
 /// that attest and upload, the id of the artefact that the job `installers`
 /// keeps, the run's token and the path of the attestation that the run
-/// made, each in a step's `env` where a script reads it.
+/// made, each in a step's `env` where a script reads it; and the condition
+/// of its step that says how to finish an upload that stopped.
 const PUBLISHING: Publishing = Publishing {
     job: "publish",
     environment: "release",
     condition: "${{ inputs.publish && github.ref == 'refs/heads/main' }}",
+    concurrency: r#"{"group":"release-publish","cancel-in-progress":false}"#,
     permissions: &[
         ("contents", "write"),
         ("id-token", "write"),
@@ -107,6 +110,7 @@ const PUBLISHING: Publishing = Publishing {
         "${{ steps.attest.outputs.bundle-path }}",
     ],
     env_keys: &["GH_TOKEN", "BUNDLE"],
+    conditions: &["${{ failure() && steps.upload.outcome == 'failure' }}"],
 };
 
 /// The release's allow-lists, as the holder takes them.

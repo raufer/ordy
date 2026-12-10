@@ -6,11 +6,24 @@
 use crate::ci::release::scripts::publish::{
     GATHER_WHAT_IS_PUBLISHED_AND_REFUSE_A_VERSION_THAT_IS_NO_ALPHA_OR_WHOSE_TAG_STANDS,
     MAKE_THE_GITHUB_RELEASE_A_PRE_RELEASE_AND_ITS_TAG_LAST,
+    SAY_HOW_TO_FINISH_AN_UPLOAD_THAT_STOPPED,
 };
 use crate::ci::table::Step;
 
 /// Every step of the job `publish`, in the workflow's order.
-pub(super) const STEPS: [Step; 10] = [
+pub(super) const STEPS: [Step; 12] = [
+    Step {
+        job: "publish",
+        name: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        keys: &[
+            (
+                "uses",
+                "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+            ),
+            ("with.persist-credentials", "false"),
+        ],
+        run: None,
+    },
     Step {
         job: "publish",
         name: "Fetch what the job linux built, by its id",
@@ -120,7 +133,7 @@ pub(super) const STEPS: [Step; 10] = [
             ),
             (
                 "with.subject-path",
-                "release-pypi/*\nrelease-github/ordy-*.tar.xz\nrelease-github/ordy-*.zip\n",
+                "release-pypi/*\nrelease-github/ordy-*.tar.xz\nrelease-github/ordy-*.zip\nrelease-github/ordy-*.release.json\n",
             ),
         ],
         run: None,
@@ -129,6 +142,7 @@ pub(super) const STEPS: [Step; 10] = [
         job: "publish",
         name: "Upload the distribution ordy to Python's package index, by trusted publishing",
         keys: &[
+            ("id", "upload"),
             (
                 "uses",
                 "pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086",
@@ -137,6 +151,15 @@ pub(super) const STEPS: [Step; 10] = [
             ("with.packages-dir", "release-pypi/"),
         ],
         run: None,
+    },
+    Step {
+        job: "publish",
+        name: "Say how to finish an upload that stopped",
+        keys: &[(
+            "if",
+            "${{ failure() && steps.upload.outcome == 'failure' }}",
+        )],
+        run: Some(SAY_HOW_TO_FINISH_AN_UPLOAD_THAT_STOPPED),
     },
     Step {
         job: "publish",

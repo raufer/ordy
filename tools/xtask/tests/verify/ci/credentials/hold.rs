@@ -31,13 +31,19 @@ pub(crate) struct Publishing {
     pub(crate) environment: &'static str,
     /// The one condition that it runs on, byte for byte.
     pub(crate) condition: &'static str,
+    /// Its `concurrency`, as JSON, exactly: the group that keeps two runs
+    /// from publishing at once.
+    pub(crate) concurrency: &'static str,
     /// What it is granted, each scope with its access, and nothing more.
     pub(crate) permissions: &'static [(&'static str, &'static str)],
     /// The actions that its steps alone use, beside the workflow's.
     pub(crate) actions: &'static [&'static str],
-    /// The expressions that it alone holds, beside the workflow's and its
-    /// condition, byte for byte.
+    /// The expressions that it alone holds, beside the workflow's, its
+    /// condition and its steps' conditions, byte for byte.
     pub(crate) expressions: &'static [&'static str],
+    /// The conditions that its steps alone run on, beside the workflow's,
+    /// byte for byte.
+    pub(crate) conditions: &'static [&'static str],
     /// The variables that a step of it alone sets, beside the workflow's.
     pub(crate) env_keys: &'static [&'static str],
 }
@@ -177,11 +183,10 @@ pub(crate) fn reaching(text: &str, document: &Value, lists: &Lists) -> Vec<Strin
 }
 
 /// The keys that the job that publishes states beside a job's.
-const PUBLISHING_KEYS: [&str; 2] = ["environment", "if"];
+const PUBLISHING_KEYS: [&str; 3] = ["environment", "if", "concurrency"];
 
 /// What one job, `id`, admits: its keys, its runner, its permissions and its
-/// steps; and for the job that publishes, its environment and its
-/// condition.
+/// steps; and for the job that publishes, what [`publishing_head`] holds.
 fn job(id: &str, job: &Value, lists: &Lists, found: &mut Vec<String>) {
     let Some(job) = job.as_object() else {
         found.push(format!("the job `{id}` is not a map"));
@@ -198,20 +203,7 @@ fn job(id: &str, job: &Value, lists: &Lists, found: &mut Vec<String>) {
         found.push(format!("the job `{id}` states `{key}`"));
     }
     if let Some(publishing) = publishing {
-        if job.get("environment") != Some(&Value::from(publishing.environment)) {
-            found.push(format!(
-                "the job `{id}` runs in the environment {}, where it runs in `{}` alone",
-                shown(job.get("environment")),
-                publishing.environment
-            ));
-        }
-        if job.get("if") != Some(&Value::from(publishing.condition)) {
-            found.push(format!(
-                "the job `{id}` runs on the condition {}, where it runs on `{}` alone",
-                shown(job.get("if")),
-                publishing.condition
-            ));
-        }
+        publishing_head(id, job, publishing, found);
     }
     if !job
         .get("runs-on")
@@ -264,6 +256,39 @@ fn job(id: &str, job: &Value, lists: &Lists, found: &mut Vec<String>) {
     }
 }
 
+/// What the job that publishes, `id`, holds beside a job's: its one
+/// environment, its one condition and its one concurrency, each byte for
+/// byte.
+fn publishing_head(
+    id: &str,
+    job: &Map<String, Value>,
+    publishing: &Publishing,
+    found: &mut Vec<String>,
+) {
+    if job.get("environment") != Some(&Value::from(publishing.environment)) {
+        found.push(format!(
+            "the job `{id}` runs in the environment {}, where it runs in `{}` alone",
+            shown(job.get("environment")),
+            publishing.environment
+        ));
+    }
+    if job.get("if") != Some(&Value::from(publishing.condition)) {
+        found.push(format!(
+            "the job `{id}` runs on the condition {}, where it runs on `{}` alone",
+            shown(job.get("if")),
+            publishing.condition
+        ));
+    }
+    let concurrency = serde_json::from_str::<Value>(publishing.concurrency).ok();
+    if job.get("concurrency") != concurrency.as_ref() {
+        found.push(format!(
+            "the job `{id}` waits in the concurrency {}, where it waits in `{}` alone",
+            shown(job.get("concurrency")),
+            publishing.concurrency
+        ));
+    }
+}
+
 /// What one step of the job `id` admits: its keys, its action, its
 /// condition, its `env`, and the tripwire over its script; in the job that
 /// publishes, `publishing`, its own actions and variables too, and no
@@ -313,9 +338,10 @@ fn step(
         None => {}
     }
     if let Some(condition) = step.get("if")
-        && !condition
-            .as_str()
-            .is_some_and(|condition| lists.conditions.contains(&condition))
+        && !condition.as_str().is_some_and(|condition| {
+            lists.conditions.contains(&condition)
+                || own(|publishing| publishing.conditions).contains(&condition)
+        })
     {
         found.push(format!(
             "a step of `{id}` runs on the condition {}, which is none of the list",
@@ -390,6 +416,7 @@ fn expressions(text: &str, document: &Value, lists: &Lists, found: &mut Vec<Stri
         publishing
             .expressions
             .iter()
+            .chain(publishing.conditions)
             .copied()
             .chain([publishing.condition])
             .collect()

@@ -33,7 +33,7 @@ pub(super) const JOBS: [(&str, &[Step]); 10] = [
 ];
 
 /// Every key of the workflow outside its jobs' steps, with its value, by key.
-pub(super) const REST: [(&str, &str); 104] = [
+pub(super) const REST: [(&str, &str); 106] = [
     ("env.CARGO_INCREMENTAL", "0"),
     ("env.CARGO_TERM_COLOR", "never"),
     ("jobs.installers.env.TOOLS", "dist"),
@@ -116,6 +116,8 @@ pub(super) const REST: [(&str, &str); 104] = [
     ("jobs.notices.permissions.contents", "read"),
     ("jobs.notices.runs-on", "ubuntu-latest"),
     ("jobs.notices.timeout-minutes", "15"),
+    ("jobs.publish.concurrency.cancel-in-progress", "false"),
+    ("jobs.publish.concurrency.group", "release-publish"),
     ("jobs.publish.environment", "release"),
     (
         "jobs.publish.if",

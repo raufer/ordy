@@ -44,22 +44,69 @@ for archive in $archives; do
     exit 1
   fi
 done
+entry="releases/$version.toml"
+if [ ! -f "$entry" ]; then
+  echo "::error title=release::the commit holds no $entry: cargo xtask release --alpha writes it, and the release attaches it as JSON, so publish from the commit that prepared the alpha"
+  exit 1
+fi
+# The line that `cargo xtask release` printed, from the committed
+# entry, by Python's own reader of TOML: no program that the run
+# built runs here.
+python3 -I - "$entry" > "release-github/ordy-$version.release.json" <<'EOF'
+import json
+import sys
+import tomllib
+
+with open(sys.argv[1], "rb") as file:
+    entry = tomllib.load(file)
+changes = [
+    {key: change[key] for key in ("name", "kind", "breaks", "surfaces", "text")}
+    for change in entry.get("change", [])
+]
+line = json.dumps(
+    {"format_version": 1, "version": entry["version"], "day": entry["day"], "changes": changes},
+    ensure_ascii=False,
+    separators=(",", ":"),
+)
+sys.stdout.write(line.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029"))
+EOF
+stated=$(jq -r .version "release-github/ordy-$version.release.json")
+if [ "$stated" != "$version" ]; then
+  echo "::error title=release::$entry states the version '$stated', where the run is at $version"
+  exit 1
+fi
 (cd release-github && sha256sum --binary ordy-* > sha256.sum)
 printf '%s\n' "$version" > "$RUNNER_TEMP/version"
 ls -l release-pypi release-github
 "#;
 
+/// The script of the step "Say how to finish an upload that stopped".
+pub(in crate::ci::release) const SAY_HOW_TO_FINISH_AN_UPLOAD_THAT_STOPPED: &str = r#"set -euo pipefail
+version=$(cat "$RUNNER_TEMP/version")
+py="${version%-alpha.*}a${version##*-alpha.}"
+echo "::error title=release::the upload of ordy $py to Python's package index stopped. Where the index holds no file of $py, run this job again. Where it holds one, $py is spent, and no run can finish the release, since the index refuses a file that it holds: within a day, while the run keeps its artefacts, finish it by hand from them, the files that the index lacks and then the GitHub release v$version; or fix forward with the next alpha, and yank $py on the index."
+exit 1
+"#;
+
 /// The script of the step "Make the GitHub release, a pre-release, and its tag last".
 pub(in crate::ci::release) const MAKE_THE_GITHUB_RELEASE_A_PRE_RELEASE_AND_ITS_TAG_LAST: &str = r###"set -euo pipefail
 version=$(cat "$RUNNER_TEMP/version")
-cp "$BUNDLE" "release-github/ordy-$version.attestation.jsonl"
+py="${version%-alpha.*}a${version##*-alpha.}"
+spent() {
+  echo "::error title=release::$1 Python's package index holds ordy $py, so $py is spent, and no run can finish the release, since the index refuses a file that it holds: within a day, while the run keeps its artefacts, $2; or fix forward with the next alpha, and yank $py on the index."
+  exit 1
+}
+cp "$BUNDLE" "release-github/ordy-$version.attestation.jsonl" ||
+  spent "The attestation of the run was not found." "make the GitHub release v$version by hand from them, a pre-release, and publish it"
 gh release create "v$version" release-github/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
   --title "ordy $version" \
-  --notes "An alpha of ordy: it promises nothing beyond what its reference pages state, and every surface is in preview. CHANGELOG.md says what it changed, and docs/versioning.md what an alpha promises."
-gh release edit "v$version" --repo "$GITHUB_REPOSITORY" --draft=false
+  --notes "An alpha of ordy: it promises nothing beyond what its reference pages state, and every surface is in preview. CHANGELOG.md says what it changed, and docs/versioning.md what an alpha promises." ||
+  spent "The draft of the GitHub release v$version was not made whole." "make it whole by hand from them, a pre-release, and publish it"
+gh release edit "v$version" --repo "$GITHUB_REPOSITORY" --draft=false ||
+  spent "The draft of the GitHub release v$version holds every asset, and was not published." "publish it by hand: gh release edit v$version --draft=false"
 {
   echo "## ordy $version, published"
   echo
-  echo "The distribution ordy went to Python's package index, and the GitHub release v$version, a pre-release, holds the program's archives, their checksums and their attestation. Its tag, made last, names $GITHUB_SHA."
+  echo "The distribution ordy went to Python's package index, and the GitHub release v$version, a pre-release, holds the program's archives, its release entry as JSON, their checksums and their attestation. Its tag, made last, names $GITHUB_SHA."
 } >> "$GITHUB_STEP_SUMMARY"
 "###;

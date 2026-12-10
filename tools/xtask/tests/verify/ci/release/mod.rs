@@ -7,8 +7,10 @@
 //! of `../credentials/`, so that an edit that changes the workflow and its
 //! tables together still cannot make another job publish. `planted.rs` plants each
 //! way in, and `profiles.rs` holds what it builds with; `whole.rs` holds
-//! the workflow whole to its tables.
+//! the workflow whole to its tables, and `attached.rs` the release entry
+//! that the job attaches to the command's form.
 
+mod attached;
 mod credentials;
 mod notices;
 mod planted;

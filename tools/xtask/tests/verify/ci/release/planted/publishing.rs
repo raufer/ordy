@@ -25,6 +25,13 @@ const UPLOAD_WITH: &str = "          packages-dir: release-pypi/\n          atte
 /// each runner's paths.
 const INSTALLERS_ENV: &str = "        env:\n          UV_PYTHON_PREFERENCE: only-managed\n";
 
+/// The concurrency of the job `publish`, as committed.
+const CONCURRENCY: &str =
+    "    concurrency:\n      group: release-publish\n      cancel-in-progress: false\n";
+
+/// The last line of the `with` of the step that attests.
+const ATTEST_WITH_END: &str = "            release-github/ordy-*.release.json\n";
+
 /// The four ways to publish that the job `publish` is held against: from
 /// another ref, without its environment, with an identity token granted to
 /// another job, and with a secret read; and the run's token, or the upload,
@@ -138,6 +145,61 @@ pub(super) const PUBLISHING: [Planted; 16] = [
         "        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086\n        with:\n          packages-dir: release-out/\n          attestations: true\n        env:\n          UV_PYTHON_PREFERENCE: only-managed\n",
         &[
             "a step of `installers` uses \"pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086\", which is no action of the list",
+        ],
+    ),
+];
+
+/// What the job `publish` alone holds beside its grants, each changed or
+/// held elsewhere: its concurrency, the condition of its step that says how
+/// to finish an upload that stopped, and the one form of `with` of each of
+/// its two actions.
+pub(super) const ITS_OWN: [Planted; 7] = [
+    (
+        CONCURRENCY,
+        "",
+        &[
+            "the job `publish` waits in the concurrency null, where it waits in `{\"group\":\"release-publish\",\"cancel-in-progress\":false}` alone",
+        ],
+    ),
+    (
+        CONCURRENCY,
+        "    concurrency:\n      group: release-publish\n      cancel-in-progress: true\n",
+        &[
+            "the job `publish` waits in the concurrency {\"group\":\"release-publish\",\"cancel-in-progress\":true}, where it waits in `{\"group\":\"release-publish\",\"cancel-in-progress\":false}` alone",
+        ],
+    ),
+    (
+        INSTALLERS_HEAD,
+        "  installers:\n    needs: [ref, notices, linux, linux-arm, macos-arm64, macos-x86_64, windows, windows-arm]\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    concurrency:\n      group: release-publish\n    permissions:\n      contents: read\n",
+        &["the job `installers` states `concurrency`"],
+    ),
+    (
+        INSTALLERS_ENV,
+        "        if: ${{ failure() && steps.upload.outcome == 'failure' }}\n        env:\n          UV_PYTHON_PREFERENCE: only-managed\n",
+        &[
+            "a step of `installers` runs on the condition \"${{ failure() && steps.upload.outcome == 'failure' }}\", which is none of the list",
+            "the workflow holds the expression `${{ failure() && steps.upload.outcome == 'failure' }}` outside the job `publish`, the one job that may hold it",
+        ],
+    ),
+    (
+        ATTEST_WITH_END,
+        "            release-github/ordy-*.release.json\n          push-to-registry: true\n",
+        &[
+            "a step of `publish` gives its action {\"subject-path\":\"release-pypi/*\\nrelease-github/ordy-*.tar.xz\\nrelease-github/ordy-*.zip\\nrelease-github/ordy-*.release.json\\n\",\"push-to-registry\":true}, which is not the form of `with` that the list gives it",
+        ],
+    ),
+    (
+        UPLOAD_WITH,
+        "          packages-dir: release-pypi/\n          attestations: false\n",
+        &[
+            "a step of `publish` gives its action {\"packages-dir\":\"release-pypi/\",\"attestations\":false}, which is not the form of `with` that the list gives it",
+        ],
+    ),
+    (
+        UPLOAD_WITH,
+        "          packages-dir: release-pypi/\n          attestations: true\n          skip-existing: true\n",
+        &[
+            "a step of `publish` gives its action {\"packages-dir\":\"release-pypi/\",\"attestations\":true,\"skip-existing\":true}, which is not the form of `with` that the list gives it",
         ],
     ),
 ];

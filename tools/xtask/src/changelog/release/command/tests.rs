@@ -189,6 +189,20 @@ fn the_first_release_carries_the_version_that_the_manifest_states() {
     assert_eq!(version(&minor(), stated, &[], &[change("a")]), Ok(at(2, 0)));
 }
 
+/// A first release of a program whose manifest states an alpha is the release that the alpha leads to, and never the alpha itself.
+///
+/// Scenario: with no entry and the program at `0.1.0-alpha.3`, as a manifest may state it before any entry is gathered, a release gathers one file that does not break; then one that breaks.
+///
+/// Expected behavior:
+/// - each is `0.1.0`: a release that `--alpha` does not ask for is no alpha.
+#[test]
+fn a_first_release_of_a_program_at_an_alpha_is_the_release_that_it_leads_to() {
+    let stated = program(alpha_of(1, 0, 3));
+
+    assert_eq!(version(&ask(), stated, &[], &[change("a")]), Ok(at(1, 0)));
+    assert_eq!(version(&ask(), stated, &[], &[breaking("a")]), Ok(at(1, 0)));
+}
+
 /// After the first, a release is the next minor when a file breaks or `--minor` asks, and else the next patch, counted from the program's version.
 ///
 /// Scenario: with the entry of `0.1.0` and the program at `0.1.0`, a release gathers two files of which neither breaks; then two of which the second breaks; then two of which neither breaks, with `--minor`. Then, with the program at `0.3.0`, ahead of the one entry, a release gathers one file that does not break.

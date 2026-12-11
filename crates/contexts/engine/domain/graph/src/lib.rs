@@ -181,8 +181,8 @@ pub use graph::{Edges, External, Fails, Given, Graph, Missing, MissingAt, Resolv
 pub use id::{Base, ExternalId, FileId, Head, MechanismId, Role, UnitId};
 pub use kind::{Kind, kind, test_module};
 pub use link::{
-    CONFTEST, Codebase, DECLARED, IMPORT_STATEMENT, LINKER, LINKER_READS, LazyMode, PARENT_PACKAGE,
-    STRING, TOP, Twice, Written, link, link_ignoring,
+    BASEDIR, CONFTEST, Codebase, DECLARED, IMPORT_STATEMENT, LINKER, LINKER_READS, LazyMode,
+    PARENT_PACKAGE, STRING, TOP, Twice, Written, link, link_ignoring,
 };
 pub use overlay::{Overlay, OverlayError};
 pub use roots::{

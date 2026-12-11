@@ -2,6 +2,7 @@
 //! The census of the pin: what linking reads of a codebase and what it gives of it, each as a line, so that the pin's inputs are held to reach every line.
 
 use std::collections::BTreeSet;
+use std::num::NonZeroU32;
 
 use facts::{
     Anchor, Body, Change, Clause, Defined, Extent, Facts, Guard, Imported, Origin, Values, Within,
@@ -12,7 +13,7 @@ use ordy_graph::{
 };
 
 /// Every line of the census: what linking reads, then what it gives.
-pub(crate) const CENSUS: [&str; 87] = [
+pub(crate) const CENSUS: [&str; 89] = [
     "a package's file",
     "a module",
     "a source file",
@@ -84,6 +85,8 @@ pub(crate) const CENSUS: [&str; 87] = [
     "an edge to a parent package",
     "an edge to a parent package that no statement gives",
     "an edge to a conftest",
+    "an edge through a basedir",
+    "an edge through a basedir, possible",
     "an edge by a string",
     "an edge by a declaration",
     "a declared name that names nothing",
@@ -316,6 +319,27 @@ fn found(codebase: &Codebase<'_>, lines: &mut BTreeSet<&'static str>) {
     }
 }
 
+/// Returns the line of an edge's mechanism, where its mechanism has one:
+/// by its `label`, of `certainty`, keeping `line`.
+fn by_mechanism(
+    label: &str,
+    certainty: Certainty,
+    line: Option<NonZeroU32>,
+) -> Option<&'static str> {
+    Some(match label {
+        ordy_graph::PARENT_PACKAGE if line.is_none() => {
+            "an edge to a parent package that no statement gives"
+        }
+        ordy_graph::PARENT_PACKAGE => "an edge to a parent package",
+        ordy_graph::CONFTEST => "an edge to a conftest",
+        ordy_graph::BASEDIR if certainty == Certainty::Certain => "an edge through a basedir",
+        ordy_graph::BASEDIR => "an edge through a basedir, possible",
+        ordy_graph::STRING => "an edge by a string",
+        ordy_graph::DECLARED => "an edge by a declaration",
+        _ => return None,
+    })
+}
+
 /// Returns the lines of what linking gives: each edge's manner and its
 /// mechanism, what a statement names outside the codebase, what each
 /// dotted name gives and the names that several files bear. Linking gives
@@ -326,23 +350,8 @@ fn found(codebase: &Codebase<'_>, lines: &mut BTreeSet<&'static str>) {
 fn given(builder: &Builder, graph: &Graph<'_, Head>, lines: &mut BTreeSet<&'static str>) {
     for file in graph.files() {
         for edge in graph.edges_from(file) {
-            let label = graph.label(edge.mechanism);
-            if label == Some(ordy_graph::PARENT_PACKAGE) {
-                lines.insert(if graph.line(edge).is_none() {
-                    "an edge to a parent package that no statement gives"
-                } else {
-                    "an edge to a parent package"
-                });
-            }
-            if label == Some(ordy_graph::CONFTEST) {
-                lines.insert("an edge to a conftest");
-            }
-            if label == Some(ordy_graph::STRING) {
-                lines.insert("an edge by a string");
-            }
-            if label == Some(ordy_graph::DECLARED) {
-                lines.insert("an edge by a declaration");
-            }
+            let label = graph.label(edge.mechanism).unwrap_or_default();
+            lines.extend(by_mechanism(label, edge.certainty, graph.line(edge)));
             lines.insert(match (edge.certainty, edge.loads) {
                 (Certainty::Certain, Loads::AtImport) => "an edge certain at import",
                 (Certainty::Certain, Loads::Later) => "an edge certain later",

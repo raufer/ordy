@@ -413,9 +413,40 @@ fn of_strings() -> Input {
     )
 }
 
+/// Returns the case written by hand of what a statement imports through
+/// pytest's basedirs (2.77 to 2.81): under the root `src`, two folders of
+/// tests with no `__init__.py`, each with a conftest and a test module,
+/// the first with a helper that imports another by its bare name, and its
+/// test importing the helper, a conftest and a package's module of its
+/// basedir by their bare names, and `app` of the root.
+fn of_basedirs() -> Input {
+    let none = || holding(&[], &[]);
+    let test = [
+        module("helpers"),
+        module("conftest"),
+        module("pkg.data"),
+        module("app"),
+    ];
+    case(
+        vec![
+            ("src/app/__init__.py", none()),
+            ("a/tests/conftest.py", none()),
+            ("a/tests/helpers.py", holding(&[module("fakes")], &[])),
+            ("a/tests/fakes.py", none()),
+            ("a/tests/pkg/__init__.py", none()),
+            ("a/tests/pkg/data.py", none()),
+            ("a/tests/test_a.py", holding(&test, &[])),
+            ("b/tests/conftest.py", none()),
+            ("b/tests/test_b.py", none()),
+        ],
+        &["src"],
+        Vec::new(),
+    )
+}
+
 /// Returns the cases written by hand, of names, of roots, of how missing
-/// imports fail, of what pytest loads and of what strings and declarations
-/// load.
+/// imports fail, of what pytest loads, of what strings and declarations
+/// load and of what a statement imports through pytest's basedirs.
 pub(super) fn cases() -> Vec<Input> {
     let mut cases = of_names();
     cases.extend(of_roots());
@@ -423,5 +454,6 @@ pub(super) fn cases() -> Vec<Input> {
     cases.push(of_installing());
     cases.push(of_pytest());
     cases.push(of_strings());
+    cases.push(of_basedirs());
     cases
 }

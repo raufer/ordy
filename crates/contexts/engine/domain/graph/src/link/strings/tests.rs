@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a file's strings and declarations load, by hand: a literal, a folded string's known values after each anchor, the start of an open value, a declaration of loads and one of another verb, and the hop word and line of each (2.68 to 2.74 of `docs/spec/graph.md`); `names.rs`, the names that two more anchors give and the files beneath one package of two whose names share a start.
+//! What a file's strings and declarations load, by hand: a literal, a folded string's known values after each anchor, the start of an open value, a declaration of loads and one of another verb, and the hop word and line of each (2.69 to 2.76 of `docs/spec/graph.md`); `names.rs`, the names that two more anchors give and the files beneath one package of two whose names share a start.
 
 use std::num::NonZeroU32;
 

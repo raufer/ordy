@@ -25,7 +25,7 @@ const fn sure(certainty: Certainty) -> Sure {
 }
 
 /// Returns `loads` as a hop word.
-const fn word(loads: Loads) -> HopWord {
+pub(crate) const fn word(loads: Loads) -> HopWord {
     match loads {
         Loads::AtImport => HopWord::AtImport,
         Loads::Later => HopWord::Later,

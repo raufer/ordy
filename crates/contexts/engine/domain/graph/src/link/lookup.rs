@@ -87,7 +87,7 @@ impl Path {
     }
 
     /// Returns the path that holds no place: where a part is looked up in
-    /// a module, or after one that gave nothing.
+    /// a module.
     pub(super) fn nowhere() -> Self {
         Self::of(Vec::new(), Vec::new())
     }
@@ -135,13 +135,13 @@ pub(super) struct Lookup<'given> {
     folders: Vec<BTreeMap<&'given str, Held>>,
     /// Whether each folder, by its number, holds an `__init__.py`.
     inits: Vec<bool>,
+    /// Each folder's path, by its number: the top's is empty.
+    paths: Vec<&'given str>,
     /// Whether each file, by its place, binds `__path__` at its top level
     /// by an assignment (2.37).
     extends: Vec<bool>,
     /// The codebase's roots, in their order.
     roots: Vec<String>,
-    /// Each folder's path, by its number, the top's empty.
-    paths: Vec<&'given str>,
     /// The roots that hold a file, each once, in the codebase's order.
     places: Rc<[Place]>,
     /// The project that stands first for each file, by the file's place.
@@ -297,6 +297,36 @@ impl<'given> Lookup<'given> {
     /// Returns what the folder of `place` holds under each name.
     fn folder(&self, place: Place) -> Option<&BTreeMap<&'given str, Held>> {
         self.folders.get(usize::try_from(place.folder).ok()?)
+    }
+
+    /// Returns the paths at which the file of the missing part `part` would
+    /// stand in the places of `path`, where it is looked up (2.68): in each
+    /// place's folder, the module `part.py` and the package
+    /// `part/__init__.py`. None for a part that is empty, the first of a
+    /// relative name that goes beyond the top of its package.
+    pub(super) fn would_be(&self, path: &Path, part: &str) -> Vec<String> {
+        if part.is_empty() {
+            return Vec::new();
+        }
+        let folders = path.places().filter_map(|place| {
+            let at = usize::try_from(place.folder).ok()?;
+            self.paths.get(at).copied()
+        });
+        let under = |folder: &str, name: &str| {
+            if folder.is_empty() {
+                name.to_owned()
+            } else {
+                format!("{folder}/{name}")
+            }
+        };
+        folders
+            .flat_map(|folder| {
+                [
+                    under(folder, &format!("{part}.py")),
+                    under(folder, &format!("{part}/__init__.py")),
+                ]
+            })
+            .collect()
     }
 
     /// Returns the names that the folders of `path` hold, each once, in

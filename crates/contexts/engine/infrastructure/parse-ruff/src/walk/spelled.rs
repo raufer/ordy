@@ -37,17 +37,19 @@
 //! statement that binds it, as any above binds a name, binds it in the
 //! scope where it stands, the module's where that scope declares it
 //! `global`; and an assignment to, or `del` of, an item of `globals()` keyed
-//! by the text `"__name__"` binds it in the module's scope wherever it
-//! stands. A main guard is read only where the module's scope has bound
-//! it nowhere before the guard's `if` (`within.rs`).
+//! by the text `"__name__"`, or a method called on `globals()`, such as
+//! `update`, binds it in the module's scope wherever it stands; so does a
+//! `:=` or a `case` capture of it in a function that declares it `global`.
+//! A main guard is read only where the module's scope has bound it nowhere
+//! before the guard's `if` (`within.rs`).
 //!
 //! Each scope is read in the order written, as one pass of the file. What
-//! is not seen: a star import that brings the name; `:=` and a `case` in
-//! code that does not run while the module loads; a binding in a function
-//! written after the test, which Python makes the function's for the whole
-//! body, so that the test raises before its branch runs; and the module's
-//! namespace reached otherwise than by an item of `globals()` keyed by
-//! the text.
+//! is not seen: a star import that brings the name; `:=` and a `case` of
+//! another name in code that does not run while the module loads; a
+//! binding in a function written after the test, which Python makes the
+//! function's for the whole body, so that the test raises before its
+//! branch runs; and the module's namespace reached otherwise than by
+//! `globals()`.
 
 use ruff_python_ast::Expr;
 
@@ -76,7 +78,7 @@ enum Bound {
 pub(super) enum Scope {
     /// The module's own.
     Module,
-    /// A function's body.
+    /// A function's body, a `lambda`'s among them.
     Function,
     /// A class's body.
     Class,
@@ -133,7 +135,8 @@ fn giver(module: &str) -> Option<usize> {
 }
 
 impl Spelled {
-    /// Enters the body of a function or of a class.
+    /// Enters the body of a function, a `lambda`'s among them, or of a
+    /// class.
     pub(super) fn enter(&mut self, scope: Scope) {
         self.scopes.push(Bindings::of(scope));
     }
@@ -250,9 +253,25 @@ impl Spelled {
         false
     }
 
+    /// Takes a `:=` or a `case` capture of `name` in code that the walk may
+    /// read as running nowhere while the module loads, a function's body
+    /// among it: where the scope that it stands in declares the name
+    /// `global`, it binds the name in the module's scope, as a plain
+    /// assignment there does; elsewhere what reads it while the module
+    /// loads binds it.
+    pub(super) fn binds_global(&mut self, name: &str) {
+        let Some(at) = index(name) else {
+            return;
+        };
+        let scope = self.scopes.last();
+        if scope.is_some_and(|scope| scope.global.get(at).copied().unwrap_or(false)) {
+            self.bind(at, Bound::Other);
+        }
+    }
+
     /// Takes a statement that binds [`NAME`] in the module's scope wherever
     /// it stands: an assignment to, or `del` of, an item of `globals()`
-    /// keyed by the text.
+    /// keyed by the text, and a method called on `globals()`.
     pub(super) fn rebinds_module_name(&mut self) {
         if let (Some(at), Some(module)) = (index(NAME), self.scopes.first_mut())
             && let Some(slot) = module.bound.get_mut(at)

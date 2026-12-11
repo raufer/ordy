@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 
-use super::lookup::Stands;
+use super::lookup::{Path, Stands};
 use super::order::Group;
 use super::read::{IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::statement::{Asked, Statement};
@@ -34,6 +34,10 @@ pub(super) struct Folded {
     /// The files loaded on the way of each way on which the statement
     /// writes its missing import, each once (2.22, 2.62).
     pub(super) on_the_way: Vec<usize>,
+    /// The paths at which the file of its missing part would stand, on
+    /// each way on which the statement writes its missing import, each
+    /// once (2.68).
+    pub(super) would_be: Vec<String>,
 }
 
 /// A missing import of one statement, given to the builder once every
@@ -54,6 +58,8 @@ pub(super) struct Pending {
     pub(super) fails: Fails,
     /// The files loaded on its way.
     pub(super) on_the_way: Vec<usize>,
+    /// The paths at which the file of its missing part would stand.
+    pub(super) would_be: Vec<String>,
 }
 
 /// What a statement that fails writes on one way (2.26, 2.27).
@@ -82,6 +88,9 @@ pub(super) struct Asks<'asks> {
     /// Whether, on some order of a group, the first file makes the name
     /// at its top level without loading the second file (2.24, 2.52).
     pub(super) unsure: &'asks mut dyn FnMut(usize, &str, usize, Group) -> bool,
+    /// The paths at which the file of a missing part would stand in the
+    /// places of a path, where it is looked up (2.68).
+    pub(super) would_be: &'asks dyn Fn(&Path, &str) -> Vec<String>,
 }
 
 /// Returns what the import of `asked` names and writes on `way`, a way
@@ -168,6 +177,7 @@ pub(super) fn folded<'ways>(
     let mut in_a_module = false;
     let mut raised = Raised::ModuleNotFoundError;
     let mut on_the_way: BTreeSet<usize> = BTreeSet::new();
+    let mut would_be: BTreeSet<String> = BTreeSet::new();
     for (module, way) in ways {
         let gave = gave(way, module, asked, asks);
         // The file named is the file of one prefix, and of the others a
@@ -197,6 +207,10 @@ pub(super) fn folded<'ways>(
                 in_a_module |= matches!(way.part, Some(Stands::Module(_)));
                 raised = raised.max(raises(way, asked));
                 on_the_way.extend(every.iter().chain(way.some.iter()).copied());
+                if let Some(taken) = way.lacks {
+                    let part = asked.name.split('.').nth(taken).unwrap_or_default();
+                    would_be.extend((asks.would_be)(&way.path, part));
+                }
             }
             Some(Writes::External(package)) => {
                 external.insert(package);
@@ -222,6 +236,7 @@ pub(super) fn folded<'ways>(
         in_a_module: writes_missing && in_a_module,
         raised,
         on_the_way: on_the_way.into_iter().filter(|_| writes_missing).collect(),
+        would_be: would_be.into_iter().filter(|_| writes_missing).collect(),
     }
 }
 
@@ -283,6 +298,7 @@ impl Folded {
             in_a_module: self.in_a_module,
             raised: self.raised,
             installed: false,
+            certainty: Certainty::Certain,
         };
         for name in &self.missing {
             pending.push(Pending {
@@ -292,6 +308,7 @@ impl Folded {
                 line,
                 fails,
                 on_the_way: self.on_the_way.clone(),
+                would_be: self.would_be.clone(),
             });
             builder.statement_missing(path, statement.at);
         }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a codebase's declarations of loads write that gives no edge, kept beside a graph's content and not frozen (2.72 and 2.73 of `docs/spec/graph.md`).
+//! What a codebase's declarations of loads write that gives no edge, kept beside a graph's content and not frozen (2.74 and 2.75 of `docs/spec/graph.md`).
 
 use std::collections::BTreeSet;
 use std::num::NonZeroU32;
@@ -19,7 +19,7 @@ pub struct DeclaredLoad {
     pub written: String,
 }
 
-/// What the declarations given write that gives no edge (2.72, 2.73 of
+/// What the declarations given write that gives no edge (2.74, 2.75 of
 /// `docs/spec/graph.md`), each list in the order of the paths, then the
 /// lines, then what is written, each item once.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -47,13 +47,13 @@ pub(super) type Kept = BTreeSet<(Form, DeclaredLoad)>;
 
 impl Builder {
     /// Gives a name that a declaration of loads of the file at `path`
-    /// lists, on `line`, and that names nothing (2.72).
+    /// lists, on `line`, and that names nothing (2.74).
     pub fn declared_missing(&mut self, path: &str, line: Option<NonZeroU32>, name: &str) {
         self.keep(Form::Missing, path, line, name);
     }
 
     /// Gives a declaration of ordy's own in the file at `path`, on `line`,
-    /// written with the verb `verb`, which is not `loads` (2.73).
+    /// written with the verb `verb`, which is not `loads` (2.75).
     pub fn declared_other(&mut self, path: &str, line: Option<NonZeroU32>, verb: &str) {
         self.keep(Form::Other, path, line, verb);
     }

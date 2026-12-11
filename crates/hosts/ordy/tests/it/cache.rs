@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The program on a repository with its cache empty, warm, stale, damaged, out of reach or absent, and on a second worktree that starts from the first's: the same line as with no cache.
+//! The program on a repository with its cache empty, warm, stale, damaged, out of reach or absent, and on a second worktree that starts from the first's: the same line as with no cache; and a check whose working tree reads a `.gitignore` that it does not list, changed or removed: the same record as with no cache.
 
 use std::ffi::OsStr;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
+use formats::{Record, Verdict};
+
+use crate::checked::recorded;
 use crate::profile::{fresh, placed, profiled, ran};
 
 /// Makes in `top`, as the user of `home`, a repository of 40 files in four packages, each importing the next and a module of the standard library, so that they make one cycle, with a project's file, all recorded.
@@ -203,4 +206,124 @@ fn a_second_worktree_starts_from_the_first_s_cache_and_prints_the_same_line() {
         held.last().and_then(|pack| pack.parent()),
         "both in one repository's folder"
     );
+}
+
+/// Makes in `top`, as the user of `home`, a repository that records `pkg/__init__.py` on its branch `main`; and then, unrecorded, `imp.py`, which imports `pkg.gen.version`, and `pkg/gen/.gitignore`, which holds `*`: it ignores itself, so that the tree does not list it, and the file `pkg/gen/__init__.py` that would give `pkg.gen`.
+fn generated(top: &Path, home: &Path) -> std::io::Result<()> {
+    placed(top, "pkg/__init__.py", "")?;
+    let as_user = [("HOME", home)];
+    for words in [
+        &["init", "--quiet", "--initial-branch=main"][..],
+        &["add", "--all"],
+        &[
+            "-c",
+            "user.name=a",
+            "-c",
+            "user.email=a@b",
+            "commit",
+            "--quiet",
+            "-m",
+            "base",
+        ],
+    ] {
+        let made = ran("git", words, top, &as_user)?;
+        assert!(
+            made.status.success(),
+            "{}",
+            String::from_utf8_lossy(&made.stderr)
+        );
+    }
+    placed(top, "imp.py", "import pkg.gen.version\n")?;
+    placed(top, "pkg/gen/.gitignore", "*\n")?;
+    Ok(())
+}
+
+/// Returns the record of the check of the working tree in `top` against `main`, as the user of `home`, with `ORDY_CACHE_DIR` naming `cache`, whatever it finds; or what failed.
+fn checked(top: &Path, home: &Path, cache: &Path) -> Result<Record, String> {
+    let printed = ran(
+        env!("CARGO_BIN_EXE_ordy"),
+        &["check", "--exit-zero", "--base", "main"],
+        top,
+        &[("HOME", home), ("ORDY_CACHE_DIR", cache)],
+    )
+    .map_err(|error| error.to_string())?;
+    recorded(&printed)
+}
+
+/// Returns the verdict of the missing rule in `record`, and the path and the rule of its findings' ignored paths.
+fn missing(record: &Record) -> (Option<Verdict>, Vec<(String, String, u64)>) {
+    let rule = record
+        .rules
+        .iter()
+        .find(|rule| rule.id == "ordy/no-missing-import");
+    let ignored = record
+        .findings
+        .iter()
+        .filter_map(|finding| finding.ignored_path.clone())
+        .map(|ignored| (ignored.path, ignored.file, ignored.line))
+        .collect();
+    (rule.map(|rule| rule.verdict), ignored)
+}
+
+/// Returns the records of the check of [`generated`] made in a folder of its own named `name`: with an empty cache; then, once `change` has changed the working tree, with the same cache and with another, empty, one; or what failed.
+fn around(name: &str, change: fn(&Path) -> std::io::Result<()>) -> Result<[Record; 3], String> {
+    let failed = |error: std::io::Error| error.to_string();
+    let (top, home) = fresh(name).map_err(failed)?;
+    generated(&top, &home).map_err(failed)?;
+    let (first, second) = (home.join("first"), home.join("second"));
+    let before = checked(&top, &home, &first)?;
+    change(&top).map_err(failed)?;
+    Ok([
+        before,
+        checked(&top, &home, &first)?,
+        checked(&top, &home, &second)?,
+    ])
+}
+
+/// The missing import of [`generated`] before a change: possible, at `pkg/gen/__init__.py` by line 1 of `pkg/gen/.gitignore`.
+fn possible() -> (Option<Verdict>, Vec<(String, String, u64)>) {
+    let ignored = (
+        "pkg/gen/__init__.py".to_owned(),
+        "pkg/gen/.gitignore".to_owned(),
+        1,
+    );
+    (Some(Verdict::PossiblyBroken), vec![ignored])
+}
+
+/// A warm check after a `.gitignore` that the working tree does not list changes answers as a cold one: the kept graph's key holds each folder's own file of rules that the listing read, listed or not.
+///
+/// Scenario: as [`generated`] makes it, the program is asked `check` against `main` with an empty cache; `pkg/gen/.gitignore` is then made to hold `.gitignore` alone, which still ignores itself and no longer `pkg/gen/__init__.py`, and the check is asked again with the same cache and with an empty one.
+///
+/// Expected behavior:
+/// - the first check finds the missing import possible, at `pkg/gen/__init__.py` by line 1 of `pkg/gen/.gitignore`;
+/// - after the change, the warm check's record is the cold one's, whose missing import is certain, at no ignored path.
+#[test]
+fn a_warm_check_after_an_unlisted_gitignore_changes_answers_as_a_cold_one() {
+    let [before, warm, cold] = around("cache-unlisted-changed", |top| {
+        placed(top, "pkg/gen/.gitignore", ".gitignore\n").map(|_| ())
+    })
+    .unwrap();
+
+    assert_eq!(missing(&before), possible());
+    assert_eq!(warm, cold, "the warm record is the cold one");
+    assert_eq!(missing(&cold), (Some(Verdict::Broken), Vec::new()));
+}
+
+/// A warm check after a `.gitignore` that the working tree does not list is removed answers as a cold one.
+///
+/// Scenario: as [`generated`] makes it, the program is asked `check` against `main` with an empty cache; the folder `pkg/gen` is then removed with its `.gitignore`, and the check is asked again with the same cache and with an empty one.
+///
+/// Expected behavior:
+/// - the first check finds the missing import possible, at `pkg/gen/__init__.py` by line 1 of `pkg/gen/.gitignore`;
+/// - after the removal, the warm check's record is the cold one's, whose missing import is certain, at no ignored path.
+#[test]
+fn a_warm_check_after_an_unlisted_gitignore_is_removed_answers_as_a_cold_one() {
+    let [before, warm, cold] = around("cache-unlisted-removed", |top| {
+        std::fs::remove_dir_all(top.join("pkg/gen"))
+    })
+    .unwrap();
+
+    assert_eq!(missing(&before), possible());
+    assert_eq!(warm, cold, "the warm record is the cold one");
+    assert_eq!(missing(&cold), (Some(Verdict::Broken), Vec::new()));
 }

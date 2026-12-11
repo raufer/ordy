@@ -2,12 +2,13 @@
 //! The committed workflow of the benchmark, held whole by equality with the
 //! tables of `table.rs`, as the first workflow is by its own.
 
-use serde_json::Value;
 use xtask::ci::LISTED;
 
 use super::table::{REST, STEPS};
-use crate::ci::shape::parse;
-use crate::ci::workflow::{Held, flat, stated};
+use crate::ci::workflow::{Held, stated_in};
+
+/// The workflow's path from the root.
+pub(super) const FILE: &str = ".github/workflows/bench.yml";
 
 /// The workflow, as committed.
 pub(super) const WORKFLOW: &str = include_str!("../../../../../../.github/workflows/bench.yml");
@@ -27,11 +28,8 @@ pub(super) const WORKFLOW: &str = include_str!("../../../../../../.github/workfl
 ///   line for line.
 #[test]
 fn every_step_of_the_workflow_of_the_benchmark_is_the_table_s() {
-    let document = parse(WORKFLOW);
-    let jobs: Vec<String> = document
-        .get("jobs")
-        .and_then(Value::as_object)
-        .map_or_default(|jobs| jobs.keys().cloned().collect());
+    let stated = stated_in(FILE, WORKFLOW).expect("the text is read");
+    let jobs = stated.jobs();
     let tabled: Vec<Held> = STEPS
         .iter()
         .map(|step| {
@@ -47,7 +45,7 @@ fn every_step_of_the_workflow_of_the_benchmark_is_the_table_s() {
     assert_eq!(LISTED.first(), Some(&"bench.yml"));
     assert_eq!(jobs, ["parse"]);
     assert!(STEPS.iter().all(|step| step.job == "parse"));
-    let stated = stated(&document, "parse");
+    let stated = stated.steps("parse");
     assert_eq!(stated.len(), 7);
     assert_eq!(stated, tabled);
 }
@@ -65,21 +63,12 @@ fn every_step_of_the_workflow_of_the_benchmark_is_the_table_s() {
 ///   permission at its top, and reads the repository's contents alone.
 #[test]
 fn every_other_key_of_the_workflow_of_the_benchmark_is_the_table_s() {
-    let mut document = parse(WORKFLOW);
-    if let Some(job) = document
-        .pointer_mut("/jobs/parse")
-        .and_then(Value::as_object_mut)
-    {
-        job.remove("steps");
-    }
-    let mut stated = Vec::new();
-    flat("", &document, &mut stated);
-    stated.sort();
+    let stated = stated_in(FILE, WORKFLOW).map(|stated| stated.rest);
     let mut tabled: Vec<(String, String)> = REST
         .iter()
         .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
         .collect();
     tabled.sort();
 
-    assert_eq!(stated, tabled);
+    assert_eq!(stated, Ok(tabled));
 }

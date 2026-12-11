@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tests of missing names: what a file writes, and what `missing:` names, alone and under the operators (1.16, 1.17, 7.4, 8.12 and 8.19 of `docs/spec/selector.md`).
 
-use crate::graph::{Graph, Loads, Missing};
+use crate::graph::{Certainty, Graph, Loads, Missing};
 use crate::laws::{Implementation, Model};
 use crate::selector::{Node, Selector, Set, Why, canonical, read};
 
@@ -25,6 +25,7 @@ fn import(file: &str, name: &str, how: How) -> Missing {
         caught: how == How::Caught,
         in_a_module: how == How::LookedUp,
         installed: how == How::Installed,
+        certainty: Certainty::Certain,
     }
 }
 

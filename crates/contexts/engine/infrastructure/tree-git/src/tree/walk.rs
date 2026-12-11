@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use ports::{Stamp, TreeError};
+use ports::{Stamp, TreeError, TreePath};
 
 use super::disk::{Disk, Found, What, looked, split, stamped};
 use super::failure;
@@ -127,6 +127,37 @@ impl Disk {
             }
         }
         Ok(found)
+    }
+
+    /// Returns the bytes of the rules that the folder at `folder` states
+    /// of itself, as the walk reads them where it goes down into it: none
+    /// where no plain folder stands at that path by its exact bytes, as
+    /// where a link, a file or a nested repository stands there, or
+    /// nothing does.
+    ///
+    /// # Errors
+    ///
+    /// As [`Disk::stands`], and as a folder's own rules fail the walk.
+    pub(super) fn rules_of(&mut self, folder: &[u8]) -> Result<Option<Vec<u8>>, TreeError> {
+        let (path, place) = if folder.is_empty() {
+            (Vec::new(), self.top.clone())
+        } else {
+            let Ok(asked) = TreePath::new(folder.to_vec()) else {
+                return Ok(None);
+            };
+            match self.stands(&asked)? {
+                Some(found) if found.what == What::Folder => (found.path, found.place),
+                Some(_) | None => return Ok(None),
+            }
+        };
+        let named = self.listing(&path, &place)?.rules.clone();
+        let walked = Walked {
+            path,
+            key: Vec::new(),
+            place,
+            depth: 0,
+        };
+        self.stated(&walked, named.as_deref())
     }
 
     /// Returns the bytes of the rules that `folder` states of itself: of

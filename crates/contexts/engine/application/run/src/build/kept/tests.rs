@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! What a run keeps of its graph, by hand: a record read back as it was written, and bytes that are none; the key's context and the key, each moved by each of its inputs; `tests/hashed.rs` the content ids that a kept table gives without reading a file, and what is read for the others.
 
+use std::num::NonZeroU32;
+
 use facts::{ContentId, Extractor, seal};
-use graph::{LINKER, LazyMode, Statements};
-use ports::{Entry, Reading, Stamp, Stands, StatedRoot, TreePath};
+use graph::{LINKER, LazyMode, Loads, Statements};
+use ports::{Entry, Ignoring, Reading, Stamp, Stands, StatedRoot, TreePath};
 
 use super::key::{Context, LAZY, context, key};
 use super::record::{Record, Row};
+use crate::build::link::IgnoredAt;
 use crate::build::read::Stated;
 
 mod hashed;
@@ -28,7 +31,7 @@ const fn stamp(size: u64) -> Stamp {
     }
 }
 
-/// Returns a record that holds a row with a stamp and one with none, every count, a file not admitted, one capped and one that installs names, a project of each reading, and some bytes as its snapshot.
+/// Returns a record that holds a row with a stamp and one with none, every count, a file not admitted, one capped and one that installs names, a project of each reading, a missing import at an ignored path, and some bytes as its snapshot.
 fn record() -> Record {
     let mut statements = Statements {
         external: 3,
@@ -76,13 +79,23 @@ fn record() -> Record {
                 Reading::Invalid("the file is no TOML: oops".to_owned()),
             ),
         ],
+        ignored: vec![IgnoredAt {
+            file: "pkg/__init__.py".to_owned(),
+            name: "pkg.version".to_owned(),
+            loads: Loads::Later,
+            at: "pkg/version.py".to_owned(),
+            by: Ignoring {
+                file: "pkg/.gitignore".to_owned(),
+                line: NonZeroU32::new(2).unwrap(),
+            },
+        }],
         snapshot: b"the snapshot's bytes".to_vec(),
     }
 }
 
 /// A record reads back as it was written, and its table finds each of its paths.
 ///
-/// Scenario: a record that holds a row with a stamp and one with none, the statements counted, a file not admitted, one capped and one that installs names, a project of each of the four readings and some bytes as its snapshot is written as bytes and read back; its table is asked for each of its paths and for one that it does not hold.
+/// Scenario: a record that holds a row with a stamp and one with none, the statements counted, a file not admitted, one capped and one that installs names, a project of each of the four readings, a missing import at an ignored path and some bytes as its snapshot is written as bytes and read back; its table is asked for each of its paths and for one that it does not hold.
 ///
 /// Expected behavior:
 /// - what is read back is the record written;
@@ -248,15 +261,15 @@ fn the_context_moves_with_each_input_of_linking_that_is_not_the_tree() {
     assert_eq!(contexts.len(), 12);
 }
 
-/// The key moves with each entry, with what stands there, and with each content id.
+/// The key moves with each entry, with what stands there, with each content id, and with the ignore rules.
 ///
-/// Scenario: the key of a context, the entries `a.py`, a file, and `l`, a link to `a.py`, and the content ids of `a.py` is computed again as it is, and with one change each: another context; an entry added; `l` a link to `b.py`; `l` a nested tree; and another content id of `a.py`.
+/// Scenario: the key of a context, the entries `a.py`, a file, and `l`, a link to `a.py`, the content ids of `a.py` and some ignore rules is computed again as it is, and with one change each: another context; an entry added; `l` a link to `b.py`; `l` a nested tree; another content id of `a.py`; and other ignore rules.
 ///
 /// Expected behavior:
 /// - the same inputs give the same key;
-/// - each of the five changes gives a key that differs from it, and from each other.
+/// - each of the six changes gives a key that differs from it, and from each other.
 #[test]
-fn the_key_moves_with_each_entry_what_stands_there_and_each_content_id() {
+fn the_key_moves_with_each_entry_what_stands_there_each_content_id_and_the_ignore_rules() {
     let base = context(Extractor::new(5), 1, &[]);
     let other = context(Extractor::new(5), 2, &[]);
     let entry = |path: &str, stands: Stands| Entry {
@@ -269,13 +282,14 @@ fn the_key_moves_with_each_entry_what_stands_there_and_each_content_id() {
     ];
     let a = at("a.py");
     let contents = [(&a, [1; 32])];
-    let first = key(&base, &entries, &contents);
+    let rules = b"the rules".as_slice();
+    let first = key(&base, &entries, &contents, rules);
     let mut added = entries.clone();
     added.push(entry("z.txt", Stands::File));
 
     let others = [
-        key(&other, &entries, &contents),
-        key(&base, &added, &contents),
+        key(&other, &entries, &contents, rules),
+        key(&base, &added, &contents, rules),
         key(
             &base,
             &[
@@ -283,19 +297,22 @@ fn the_key_moves_with_each_entry_what_stands_there_and_each_content_id() {
                 entry("l", Stands::Link(b"b.py".to_vec())),
             ],
             &contents,
+            rules,
         ),
         key(
             &base,
             &[entries[0].clone(), entry("l", Stands::Nested)],
             &contents,
+            rules,
         ),
-        key(&base, &entries, &[(&a, [2; 32])]),
+        key(&base, &entries, &[(&a, [2; 32])], rules),
+        key(&base, &entries, &contents, b"other rules"),
     ];
 
-    assert_eq!(key(&base, &entries, &contents), first);
+    assert_eq!(key(&base, &entries, &contents, rules), first);
     let mut keys = others.to_vec();
     keys.push(first);
     keys.sort_unstable();
     keys.dedup();
-    assert_eq!(keys.len(), 6);
+    assert_eq!(keys.len(), 7);
 }

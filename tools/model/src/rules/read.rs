@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::graph::{Edges, File, Files, Followed, Graph, Point, chain, chain_avoiding};
+use crate::graph::{Certainty, Edges, File, Files, Followed, Graph, Point, chain, chain_avoiding};
 use crate::selector::{Binding, Node, Reading, Selector, Unbound, evaluate, names, set};
 
 use super::breach::{Identity, Member, Proof};
@@ -62,7 +62,8 @@ pub fn read_without(
             let ways = (&routes, &named, &rule.followed, &avoided);
             for hand in in_hand(subject, graph, reading)? {
                 for reached in set(to, graph, reading, Some(hand.binding()))?.nodes(graph) {
-                    let proof = proved((graph, cut), (&reached, *forbids), &hand.files, ways);
+                    let at = (graph, cut, reading.positive);
+                    let proof = proved(at, (&reached, *forbids), &hand.files, ways);
                     if let Some(route) = proof {
                         let identity = Identity::Forbid {
                             rule: id.clone(),
@@ -148,7 +149,7 @@ pub(super) fn avoided(
 /// follows: a chain, or one hop, to a file or into an external package
 /// (section 3's table, 1.32, 1.34); `None` where they do not.
 fn proved(
-    (graph, cut): (&Graph, &Cut),
+    (graph, cut, positive): (&Graph, &Cut, Certainty),
     (reached, forbids): (&Node, Forbids),
     files: &Files,
     (routes, named, followed, avoided): (&Edges, &Edges, &Followed, &Files),
@@ -165,7 +166,9 @@ fn proved(
         (Node::External(package), Forbids::Naming) => {
             naming_package((graph, cut), files, package, followed.up_to)
         }
-        (Node::Missing(name), Forbids::Naming) => writing(graph, files, name, followed.up_to),
+        (Node::Missing(name), Forbids::Naming) => {
+            writing(graph, files, name, (followed.up_to, positive))
+        }
         (Node::Missing(_), Forbids::Reaching) => None,
     }
 }
@@ -173,13 +176,24 @@ fn proved(
 /// Returns the missing import by which a file of `files` writes the
 /// missing name `name` at a hop word that `point` includes, of those files
 /// the first by its path, as a chain of one hop into it (1.37); `None`
-/// where none writes it.
-fn writing(graph: &Graph, files: &Files, name: &str, point: Point) -> Option<Vec<File>> {
+/// where none writes it. A missing import whose missing part's file would
+/// stand at an ignored path gives a possible hop (2.68 of
+/// `docs/spec/graph.md`), which the graph of `positive` holds only where
+/// it is the possible graph.
+fn writing(
+    graph: &Graph,
+    files: &Files,
+    name: &str,
+    (point, positive): (Point, Certainty),
+) -> Option<Vec<File>> {
     files
         .iter()
         .find(|file| {
             graph.writing_names().any(|import| {
-                import.file == **file && import.name == name && point.includes(import.loads)
+                import.file == **file
+                    && import.name == name
+                    && point.includes(import.loads)
+                    && import.certainty <= positive
             })
         })
         .map(|file| vec![file.clone(), name.to_owned()])

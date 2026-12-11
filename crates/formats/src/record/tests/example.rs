@@ -72,6 +72,7 @@ pub(super) fn example() -> Record {
             fix: Some("Call the client from the application through a port.".to_owned()),
             fingerprint: vec!["billing/ledger".to_owned(), "billing/client.py".to_owned()],
             cause: Some(vec![0]),
+            ignored_path: None,
         }],
         owed: Some(Shown::of(Vec::new())),
         paid: Some(Shown::of(vec![Paid {

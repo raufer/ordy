@@ -8,4 +8,4 @@
 mod labels;
 mod planted;
 
-pub(super) use labels::RUNNERS;
+pub(super) use labels::{RUNNERS, committed, off_the_list};

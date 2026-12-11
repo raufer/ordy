@@ -6,8 +6,9 @@
 //! workflow held to its structure and, whole, to the tables of `table.rs`
 //! and `scripts.rs`; the release's workflow, held whole and to publish
 //! from one job alone (`release/`); the benchmark's run, held whole
-//! (`bench/`); and every job of every workflow, held to one list of
-//! runners (`runners/`).
+//! (`bench/`); every job of every workflow, held to one list of runners
+//! (`runners/`); and the text of every workflow, read through one check
+//! before any of these parses it (`text/`).
 
 mod archives;
 mod bench;
@@ -24,6 +25,7 @@ mod secrets;
 mod shape;
 mod shell;
 mod table;
+mod text;
 mod unasked;
 mod verdict;
 mod workflow;

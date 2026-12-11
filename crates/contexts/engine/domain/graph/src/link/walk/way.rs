@@ -18,7 +18,8 @@ pub(in crate::link) use every::Every;
 /// what was met on the way.
 #[derive(Clone, Debug)]
 pub(in crate::link) struct Way {
-    /// Where the part after the last one taken is looked up.
+    /// Where the part after the last one taken is looked up: where a part
+    /// gave nothing, where that part was looked up.
     pub(in crate::link) path: Path,
     /// What the last part taken is; none before any is taken.
     pub(in crate::link) part: Option<Stands>,

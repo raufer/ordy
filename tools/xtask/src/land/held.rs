@@ -36,7 +36,9 @@
 //! for the servers it starts (the harness's "Settings"); GitHub reads a
 //! file of code owners in `.github/`, at the top and in `docs/` (GitHub's
 //! "About code owners"), and its name is held in any folder, which takes in
-//! the three. The root `Cargo.toml` is held whole, since its
+//! the three; git reads a `.gitattributes` in any folder for the files
+//! below it (git's "gitattributes"), which decides the bytes of each file
+//! that a check reads, and its name is held in any folder. The root `Cargo.toml` is held whole, since its
 //! `[workspace.lints]` is held and a path cannot tell a table, and so is
 //! `python/pyproject.toml`, which holds the Python programs' settings and
 //! the member's contract of layers. A `conftest.py` is code and not a
@@ -71,7 +73,7 @@ use super::review::{self, Kind, SECTION};
 /// them, a file at the top beside its pattern where the page names both,
 /// less `tools/xtask/`, which that page lets merge as any other change
 /// until the tool is complete.
-const HELD: [&str; 39] = [
+const HELD: [&str; 40] = [
     ".github/workflows/",
     ".claude/hooks/",
     ".claude/settings.json",
@@ -110,6 +112,7 @@ const HELD: [&str; 39] = [
     "**/.mcp.json",
     ".github/rules.toml",
     "**/CODEOWNERS",
+    "**/.gitattributes",
     "GOVERNANCE.md",
 ];
 

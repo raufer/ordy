@@ -12,7 +12,7 @@ use ordy_graph::{
 };
 
 /// Every line of the census: what linking reads, then what it gives.
-pub(crate) const CENSUS: [&str; 86] = [
+pub(crate) const CENSUS: [&str; 87] = [
     "a package's file",
     "a module",
     "a source file",
@@ -93,6 +93,7 @@ pub(crate) const CENSUS: [&str; 86] = [
     "a missing import caught",
     "a missing import looked up in a module",
     "a missing import installed",
+    "a missing import at an ignored path",
     "a statement that names the standard library",
     "a name that gives one file",
     "a name that gives several files",
@@ -383,6 +384,9 @@ fn given(builder: &Builder, graph: &Graph<'_, Head>, lines: &mut BTreeSet<&'stat
             }
             if fails.installed {
                 lines.insert("a missing import installed");
+            }
+            if fails.certainty == Certainty::Possible {
+                lines.insert("a missing import at an ignored path");
             }
         }
     }

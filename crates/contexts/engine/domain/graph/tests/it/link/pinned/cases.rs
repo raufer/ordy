@@ -338,7 +338,7 @@ fn of_pytest() -> Input {
 }
 
 /// Returns the case written by hand of what strings and declarations
-/// load (2.68 to 2.74): a package `pkg` of plugins, a file that holds a
+/// load (2.69 to 2.76): a package `pkg` of plugins, a file that holds a
 /// literal, the open start of a folded string, a declaration of loads that
 /// lists a name of the package and one that names nothing, and one of
 /// another verb; and a folded string's known value after each anchor:

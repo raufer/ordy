@@ -5,13 +5,15 @@
 //! refuses what makes no graph and has the snapshot written, with
 //! `names.rs` for what the dotted names give and `outside.rs` for the
 //! external packages and the missing imports; `declared.rs` keeps what
-//! declarations write that gives no edge; `error.rs` says what makes no
-//! graph.
+//! declarations write that gives no edge, and `ignored.rs` the missing
+//! imports whose file would stand at an ignored path; `error.rs` says
+//! what makes no graph.
 
 mod builder;
 mod declared;
 mod error;
 mod freeze;
+mod ignored;
 mod intern;
 mod names;
 mod outside;
@@ -24,3 +26,4 @@ mod tests;
 pub use builder::{Borne, Builder, Statements, Way};
 pub use declared::{Declarations, DeclaredLoad};
 pub use error::BuildError;
+pub use ignored::Ignored;

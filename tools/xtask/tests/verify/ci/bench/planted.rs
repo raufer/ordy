@@ -5,7 +5,6 @@
 
 use super::credentials::reaching;
 use super::workflow::WORKFLOW;
-use crate::ci::shape::parse;
 
 /// The job's runner, as committed.
 const RUNNER: &str = "    runs-on: ubuntu-24.04\n";
@@ -85,9 +84,7 @@ const FAULTS: [(&str, &str, &[&str]); 8] = [
 ///   action, key or runner outside its lists.
 #[test]
 fn no_credential_can_reach_a_step_of_the_workflow_of_the_benchmark() {
-    let document = parse(WORKFLOW);
-
-    let reached = reaching(WORKFLOW, &document);
+    let reached = reaching(WORKFLOW);
 
     assert!(reached.is_empty(), "{}", reached.join("\n"));
 }
@@ -108,7 +105,7 @@ fn no_credential_can_reach_a_step_of_the_workflow_of_the_benchmark() {
 fn each_of_eight_ways_in_for_a_credential_is_found_in_the_workflow_of_the_benchmark() {
     for (old, new, expected) in FAULTS {
         let planted = WORKFLOW.replacen(old, new, 1);
-        let mut found = reaching(&planted, &parse(&planted));
+        let mut found = reaching(&planted);
         found.sort();
         let mut expected: Vec<String> = expected.iter().map(|line| (*line).to_owned()).collect();
         expected.sort();

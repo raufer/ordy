@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The names that `__package__` in a module and `from p import n` give a folded string, and the files beneath one package of two whose names share a start (2.68 and 2.70 of `docs/spec/graph.md`).
+//! The names that `__package__` in a module and `from p import n` give a folded string, and the files beneath one package of two whose names share a start (2.69 and 2.71 of `docs/spec/graph.md`).
 
 use facts::{Anchor, Import, Imported, Origin};
 

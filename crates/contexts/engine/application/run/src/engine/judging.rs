@@ -119,7 +119,8 @@ where
         check::unread_refused(folder, changed)?;
         let graphs: Vec<(Graph<'_, Base>, &check::Moves)> =
             base_graphs.into_iter().zip(&moved).collect();
-        let ruled = check::ruled(&head, &graphs, &rules::defaults(), &said.installers);
+        let outside = (said.installers.as_slice(), linked.ignored.as_slice());
+        let ruled = check::ruled(&head, &graphs, &rules::defaults(), outside);
         Ok(Judged {
             commit: resolved.head,
             working: asked.revision().is_none(),

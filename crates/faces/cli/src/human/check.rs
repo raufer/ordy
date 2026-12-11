@@ -89,7 +89,7 @@ fn profiled(text: &mut String, record: &Record) {
     );
 }
 
-/// Writes one new breach to `text`: its verdict, its rule and its message, each hop of its chain on a line, the hops of its cause marked, and its fix.
+/// Writes one new breach to `text`: its verdict, its rule and its message, each hop of its chain on a line, the hops of its cause marked, the path that the repository's ignore rules ignore and the rule that ignores it, where it names one, and its fix.
 fn breach(text: &mut String, finding: &Finding) {
     let verdict = match finding.verdict {
         Verdict::PossiblyBroken => "POSSIBLY BROKEN",
@@ -117,6 +117,15 @@ fn breach(text: &mut String, finding: &Finding) {
             plain(&hop.imports),
             hop.when.name(),
             plain(&hop.mechanism),
+        );
+    }
+    if let Some(ignored) = &finding.ignored_path {
+        let _ = writeln!(
+            text,
+            "  ignored: {} by {}:{}",
+            plain(&ignored.path),
+            plain(&ignored.file),
+            ignored.line,
         );
     }
     if let Some(fix) = &finding.fix {

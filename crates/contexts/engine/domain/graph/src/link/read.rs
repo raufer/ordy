@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase as written, read into a builder: each file with its kind and its module name, what each dotted name gives, the names that several files bear, and each import, read on every order of the roots that counts for its file, as its edges, an edge into an external package or a missing import (2.21 to 2.27, 2.36 and 2.53 to 2.59 of `docs/spec/graph.md`).
+//! A codebase as written, read into a builder: each file with its kind and its module name, what each dotted name gives, the names that several files bear, and each import, read on every order of the roots that counts for its file, as its edges, an edge into an external package or a missing import (2.21 to 2.27, 2.36 and 2.53 to 2.59 of `docs/spec/graph.md`); `read/missing.rs` gives the builder the missing imports once every file is read.
 
 use std::fmt;
 
@@ -10,7 +10,7 @@ use facts::Raised;
 use super::codebase::{Codebase, Written};
 use super::fold::{Asks, Edges, Folded, folded, put_edges};
 use super::lazy::LazyModules;
-use super::lookup::{Lookup, Stands};
+use super::lookup::{Lookup, Path, Stands};
 use super::makes::Makes;
 use super::names::{KEYWORDS, Named};
 use super::order::Group;
@@ -22,9 +22,10 @@ use super::table::{Asker, given};
 use super::walk::{Lookups, Outcomes};
 use crate::build::Builder;
 use crate::edge::Loads;
-use crate::graph::Fails;
 use crate::kind::TEST_NAMES;
 use crate::stdlib::{NAMES, READ};
+
+mod missing;
 
 /// The number of what linking gives: raised with every change to what
 /// [`link`], [`roots`](crate::roots), [`kind`](crate::kind) and a freeze
@@ -32,7 +33,7 @@ use crate::stdlib::{NAMES, READ};
 /// keeps under it is never read for what another linking gives. The pin
 /// of `tests/it/link/pinned.rs` fails where what they give over its inputs
 /// moves and this number does not.
-pub const LINKER: u32 = 6;
+pub const LINKER: u32 = 7;
 
 /// What linking reads that no codebase gives, each list whole and in its
 /// order, so that the pin beside [`LINKER`] holds them: the names of the
@@ -168,6 +169,24 @@ fn same(first: &Written<'_>, second: &Written<'_>) -> bool {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub fn link(codebase: &Codebase<'_>) -> Result<Builder, Twice> {
+    link_ignoring(codebase, &|_| false)
+}
+
+/// Returns the content of the graph of `codebase`, as [`link`] gives it,
+/// where `ignored` says whether the repository's own ignore rules ignore a
+/// path of the tree: each missing import whose missing part's file would
+/// stand at such a path, in a place where the part is looked up on an
+/// order that counts, is kept as ignored there (2.68 of
+/// `docs/spec/graph.md`), with the least such path given to the builder
+/// beside the content. `ignored` is asked only of such paths, each once.
+///
+/// # Errors
+///
+/// As [`link`] says.
+pub fn link_ignoring(
+    codebase: &Codebase<'_>,
+    ignored: &dyn Fn(&str) -> bool,
+) -> Result<Builder, Twice> {
     let (index, orders) = Lookup::of(codebase);
     let first = |file: &Written<'_>| index.first(file.path).and_then(|at| codebase.files.get(at));
     let twice = codebase
@@ -193,7 +212,7 @@ pub fn link(codebase: &Codebase<'_>) -> Result<Builder, Twice> {
         }
     }
     linking.bear(&mut builder);
-    linking.edges(&mut builder);
+    linking.edges(&mut builder, ignored);
     strings::give(&mut linking, &mut builder);
     let paths: BTreeSet<&str> = codebase.files.iter().map(|file| file.path).collect();
     pytest::give(&paths, &mut builder);
@@ -331,6 +350,8 @@ impl<'index, 'given> Linking<'index, 'given> {
     pub(super) fn gives(&mut self, outcomes: &Outcomes, asked: &Asked<'_>) -> Folded {
         let (makes, statements) = (&self.makes, &self.statements);
         let may_make = |file: usize, name: &str| may_make(makes, statements, file, name);
+        let index = self.lookups.index();
+        let would_be = |path: &Path, part: &str| index.would_be(path, part);
         let sure = &mut self.sure;
         let mut asking = Asking {
             first: outcomes.first,
@@ -345,6 +366,7 @@ impl<'index, 'given> Linking<'index, 'given> {
         let mut asks = Asks {
             may_make: &may_make,
             unsure: &mut unsure,
+            would_be: &would_be,
         };
         folded(outcomes.ways(), asked, &mut asks)
     }
@@ -390,8 +412,10 @@ impl<'index, 'given> Linking<'index, 'given> {
 
     /// Gives `builder` what each import of each file gives: its edges,
     /// each once for its file and in groups of one manner and one line,
-    /// and the external packages and the missing imports of each statement.
-    fn edges(&mut self, builder: &mut Builder) {
+    /// and the external packages and the missing imports of each statement,
+    /// each missing import ignored where `ignored` ignores a path at which
+    /// its file would stand.
+    fn edges(&mut self, builder: &mut Builder, ignored: &dyn Fn(&str) -> bool) {
         let mut pending = Vec::new();
         let mut at_import = Vec::new();
         for file in 0..self.statements.len() {
@@ -422,48 +446,13 @@ impl<'index, 'given> Linking<'index, 'given> {
             put_edges(builder, from, edges, &|target| self.path(target));
         }
         let installs = self.codebase.files.iter().map(|file| file.facts.installs);
-        let tainted = tainted(installs.collect(), &at_import);
-        for missing in pending {
-            let Some(path) = self.path(missing.file) else {
-                continue;
-            };
-            let installed = missing
-                .on_the_way
-                .iter()
-                .any(|file| tainted.get(*file).copied().unwrap_or(false));
-            let fails = Fails {
-                installed,
-                ..missing.fails
-            };
-            builder.missing(path, &missing.name, missing.loads, missing.line, fails);
-        }
+        let paths = |file: usize| self.path(file);
+        missing::put(
+            builder,
+            pending,
+            (installs.collect(), &at_import),
+            &paths,
+            ignored,
+        );
     }
-}
-
-/// Returns, for each file by its place, whether it reaches at import a
-/// file that installs names, itself among them (2.62): one walk back from
-/// the installers, `installs` saying which files are, over the edges at
-/// import `at_import`, each a file's place and its target's.
-fn tainted(installs: Vec<bool>, at_import: &[(usize, usize)]) -> Vec<bool> {
-    let mut back: Vec<Vec<usize>> = vec![Vec::new(); installs.len()];
-    for (from, to) in at_import {
-        if let Some(sources) = back.get_mut(*to) {
-            sources.push(*from);
-        }
-    }
-    let mut waiting: Vec<usize> = (0..installs.len())
-        .filter(|file| installs.get(*file).copied().unwrap_or(false))
-        .collect();
-    let mut tainted = installs;
-    while let Some(file) = waiting.pop() {
-        for source in back.get(file).into_iter().flatten() {
-            if let Some(slot) = tainted.get_mut(*source)
-                && !*slot
-            {
-                *slot = true;
-                waiting.push(*source);
-            }
-        }
-    }
-    tainted
 }

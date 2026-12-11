@@ -8,8 +8,8 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 use toml::de::{DeTable, DeValue};
 
-use super::whole::WORKFLOW;
-use crate::ci::shape::parse;
+use super::whole::{FILE, WORKFLOW};
+use crate::ci::text::read;
 
 /// The tool's manifest, as committed, which holds the release's table.
 const MANIFEST: &str = include_str!("../../../../Cargo.toml");
@@ -17,9 +17,11 @@ const MANIFEST: &str = include_str!("../../../../Cargo.toml");
 /// The keys of a row of the release that are no archive.
 const ROW_KEYS: [&str; 2] = ["version", "programs"];
 
-/// Returns each tool and triple that a job of `document` fetches, by its
-/// `env`: each name of `TOOLS`, for its `TRIPLE`.
-fn fetched(document: &Value) -> BTreeSet<(String, String)> {
+/// Returns each tool and triple that a job of the release's workflow, whose
+/// text is `text`, fetches, by its `env`: each name of `TOOLS`, for its
+/// `TRIPLE`, once its text is read; or the sentence that refuses its text.
+pub(crate) fn fetched(text: &str) -> Result<BTreeSet<(String, String)>, String> {
+    let document = read(FILE, text)?;
     let jobs = document.get("jobs").and_then(Value::as_object);
     let mut fetched = BTreeSet::new();
     for job in jobs.into_iter().flat_map(|jobs| jobs.values()) {
@@ -30,7 +32,7 @@ fn fetched(document: &Value) -> BTreeSet<(String, String)> {
             }
         }
     }
-    fetched
+    Ok(fetched)
 }
 
 /// Returns each tool and triple that the release's table of `manifest`
@@ -75,7 +77,7 @@ fn archived(manifest: &str) -> BTreeSet<(String, String)> {
 ///   and none less.
 #[test]
 fn each_tool_that_a_job_fetches_has_an_archive_for_its_triple_and_no_archive_more() {
-    let fetched = fetched(&parse(WORKFLOW));
+    let fetched = fetched(WORKFLOW);
     let archived = archived(MANIFEST);
     let expected: BTreeSet<(String, String)> = [
         ("cargo-about", "x86_64-unknown-linux-gnu"),
@@ -90,6 +92,6 @@ fn each_tool_that_a_job_fetches_has_an_archive_for_its_triple_and_no_archive_mor
     .map(|(tool, triple)| ((*tool).to_owned(), (*triple).to_owned()))
     .collect();
 
-    assert_eq!(fetched, expected);
-    assert_eq!(archived, fetched);
+    assert_eq!(fetched, Ok(expected));
+    assert_eq!(Ok(archived), fetched);
 }

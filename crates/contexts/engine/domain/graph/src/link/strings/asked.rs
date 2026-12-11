@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The dotted names that a file asks for by its strings and its declarations, read from its facts and its module name alone (2.68 to 2.73 of `docs/spec/graph.md`).
+//! The dotted names that a file asks for by its strings and its declarations, read from its facts and its module name alone (2.69 to 2.75 of `docs/spec/graph.md`).
 
 use std::num::NonZeroU32;
 
@@ -20,12 +20,12 @@ const LOADS: &str = "loads";
 /// How a file asks for a dotted name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum By {
-    /// A string literal, or a known value of a folded string (2.68).
+    /// A string literal, or a known value of a folded string (2.70).
     String,
     /// The start of a folded string whose value is open: the name, and
-    /// every file under the package that it names (2.69).
+    /// every file under the package that it names (2.71).
     Open,
-    /// A declaration of loads, which lists the name (2.71).
+    /// A declaration of loads, which lists the name (2.73).
     Declared,
 }
 
@@ -44,7 +44,7 @@ pub(super) struct Ask {
 }
 
 /// What a file asks for: the names, and each declaration of ordy's own of
-/// another verb, by that verb and its line (2.73).
+/// another verb, by that verb and its line (2.75).
 #[derive(Debug, Default)]
 pub(super) struct Asks {
     /// The names.
@@ -63,7 +63,7 @@ pub(super) fn dotted(name: &str) -> bool {
 /// Returns the name that `anchor` gives a string of the file of `facts`,
 /// whose module name is `named`: its module name; its package, none for a
 /// module at the top, whose package is the empty text; or the name of the
-/// module that an import binds, as it writes it (2.70). None where the
+/// module that an import binds, as it writes it (2.69). None where the
 /// file has no module name, or the import binds no module.
 fn anchored(anchor: Anchor, facts: &Facts, named: Option<&Named<'_>>) -> Option<String> {
     match anchor {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The edges of each file's strings and declarations, given to a builder, and the names that its declarations list that name nothing (2.68 to 2.74 of `docs/spec/graph.md`).
+//! The edges of each file's strings and declarations, given to a builder, and the names that its declarations list that name nothing (2.69 to 2.76 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -13,11 +13,11 @@ use crate::link::statement::Asked;
 
 /// The label of an edge to a file that a string of its file may name:
 /// a literal, a folded string's known value or the start of its open
-/// value (2.68, 2.69).
+/// value (2.70, 2.71).
 pub const STRING: &str = "string";
 
 /// The label of an edge to a file that a declaration of its file says
-/// that a call loads (2.71).
+/// that a call loads (2.73).
 pub const DECLARED: &str = "declared";
 
 /// The files under each package that the start of an open folded string
@@ -25,7 +25,7 @@ pub const DECLARED: &str = "declared";
 type Under = BTreeMap<Vec<u32>, Rc<[usize]>>;
 
 /// Gives `builder` the edges of each file's strings and declarations, and
-/// what its declarations write that gives no edge (2.68 to 2.74): to each
+/// what its declarations write that gives no edge (2.69 to 2.76): to each
 /// file that a name gives, as the name of an import is looked up, at the
 /// end and on the way, save the file itself and the packages on the way
 /// to its own module name; and to every file under a package that the

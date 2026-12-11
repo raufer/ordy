@@ -22,7 +22,7 @@ pub use check::{
     Base, BaseFrom, Configuration, Counts, Lines, Paid, SHOWN, Shown, Split, Undecided,
 };
 pub use read::RecordError;
-pub use run::{Finding, Hop, RECORD_VERSION, Record, RuleRecord, Span};
+pub use run::{Finding, Hop, IgnoredPath, RECORD_VERSION, Record, RuleRecord, Span};
 pub(crate) use schema::hop_schema;
 pub use schema::{RECORD_SCHEMA, record_schema};
 pub use values::{Edge, HopWord, Mode, State, Verdict};

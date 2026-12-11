@@ -92,6 +92,27 @@ impl Way {
             ..self.clone()
         }
     }
+
+    /// Returns the paths at which the file of the part of `parts` that
+    /// gives nothing on this way would stand (2.68): in the folder of each
+    /// place where it is looked up, `part.py` and `part/__init__.py`. None
+    /// on a way that takes each part, and for a part that is empty, the
+    /// first of a relative name that goes beyond the top of its package.
+    pub(in crate::written) fn would_be(&self, parts: &[&str]) -> Vec<String> {
+        let lacking = parts.get(self.taken.len()).filter(|_| self.lacks);
+        let Some(part) = lacking.filter(|part| !part.is_empty()) else {
+            return Vec::new();
+        };
+        let places = self.path.first.iter().chain(&self.path.rest);
+        places
+            .flat_map(|place| {
+                [
+                    joined(&place.folder, &format!("{part}.py")),
+                    joined(&place.folder, &format!("{part}/__init__.py")),
+                ]
+            })
+            .collect()
+    }
 }
 
 /// A codebase's files with the orders of its roots that are allowed: what

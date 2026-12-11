@@ -68,8 +68,11 @@ pub fn steps(breach: &Breach) -> Vec<Step> {
 /// it, between the base's files that `files` pairs with the hop's, on the
 /// graph of the rule's universe there and on the reading that found the
 /// breach, an edge into an external package by the packages that
-/// `packages` pairs with the one that it reaches (7.8, 7.10, 7.11). A
-/// forbid with `direct = true` follows what files name (1.13).
+/// `packages` pairs with the one that it reaches (7.8, 7.10, 7.11), and a
+/// hop into a missing name by a missing import that that reading holds: a
+/// possible one, at an ignored path, only on the strict reading (2.68 of
+/// `docs/spec/graph.md`). A forbid with `direct = true` follows what files
+/// name (1.13).
 #[must_use]
 pub fn cause(
     rule: &Rule,
@@ -115,6 +118,7 @@ pub fn cause(
                 import.file == from
                     && import.name == *name
                     && rule.followed.up_to.includes(import.loads)
+                    && import.certainty <= reading.positive
             }),
         }
     };

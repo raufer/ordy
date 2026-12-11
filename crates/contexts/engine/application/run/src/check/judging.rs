@@ -9,8 +9,9 @@ use rules::{
     undecided,
 };
 
-use super::answer::{Finding, Judgement, Paid, Split, Undecided, Verdict};
-use crate::question::{Sure, hop};
+use super::answer::{Finding, IgnoredPath, Judgement, Paid, Split, Undecided, Verdict};
+use crate::build::IgnoredAt;
+use crate::question::{Sure, hop, word};
 
 /// Why a rule that names the member in hand where none is given is judged
 /// on no graph; no rule of a check is such a rule.
@@ -202,9 +203,39 @@ fn found(
             why: rule.why.to_owned(),
             fix: rule.fix.to_owned(),
             fingerprint: finding.fingerprint.map(str::to_owned),
+            ignored: None,
         });
     }
     found
+}
+
+/// Returns `finding` with the path at which the file of its missing part
+/// would stand, the rule that ignores it and the fix that the program says
+/// of such a breach, where it is a possible breach
+/// of a missing name whose missing import `ignored` holds (2.68 of
+/// `docs/spec/graph.md`); as it is otherwise.
+fn at_an_ignored_path(mut finding: Finding, ignored: &[IgnoredAt]) -> Finding {
+    let [hop] = finding.chain.as_slice() else {
+        return finding;
+    };
+    let Some(name) = hop.imports.strip_prefix("missing:") else {
+        return finding;
+    };
+    if finding.sure != Sure::Possible {
+        return finding;
+    }
+    let held = ignored
+        .iter()
+        .find(|each| each.file == hop.file && each.name == name && word(each.loads) == hop.when);
+    if let Some(each) = held {
+        rules::AT_AN_IGNORED_PATH.clone_into(&mut finding.fix);
+        finding.ignored = Some(IgnoredPath {
+            path: each.at.clone(),
+            file: each.by.file.clone(),
+            line: each.by.line.get(),
+        });
+    }
+    finding
 }
 
 /// Returns what `rules` say of `head` compared with each of `bases`, one
@@ -215,13 +246,15 @@ fn found(
 /// breach of the head new or owed, with its cause where it is new, and the
 /// base's breaches that the head pays, as 7.13 there joins several bases;
 /// and, of a rule whose second set holds missing names, the missing imports
-/// that it leaves undecided, with `installers`, the head's files that
-/// install names.
+/// that it leaves undecided, with the first of `outside`, the head's files
+/// that install names; each finding of a missing import whose file would
+/// stand at an ignored path with the rule that ignores it, as the second
+/// of `outside` says.
 pub(crate) fn ruled(
     head: &Graph<'_, Head>,
     bases: &[(Graph<'_, Base>, &Moves)],
     rules: &[DefaultRule],
-    installers: &[String],
+    outside: (&[String], &[IgnoredAt]),
 ) -> Ruled {
     let (judged, misplaced): (Vec<&DefaultRule>, Vec<&DefaultRule>) = rules
         .iter()
@@ -251,7 +284,7 @@ pub(crate) fn ruled(
             said.rules.push(refused(&rule.rule, UNBOUND.to_owned()));
             continue;
         };
-        said.add(head, (rule, judgment), &against, installers);
+        said.add(head, (rule, judgment), &against, outside);
     }
     for rule in misplaced {
         let why = rule
@@ -282,7 +315,7 @@ impl Ruled {
         head: &Graph<'_, Head>,
         (rule, judgment): (&DefaultRule, &Judgment<Head>),
         against: &[rules::Compared<'_>],
-        installers: &[String],
+        (installers, ignored): (&[String], &[IgnoredAt]),
     ) {
         let mut judged = Judgement {
             id: rule.rule.id.clone(),
@@ -301,7 +334,11 @@ impl Ruled {
             refused: None,
         };
         let joined = joined(against);
-        for finding in found(head, (rule, judgment), &joined, &mut judged) {
+        let found = found(head, (rule, judgment), &joined, &mut judged);
+        for finding in found
+            .into_iter()
+            .map(|finding| at_an_ignored_path(finding, ignored))
+        {
             if finding.new {
                 self.new.push(finding);
             } else {

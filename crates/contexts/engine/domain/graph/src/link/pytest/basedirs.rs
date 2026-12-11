@@ -43,6 +43,12 @@ pub(in crate::link) struct Through {
 }
 
 impl Through {
+    /// Returns the basedir that the file stands in, where it decides the
+    /// name's first part (2.79).
+    pub(in crate::link) const fn own(&self) -> Option<u32> {
+        self.own
+    }
+
     /// Returns what a statement gives through these basedirs, `reading`
     /// giving what it gives through one, and with none on the roots alone:
     /// through the file's own, each edge by [`BASEDIR`] with its

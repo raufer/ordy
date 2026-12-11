@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a file's strings and declarations load, by hand: a literal, a folded string's known values after each anchor, the start of an open value, a declaration of loads and one of another verb, and the hop word and line of each (2.69 to 2.76 of `docs/spec/graph.md`); `names.rs`, the names that two more anchors give and the files beneath one package of two whose names share a start.
+//! What a file's strings and declarations load, by hand: a literal, a folded string's known values after each anchor, the start of an open value, a declaration of loads and one of another verb, and the hop word and line of each (2.69 to 2.76 of `docs/spec/graph.md`); `basedirs.rs`, what a test's strings and declarations load through pytest's basedirs (2.82); `names.rs`, the names that two more anchors give and the files beneath one package of two whose names share a start.
 
 use std::num::NonZeroU32;
 
@@ -11,6 +11,7 @@ use facts::{
 use crate::{Builder, Certainty, Codebase, DeclaredLoad, Found, Graph, Head, LazyMode, Loads, TOP};
 use crate::{Written, link};
 
+mod basedirs;
 mod names;
 
 /// An edge as these tests read it: the path that it goes to, its label,

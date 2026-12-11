@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The edges of each file's strings and declarations, given to a builder, and the names that its declarations list that name nothing (2.69 to 2.76 of `docs/spec/graph.md`).
+//! The edges of each file's strings and declarations, given to a builder, and the names that its declarations list that name nothing (2.69 to 2.76 and 2.82 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -26,7 +26,8 @@ type Under = BTreeMap<Vec<u32>, Rc<[usize]>>;
 
 /// Gives `builder` the edges of each file's strings and declarations, and
 /// what its declarations write that gives no edge (2.69 to 2.76): to each
-/// file that a name gives, as the name of an import is looked up, at the
+/// file that a name gives, as the name of an import is looked up, through
+/// the basedir that the file stands in and others too (2.82), at the
 /// end and on the way, save the file itself and the packages on the way
 /// to its own module name; and to every file under a package that the
 /// start of an open folded string names. An edge of a string is possible,
@@ -104,8 +105,7 @@ impl Read<'_, '_> {
             name: ask.name.clone(),
             from: None,
         };
-        let outcomes = linking.outcomes(self.file, &asked, None);
-        let folded = linking.gives(&outcomes, &asked);
+        let folded = linking.read_through(self.file, &asked);
         let label = match ask.by {
             By::String | By::Open => STRING,
             By::Declared => DECLARED,
@@ -125,6 +125,7 @@ impl Read<'_, '_> {
         if ask.by != By::Open {
             return;
         }
+        let outcomes = linking.deciding(self.file, &asked);
         let index = linking.lookups.index();
         let mut beneath: BTreeSet<usize> = BTreeSet::new();
         for (_, way) in outcomes.ways().filter(|(_, way)| way.lacks.is_none()) {

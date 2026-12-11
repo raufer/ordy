@@ -13,7 +13,8 @@ use crate::resolve::edited;
 /// as LF: the head's, `tree` and what `said` says of it, and the base's,
 /// `base` and what `was` says. Each file was read when its graph was built,
 /// or for the key of a graph kept, so a file whose content id is the same on
-/// both is read no more.
+/// both is read no more. Every file of a codebase has one, since a graph is
+/// kept only with the content id of each file that it read.
 pub(crate) fn touched<H: Tree, B: Tree>(
     (tree, said): (&H, &Said),
     (base, was): (&B, &Said),
@@ -24,8 +25,7 @@ pub(crate) fn touched<H: Tree, B: Tree>(
         .into_iter()
         .filter(|path| match (ours.get(path), theirs.get(path)) {
             (Some(of), Some(then)) => {
-                let content = said.contents.get(*of);
-                let same = content.is_some() && content == was.contents.get(*then);
+                let same = said.contents.get(*of) == was.contents.get(*then);
                 !same && edited((tree, of), (base, then))
             }
             (None, _) | (_, None) => true,

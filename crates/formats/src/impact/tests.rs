@@ -246,3 +246,40 @@ fn a_reader_takes_a_list_of_any_length_and_a_hop_with_no_hop_word() {
     }
     assert!(!valid(&unknown), "{unknown}");
 }
+
+/// A result holds a ground where its decision is `everything` and need hold none otherwise, and a cause need not be a file: a reader of this version takes a decision that a later one adds with no ground, as an `enum` that grows, and a cause with no `start`.
+///
+/// Scenario: a valid result, and three made of it: one whose grounds are none; one whose decision is `narrowed`, as a later version may write, with no ground; and one whose cause holds no `start`. The first two are read against the committed schema with `narrowed` added to its decisions.
+///
+/// Expected behavior:
+/// - against that schema, the one whose grounds are none, its decision `everything`, is refused, and the narrowed one with no ground is taken;
+/// - the one whose cause holds no `start` meets the committed schema.
+#[test]
+fn a_ground_is_owed_where_the_decision_is_everything_and_a_cause_need_be_no_file() {
+    let whole = result(vec![unrecorded()], vec![reached("tests/test_b.py", None)]).value();
+    let planted = |plant: &dyn Fn(&mut Value)| {
+        let mut value = whole.clone();
+        plant(&mut value);
+        value
+    };
+    let mut grown: Value = serde_json::from_str(IMPACT_SCHEMA).unwrap();
+    if let Some(Value::Array(words)) = grown.pointer_mut("/properties/decision/enum") {
+        words.push(json!("narrowed"));
+    }
+    let later = jsonschema::validator_for(&grown).unwrap();
+
+    let groundless = planted(&|value| value["grounds"] = json!([]));
+    let narrowed = planted(&|value| {
+        value["decision"] = json!("narrowed");
+        value["grounds"] = json!([]);
+    });
+    let fileless = planted(&|value| {
+        if let Some(cause) = value["causes"]["causes"][0].as_object_mut() {
+            cause.remove("start");
+        }
+    });
+
+    assert!(!later.is_valid(&groundless), "{groundless}");
+    assert!(later.is_valid(&narrowed), "{narrowed}");
+    assert!(valid(&fileless), "{fileless}");
+}

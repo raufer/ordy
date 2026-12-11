@@ -61,14 +61,14 @@ fn test() -> Value {
 }
 
 /// Returns the schema of a hop of a chain: a hop of `chain.v0`, save that
-/// its `when` stands only where its edge is read from a file's text, as
-/// every edge of this version is (4.2 of `docs/spec/impact.md`).
+/// its `when` stands only where its edge has a hop word, as every edge of a
+/// graph does (4.2 of `docs/spec/impact.md`).
 fn hop() -> Value {
     let mut hop = hop_schema();
     if let Some(fields) = hop.as_object_mut() {
         fields.insert(
             "description".to_owned(),
-            json!("One edge of a chain: the file it leaves and its line, the file or package it reaches, its certainty, its hop word where its edge is read from a file's text, and its mechanism."),
+            json!("One edge of a chain: the file it leaves and its line, the file or package it reaches, its certainty, its hop word where its edge has one, as every edge of a graph does, and its mechanism."),
         );
         fields.insert(
             "required".to_owned(),
@@ -82,10 +82,10 @@ fn hop() -> Value {
 #[must_use]
 pub fn impact_schema() -> Value {
     let cause = json!({
-        "description": "A file that the chains of some tests end at, and how many do.",
+        "description": "What pulls some tests owed: how many, and, where it is a file, as every cause of this version is, the file that their chains end at.",
         "type": "object",
         "properties": { "start": text(), "tests": { "type": "integer", "minimum": 1 } },
-        "required": ["start", "tests"]
+        "required": ["tests"]
     });
     json!({
         "$schema": DIALECT,
@@ -100,9 +100,13 @@ pub fn impact_schema() -> Value {
             "working": { "type": "boolean" },
             "base": base_schema(),
             "decision": { "enum": [EVERYTHING] },
-            "grounds": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Ground" } },
+            "grounds": {
+                "description": "Each ground on which the decision is `everything`, one at least where it is.",
+                "type": "array",
+                "items": { "$ref": "#/$defs/Ground" }
+            },
             "suite": {
-                "description": "How many tests the head holds, and how many of them the change owes.",
+                "description": "How many tests the suite holds, which in this version are the head's test modules, and how many of them the change owes, for any reason.",
                 "type": "object",
                 "properties": { "total": whole(), "owed": whole() },
                 "required": ["total", "owed"]
@@ -115,6 +119,8 @@ pub fn impact_schema() -> Value {
             "format_version", "producer", "commit", "working", "base", "decision", "grounds", "suite",
             "tests", "causes", "untested"
         ],
+        "if": { "properties": { "decision": { "const": EVERYTHING } }, "required": ["decision"] },
+        "then": { "properties": { "grounds": { "minItems": 1 } } },
         "$defs": {
             "Ground": ground(),
             "Test": test(),

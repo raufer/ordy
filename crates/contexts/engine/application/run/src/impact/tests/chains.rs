@@ -185,3 +185,43 @@ fn the_test_asked_about_has_its_chain_where_one_joins_it() {
     }
     assert_eq!(asked(&base, &head, None).asked, None);
 }
+
+/// A test as far from two touched files ends where its chain does: the shortest, and the first of the shortest by the paths of its files, though the start that it ends at comes last by path.
+///
+/// Scenario: the change edits `shop/a.py` and `shop/z.py`; `shop/b.py` loads `shop/z.py` and `shop/y.py` loads `shop/a.py`, so the paths cross, and `tests/test_cross.py` loads both `shop/b.py` and `shop/y.py`. Its chain is asked.
+///
+/// Expected behavior:
+/// - the test is owed two certain hops from `shop/z.py`, which pulls it;
+/// - its chain goes through `shop/b.py` to `shop/z.py`, the end that the list names.
+#[test]
+fn a_test_two_hops_from_two_touched_files_ends_where_its_chain_does() {
+    let base = [
+        ("shop/__init__.py", ""),
+        ("shop/a.py", "A = 1\n"),
+        ("shop/b.py", "import shop.z\n"),
+        ("shop/y.py", "import shop.a\n"),
+        ("shop/z.py", "Z = 1\n"),
+        ("tests/test_cross.py", "import shop.y\nimport shop.b\n"),
+    ];
+    let edited = with(&with(&base, "shop/a.py", "A = 2\n"), "shop/z.py", "Z = 2\n");
+
+    let impacted = asked(&base, &edited, Some("tests/test_cross.py"));
+
+    assert_eq!(
+        owed(&impacted),
+        these(&[("tests/test_cross.py", "2 shop/z.py")])
+    );
+    assert_eq!(impacted.causes[0].start, "shop/z.py");
+    assert_eq!(
+        hops(&impacted),
+        [
+            (
+                "tests/test_cross.py",
+                Some(2),
+                "shop/b.py",
+                "import statement"
+            ),
+            ("shop/b.py", Some(1), "shop/z.py", "import statement"),
+        ]
+    );
+}

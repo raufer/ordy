@@ -80,7 +80,10 @@ impl Reason {
     /// Returns what two reasons of one test are compared by, the first
     /// before the other: that the change touches it; then a chain to a start
     /// before one to a file that may load any file; then, as of one base, a
-    /// certain chain, the shorter, and the one whose end comes first.
+    /// certain chain, the shorter; then one that ends at a file that the
+    /// change touches before one that ends at a file that it leaves alone,
+    /// as [`Start`]'s order has them; then the one whose end comes first by
+    /// path (2.8 of `docs/spec/impact.md`).
     pub(crate) fn rank(&self) -> Option<(bool, Certainty, usize, &Start)> {
         match self {
             Self::Changed => None,

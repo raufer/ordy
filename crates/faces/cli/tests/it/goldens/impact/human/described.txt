@@ -74,12 +74,12 @@ result:
           enum:
             - everything
         grounds:
+          description: Each ground on which the decision is `everything`, one at least where it is.
           type: array
-          minItems: 1
           items:
             $ref: #/$defs/Ground
         suite:
-          description: How many tests the head holds, and how many of them the change owes.
+          description: How many tests the suite holds, which in this version are the head's test modules, and how many of them the change owes, for any reason.
           type: object
           properties:
             total:
@@ -125,7 +125,7 @@ result:
             causes:
               type: array
               items:
-                description: A file that the chains of some tests end at, and how many do.
+                description: What pulls some tests owed: how many, and, where it is a file, as every cause of this version is, the file that their chains end at.
                 type: object
                 properties:
                   start:
@@ -135,7 +135,6 @@ result:
                     type: integer
                     minimum: 1
                 required:
-                  - start
                   - tests
           required:
             - count
@@ -175,6 +174,16 @@ result:
         - tests
         - causes
         - untested
+      if:
+        properties:
+          decision:
+            const: everything
+        required:
+          - decision
+      then:
+        properties:
+          grounds:
+            minItems: 1
       $defs:
         Ground:
           description: A ground on which the decision is everything: its word, a sentence for a person, what would remove it, and the files that it is about, where it is about files.
@@ -248,7 +257,7 @@ result:
             - by
             - says
         Hop:
-          description: One edge of a chain: the file it leaves and its line, the file or package it reaches, its certainty, its hop word where its edge is read from a file's text, and its mechanism.
+          description: One edge of a chain: the file it leaves and its line, the file or package it reaches, its certainty, its hop word where its edge has one, as every edge of a graph does, and its mechanism.
           type: object
           properties:
             file:

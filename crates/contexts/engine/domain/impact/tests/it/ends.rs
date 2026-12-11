@@ -147,6 +147,61 @@ fn a_test_shows_the_first_reason_that_one_of_its_bases_gives() {
     assert_eq!(near, Some((&reached(Certain, 1, "near.py"), 1)));
 }
 
+/// Of two chains as sure and as short against two bases, a test shows the one that ends at a file that the change touches before one that ends at a file that it leaves alone, though that one's path comes first and its base does.
+///
+/// Scenario: a criss-cross history of two merge bases. Against the first, the change touches nothing and moves an edge of `a.py`, which the test loads, so the test's chain is one certain hop to `a.py`, left alone; against the second, the change touches `z.py`, which the test loads, one certain hop.
+///
+/// Expected behavior:
+/// - the test is owed by its chain to `z.py`, against the second base.
+#[test]
+fn a_chain_to_a_touched_file_comes_before_one_to_a_file_left_alone() {
+    let test = "test_x.py";
+    let paths = ["a.py", "m.py", test, "z.py"];
+    let head = frozen(&paths, &[(test, "a.py", Certain), (test, "z.py", Certain)]);
+    let moved = frozen(
+        &paths,
+        &[
+            (test, "a.py", Certain),
+            (test, "z.py", Certain),
+            ("a.py", "m.py", Certain),
+        ],
+    );
+
+    let selection = selected(&head, &[(&moved, &[], &[]), (&head, &["z.py"], &[])]);
+
+    let shown: Vec<(&str, &Reason, usize)> = selection
+        .tests
+        .iter()
+        .map(|owed| (owed.path.as_str(), &owed.reason, owed.against))
+        .collect();
+    assert_eq!(shown, [(test, &reached(Certain, 1, "z.py"), 1)]);
+}
+
+/// Of two chains that end at touched files, as sure and as short, against two bases, a test shows the one whose last file comes first by path, though its base is the second.
+///
+/// Scenario: a test that loads `a.py` and `z.py`; against the first base the change touches `z.py`, and against the second `a.py`.
+///
+/// Expected behavior:
+/// - the test is owed by its chain to `a.py`, against the second base.
+#[test]
+fn of_two_chains_to_touched_files_the_first_by_path_is_shown() {
+    let test = "test_x.py";
+    let paths = ["a.py", test, "z.py"];
+    let graph = frozen(&paths, &[(test, "a.py", Certain), (test, "z.py", Certain)]);
+
+    let selection = selected(
+        &graph,
+        &[(&graph, &["z.py"], &[]), (&graph, &["a.py"], &[])],
+    );
+
+    let shown: Vec<(&str, &Reason, usize)> = selection
+        .tests
+        .iter()
+        .map(|owed| (owed.path.as_str(), &owed.reason, owed.against))
+        .collect();
+    assert_eq!(shown, [(test, &reached(Certain, 1, "a.py"), 1)]);
+}
+
 /// The causes stand the one that the most tests end at first, then by path, and a file that the change touches is none that may load any file.
 ///
 /// Scenario: a change that touches `hub.py`, which two tests load, `b.py` and `a.py`, which one test each loads, and `test_own.py`; each of them given as a file that may load any file too.

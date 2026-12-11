@@ -303,3 +303,71 @@ fn a_route_through_another_layer_is_no_chain_of_a_pair() {
         )]
     );
 }
+
+/// A route through a module outside the root packages is no chain, as import-linter 2.15 reads no import of such a module.
+///
+/// Scenario: in `shop`, `shop.a.x` imports `shop.b.x` and `other.m`, a module of the tree outside the root package `shop`, which imports `shop.b.x`; a `forbidden` contract from `shop.a` to `shop.b`.
+///
+/// Expected behavior:
+/// - the contract is broken by the pair from `shop.a` to `shop.b` with the one chain `shop.a.x -> shop.b.x`, and not `shop.a.x -> other.m -> shop.b.x`, whose imports neither take.
+#[test]
+fn a_route_through_a_module_outside_the_root_packages_is_no_chain() {
+    let modules = [
+        "shop", "shop.a", "shop.a.x", "shop.b", "shop.b.x", "other", "other.m",
+    ];
+    let imports = [
+        ("shop.a.x", "shop.b.x"),
+        ("shop.a.x", "other.m"),
+        ("other.m", "shop.b.x"),
+    ];
+    let contracts = "\n[importlinter:contract:forbidden]\nname = forbidden\ntype = forbidden\nsource_modules = shop.a\nforbidden_modules = shop.b\n";
+
+    let report = checked((&modules, &[]), &imports, contracts);
+
+    assert_eq!(
+        listed(&report),
+        [pair(
+            "forbidden",
+            ("shop.a", "shop.b"),
+            &["shop.a.x -> shop.b.x"],
+        )]
+    );
+}
+
+/// A cycle that every module of one side reaches through one import is one chain, and its pair's breaches end where its routes enter the cycle: a `forbidden` contract's forbid for a pair avoids the forbidden module's files, as a layer's forbid avoids the layers above it, so that a route that goes on through them is no breach.
+///
+/// Scenario: in `shop`, each of the 600 modules of `shop.low` but the first imports the first, `shop.low.m000`, which imports `shop.high.k000`; each of the 600 modules of `shop.high` imports the next, the last the first; a `forbidden` contract from `shop.low` to `shop.high`, and a `layers` contract with `shop.high` above `shop.low`.
+///
+/// Expected behavior:
+/// - each contract is broken by the one pair from `shop.low` to `shop.high`, with the one chain `shop.low.m000 -> shop.high.k000`, as import-linter 2.15 lists it;
+/// - the check ends at once: judged without the set to avoid, the `forbidden` contract would have a breach for each of the 360,000 pairs of files.
+#[test]
+fn a_cycle_that_one_side_reaches_through_one_import_is_one_chain() {
+    let low: Vec<String> = (0..600).map(|at| format!("shop.low.m{at:03}")).collect();
+    let high: Vec<String> = (0..600).map(|at| format!("shop.high.k{at:03}")).collect();
+    let mut modules = vec!["shop", "shop.low", "shop.high"];
+    modules.extend(low.iter().chain(&high).map(String::as_str));
+    let mut imports: Vec<(&str, &str)> = low
+        .iter()
+        .skip(1)
+        .map(|from| (from.as_str(), "shop.low.m000"))
+        .collect();
+    imports.push(("shop.low.m000", "shop.high.k000"));
+    imports.extend(
+        high.iter()
+            .zip(high.iter().cycle().skip(1))
+            .map(|(from, to)| (from.as_str(), to.as_str())),
+    );
+    let contracts = "\n[importlinter:contract:forbidden]\nname = forbidden\ntype = forbidden\nsource_modules = shop.low\nforbidden_modules = shop.high\n\n[importlinter:contract:layers]\nname = layers\ntype = layers\nlayers =\n    shop.high\n    shop.low\n";
+
+    let report = checked((&modules, &[]), &imports, contracts);
+
+    let one = ["shop.low.m000 -> shop.high.k000"];
+    assert_eq!(
+        listed(&report),
+        [
+            pair("forbidden", ("shop.low", "shop.high"), &one),
+            pair("layers", ("shop.low", "shop.high"), &one),
+        ]
+    );
+}

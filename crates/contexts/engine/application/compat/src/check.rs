@@ -156,9 +156,8 @@ fn chain<R: Role>(modules: &Modules<'_, '_, R>, proof: &Proof<R>) -> Vec<String>
 ///
 /// Every import from `from` into `to` is such a chain and is listed first,
 /// in that order, since taking one out takes out no other: each is read from
-/// the edges of its file, and the routes after them are searched each from
-/// the whole of `from`, on the files that lead to `to` alone, since every
-/// file of such a route is one.
+/// the edges of its file, and each route after them is searched from the
+/// whole of `from`.
 fn apart<R: Role>(
     view: &View<'_, R>,
     cut: &Cut<R>,
@@ -175,9 +174,7 @@ fn apart<R: Role>(
     });
     let ends = Set::of_files(files, packages);
     let starts = Set::of_files(from.iter().copied(), []);
-    let cut_view = view.clone().without(cut);
-    let leading = cut_view.dependents(&ends, avoided);
-    let searched = cut_view.within(&leading);
+    let searched = view.clone().without(cut);
     let mut taken: BTreeSet<(FileId<R>, Node<R>)> = cut.edges().collect();
     let mut listed = Vec::new();
     for file in from {
@@ -225,27 +222,9 @@ fn apart<R: Role>(
 /// rules' universe, and the contract's cut.
 type Searched<'s, 'bytes, R> = (&'s View<'bytes, R>, &'s Cut<R>);
 
-/// A pair's chains, each once, in the order that they are listed.
-#[derive(Clone, Default)]
-struct Listed {
-    /// The chains, in order.
-    chains: Vec<Vec<String>>,
-    /// The chains listed so far.
-    seen: BTreeSet<Vec<String>>,
-}
-
-impl Listed {
-    /// Lists `chain` after the others, where it is not listed yet.
-    fn push(&mut self, chain: Vec<String>) {
-        if self.seen.insert(chain.clone()) {
-            self.chains.push(chain);
-        }
-    }
-}
-
 /// The pairs of modules that a contract's breaches stand under, each with
-/// its chains.
-type Found = BTreeMap<(String, String), Listed>;
+/// its chains, in the order that they are listed.
+type Found = BTreeMap<(String, String), Vec<Vec<String>>>;
 
 /// The files that start the breaches of one rule under each pair of
 /// modules, and the nodes that they reach.
@@ -317,10 +296,11 @@ fn pairs_of<R: Role>(
             .map_or_else(|_| none(), |set| set.into_files(graph))
     });
     for (key, (from, to)) in ends {
-        let listed = pairs.entry(key).or_default();
-        for chain in apart(searched.0, searched.1, (&from, &to), &avoided) {
-            listed.push(names(modules, &chain));
-        }
+        let chains = apart(searched.0, searched.1, (&from, &to), &avoided);
+        pairs
+            .entry(key)
+            .or_default()
+            .extend(chains.iter().map(|chain| names(modules, chain)));
     }
 }
 
@@ -398,10 +378,10 @@ fn one<R: Role>(
             checked.undeclared = undeclared;
             checked.pairs = found
                 .into_iter()
-                .map(|((importer, imported), listed)| Pair {
+                .map(|((importer, imported), chains)| Pair {
                     importer,
                     imported,
-                    chains: listed.chains,
+                    chains,
                 })
                 .collect();
             if unbound {

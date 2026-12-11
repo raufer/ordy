@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A `forbidden` contract read into forbids: one for each pair of a source module and a forbidden module, avoiding the files of both, as import-linter searches each pair by itself and skips one that overlaps; or, of direct imports alone, one from its source modules to its forbidden modules where no pair overlaps (4.2 of `docs/spec/compat.md`).
+//! A `forbidden` contract read into forbids: one for each pair of a source module and a forbidden module, avoiding the forbidden module's files, as import-linter searches each pair by itself and skips one that overlaps; or, of direct imports alone, one from its source modules to its forbidden modules where no pair overlaps (4.2 of `docs/spec/compat.md`).
 
 use graph::Role;
 use rules::Forbids;
@@ -82,8 +82,9 @@ pub(super) fn rules<R: Role>(
 /// to the forbidden modules `present`, each by its name and its selector's
 /// text, as `form` reads them: of direct imports alone where no pair
 /// overlaps, one from them all to them all; else one for each pair that
-/// does not overlap, avoiding the files of both, so that each chain of a
-/// breach crosses from the one to the other with no step in either (5.1).
+/// does not overlap, avoiding the forbidden module's files, so that a route
+/// that goes on through them is no breach, as a layer's forbid avoids the
+/// layers above it (5.1).
 ///
 /// # Errors
 ///
@@ -141,11 +142,10 @@ fn paired(
         if overlap(&source.0, &target.0, scope) {
             continue;
         }
-        let avoiding = union(&[source.1.clone(), target.1.clone()]);
         let rule = forbid(
             session,
             format!("{id}/{}/{}", source.0, target.0),
-            (&source.1, &target.1, avoiding.as_deref()),
+            (&source.1, &target.1, Some(target.1.as_str())),
             forbids,
         )?;
         rules.push(Paired {

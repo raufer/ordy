@@ -70,9 +70,9 @@ fn a_name_through_a_package_of_many_init_files_is_read_with_few_questions_of_the
     let mut lookups = Lookups::new(&index, orders);
     counted::taken();
 
-    let own_first = lookups.imported_own_first(5, NOTHING, "air.providers.x", None);
+    let own_first = lookups.imported_own_first((5, NOTHING), None, "air.providers.x", None);
     let of_the_own_first = counted::taken();
-    let last_first = lookups.imported_own_first(112, NOTHING, "air.providers.x", None);
+    let last_first = lookups.imported_own_first((112, NOTHING), None, "air.providers.x", None);
     let of_the_last_first = counted::taken();
     let as_one = lookups.look_up(None, NOTHING, "air.providers.x");
     let in_any_order = counted::taken();

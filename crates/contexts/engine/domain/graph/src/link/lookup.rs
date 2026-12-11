@@ -11,6 +11,8 @@ use super::codebase::{Codebase, TOP};
 use super::names::writable;
 use super::order::{Orders, Place, Searched, searched};
 
+mod basedirs;
+
 /// The name that an `__init__.py` binds where it extends its path (2.37).
 const PATH: &str = "__path__";
 
@@ -142,6 +144,9 @@ pub(super) struct Lookup<'given> {
     extends: Vec<bool>,
     /// The codebase's roots, in their order.
     roots: Vec<String>,
+    /// Each folder's number, by its path from the top, the top's under
+    /// the empty path.
+    numbers: BTreeMap<&'given str, u32>,
     /// The roots that hold a file, each once, in the codebase's order.
     places: Rc<[Place]>,
     /// The project that stands first for each file, by the file's place.
@@ -262,6 +267,7 @@ impl<'given> Lookup<'given> {
                 .map(|file| extends(file.facts))
                 .collect(),
             roots: found.map(|root| root.folder).collect(),
+            numbers: folders.numbers,
             places,
             first,
             inits: folders.inits,

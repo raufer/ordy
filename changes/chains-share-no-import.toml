@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "changed"
+breaks = false
+surfaces = ["compatible.v0", "ordy check"]
+text = "`ordy check --compat` lists, for each pair of modules that breaks a contract, chains that share no import, as import-linter does, found in an order that is fixed: the shortest route from the importing module to the imported one with no step in either, then the shortest once that route's imports are taken out, and so on, in place of a chain from every file of the importing module that reaches the imported module to every file that it reaches; so a pair has no more chains than imports leave its importing module. Each contract's verdict, its pairs, each pair's direct imports, the length of its shortest chain and the order of its chains, by their modules, are as they were."

@@ -69,7 +69,13 @@ pub struct Pair {
     pub importer: String,
     /// The imported module.
     pub imported: String,
-    /// Each chain from the one to the other, as modules in order.
+    /// Its chains, each as modules in order and listed in the order of their
+    /// modules, which share no import: the shortest route from the one to the
+    /// other with no step in either, nor in another element of a `layers` or
+    /// an `independence` contract, then the shortest once that route's
+    /// imports are taken out, and so on; of a `protected` contract, and of a
+    /// `forbidden` one with `allow_indirect_imports`, its direct imports
+    /// alone.
     pub chains: Vec<Vec<String>>,
 }
 

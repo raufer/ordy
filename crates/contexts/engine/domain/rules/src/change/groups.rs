@@ -51,7 +51,7 @@ impl<'a, R: Role> Walked<'a, R> {
     fn groups(&mut self, rule: &Rule, reading: Reading) -> Result<(Groups<R>, usize), Unbound> {
         let universe = self.asked.universe(&rule.universe);
         let subject = rule.form.subject();
-        let members = self
+        let (_, members) = self
             .asked
             .members(subject, universe, reading, &rule.followed)?;
         let at = self.view(rule, reading);

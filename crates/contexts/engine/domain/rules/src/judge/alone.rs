@@ -63,8 +63,9 @@ pub(super) fn found<R: Role>(
 /// avoid, on `view`: each member of `ask` that reaches a node of its second
 /// set by a route that takes no step in `avoided`, proved by the chain
 /// there avoiding it (1.32). Of a second set that serves every member, one
-/// walk back from it, avoiding the set, gives the members that it hits, and
-/// only those are searched.
+/// walk back from it, avoiding the set, gives the files that lead there:
+/// only the members that hold one are searched, each among those files
+/// alone, since every file of a chain there is one.
 fn avoiding_found<R: Role>(
     asked: &Asked<'_, R>,
     rule: &Rule,
@@ -79,6 +80,8 @@ fn avoiding_found<R: Role>(
         Target::Members => (None, None),
     };
     let hit = statics.map(|to| view.dependents(to, avoided));
+    let leading = hit.as_ref().map(|hit| view.clone().within(hit));
+    let searched = leading.as_ref().unwrap_or(view);
     let mut found = Found::new();
     for (at, held) in ask.members.iter().enumerate() {
         let to = statics.or_else(|| each.and_then(|sets| sets.get(at)));
@@ -92,7 +95,7 @@ fn avoiding_found<R: Role>(
             continue;
         }
         let from = Set::of_files(held.files.iter().copied(), []);
-        for chain in view.chains(&from, to, avoided) {
+        for chain in searched.chains(&from, to, avoided) {
             if let Some(reached) = reached(view, to, chain.end()) {
                 found.insert(identity(rule, held, reached), Proof::Chain(chain));
             }

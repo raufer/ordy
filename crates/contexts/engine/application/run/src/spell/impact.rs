@@ -16,10 +16,11 @@ use crate::question::Sure;
 const TEST: &str = "--test";
 
 /// What a ground of no recording says.
-const UNRECORDED: &str = "No recording of a run of the suite is read, so a use that no import shows, as of a data file that a test opens, is not known.";
+const UNRECORDED: &str = "No recording of a run of the suite is read, so what a test uses besides the modules that it loads, such as a data file that it opens, is not known.";
 
 /// What to do of a ground of no recording.
-const RUN_ALL: &str = "Run every test; `tests` and `causes` say which the change can reach by its imports, to run first.";
+const RUN_ALL: &str =
+    "Run every test; `tests` and `causes` say which the change can reach, to run first.";
 
 /// What to do of a ground of changed files that are not read whole.
 const MEND: &str = "Mend each file of `paths` so that the whole of it reads as Python: `ordy profile` lists it under `unread`, as not admitted or capped.";

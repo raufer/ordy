@@ -6,7 +6,7 @@ args:
 result:
   leaf:
     path: impact
-    description: Say which tests a change can reach: each test that loads a file that the change touches, with the chain that says why, the files that pull the most tests, and the changed files that no test reaches. Every test is still to run: no recording of a run is read, so a use that no import shows is not known.
+    description: Say which tests a change can reach, each with the chain that says why, which files pull the most tests, and which changed files no test reaches; every test is still to run, since no recording of a run is read to show what a test uses besides the modules that it loads.
     template: ordy impact [<folder>] [--base <revision>] [--at <revision>] [--test <path>]
     parameters:
       type: object

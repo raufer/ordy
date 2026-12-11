@@ -3,27 +3,10 @@
 
 use ports::{MemoryProjects, Reading, StatedRoot};
 
-use super::{SHOP, asked, owed, these, with};
+use super::{SHOP, asked, hops, owed, these, with};
 use crate::check::tests::{FOLDER, engine, history};
 use crate::engine::{Asked, Engine};
-use crate::impact::{Impacted, Sought};
-
-/// Returns the hops of the chain of the test that `impacted` was asked about, each as its file, its line, what it imports and its mechanism.
-fn hops(impacted: &Impacted) -> Vec<(&str, Option<u32>, &str, &str)> {
-    let chain = impacted.asked.as_ref().and_then(|test| test.chain.as_ref());
-    chain
-        .unwrap()
-        .iter()
-        .map(|hop| {
-            (
-                hop.file.as_str(),
-                hop.line,
-                hop.imports.as_str(),
-                hop.mechanism.as_str(),
-            )
-        })
-        .collect()
-}
+use crate::impact::Sought;
 
 /// A conftest that the change adds above a test owes the test by a chain that ends at the conftest, though no file of the base loaded it.
 ///
@@ -90,6 +73,44 @@ fn a_module_hidden_by_a_new_one_is_where_a_chain_goes_on() {
     );
     assert_eq!(there.untested.len(), 0);
     assert_eq!(owed(&back), to_package);
+}
+
+/// A module that the change adds beneath a package whose modules an untouched file loads by an open name owes the tests that reach that file, by a chain that goes on to the new module.
+///
+/// Scenario: `shop/plugins.py` loads `f"shop.plugs.{name}"`, so each module beneath `shop/plugs`, and `tests/test_plugins.py` loads it; the change adds `shop/plugs/new.py` beside `shop/plugs/old.py`, and edits nothing. The test's chain is asked.
+///
+/// Expected behavior:
+/// - the test is owed by two hops: an import, and the string of `plugins.py` that loads the new module, by which the chain is possible;
+/// - the new module does not go untested.
+#[test]
+fn a_module_added_beneath_an_open_name_is_where_a_chain_goes_on() {
+    let base = [
+        ("shop/__init__.py", ""),
+        (
+            "shop/plugins.py",
+            "import importlib\n\n\ndef load(name):\n    return importlib.import_module(f'shop.plugs.{name}')\n",
+        ),
+        ("shop/plugs/__init__.py", ""),
+        ("shop/plugs/old.py", "x = 1\n"),
+        ("tests/test_plugins.py", "import shop.plugins\n"),
+    ];
+    let added = with(&base, "shop/plugs/new.py", "x = 2\n");
+    let test = "tests/test_plugins.py";
+
+    let impacted = asked(&base, &added, Some(test));
+
+    assert_eq!(
+        owed(&impacted),
+        these(&[(test, "possible 2 shop/plugs/new.py")])
+    );
+    assert_eq!(
+        hops(&impacted),
+        [
+            (test, Some(1), "shop/plugins.py", "import statement"),
+            ("shop/plugins.py", Some(5), "shop/plugs/new.py", "string"),
+        ]
+    );
+    assert_eq!(impacted.untested.len(), 0);
 }
 
 /// Where the change moves what a file loads and touches no file that it loads, the chain ends at that file.

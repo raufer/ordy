@@ -68,7 +68,7 @@ files = ["tests/api/conftest.py", "tests/api/test_api.py", "tests/api/test_order
 
 ## Layer 2: the tests that the change can reach, and why
 
-The head is the working tree below over the one commit of its history, which `HEAD` and `origin/main` both name, as [`check.md`](../check.md) finds a base. `crates/hosts/ordy/tests/it/impacted.rs` runs the first two lines over that history, and holds their tests to the first layer's, on the head, save two. `tests/api/conftest.py` is a test file and no test, so it stands in a chain and is not listed (1.2 of [`impact.md`](../impact.md)). And the graph of this version holds no edge by a name that `tests/test_rates.py` makes from strings as it runs (section 5 of [`graph.md`](../graph.md)), so the answer does not list it, and names `shop/rates.py` as a file that no test reaches; its decision, every test, runs it all the same (section 6 of [`impact.md`](../impact.md)).
+The head is the working tree below over the one commit of its history, which `HEAD` and `origin/main` both name, as [`check.md`](../check.md) finds a base. `crates/hosts/ordy/tests/it/stated/impacted.rs` runs the first two lines over that history, and holds their tests to the first layer's, on the head, save one: `tests/api/conftest.py` is a test file and no test, so it stands in a chain and is not listed (1.2 of [`impact.md`](../impact.md)). The name that `tests/test_rates.py` makes from two strings is the possible edge of the first layer (2.69 and 2.70 of [`graph.md`](../graph.md)).
 
 Only `query` takes a selector, and it is quoted. Its answer is a sketch:
 
@@ -105,7 +105,7 @@ branch = "main"
 line = "ordy impact"
 words = ["impact"]
 exit = 0
-answer = "One line, a result: every test is to run, since no recording is read; two of the five tests are owed, `tests/api/test_api.py` by the conftest that it reaches and `tests/api/test_orders.py` as changed; each is pulled by one file; and no test reaches `shop/rates.py`."
+answer = "One line, a result: every test is to run, since no recording is read; three of the five tests are owed, `tests/api/test_api.py` by the conftest that it reaches, `tests/api/test_orders.py` as changed, and `tests/test_rates.py` by `shop/rates.py`, which it may reach; each is pulled by one file; and no changed module is left that no test reaches."
 
 [[commands]]
 line = "ordy impact --test tests/api/test_api.py"

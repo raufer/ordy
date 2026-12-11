@@ -3,7 +3,7 @@
 
 use ports::{MemoryProjects, MemoryRevisions, MemoryTree, Revision, TreePath};
 
-use super::{SHOP, asked, owed, these, with, without};
+use super::{SHOP, asked, hops, owed, these, with, without};
 use crate::check::tests::{FOLDER, commit, engine_of, tree};
 use crate::engine::{Asked, Engine};
 
@@ -215,4 +215,47 @@ fn an_edited_conftest_owes_the_tests_beneath_its_folder() {
         these(&[("tests/api/test_orders.py", "1 tests/api/conftest.py")])
     );
     assert_eq!(impacted.suite, 2);
+}
+
+/// A test is owed by each mechanism that loads a file that the change touches: by a string as possibly, and by a declaration as certainly, as an import is.
+///
+/// Scenario: beside the import of `SHOP`, `tests/test_named.py` loads `shop.rates` by a string folded from two, and `tests/test_stated.py` loads a name that it makes as it runs, beside the comment `# ordy: loads(shop.rates)`; `tests/test_open.py` loads by that name with no comment. The change edits `shop/rates.py`; the chains of the first two are asked.
+///
+/// Expected behavior:
+/// - `test_named.py` is owed by one possible hop, known by a string, on the string's line;
+/// - `test_stated.py` is owed by one certain hop, known by a declaration, on the comment's line;
+/// - `test_open.py`, whose name nothing states, is not owed, though it loads the same module.
+#[test]
+fn a_test_is_owed_by_a_string_possibly_and_by_a_declaration_certainly() {
+    let base = with(
+        &SHOP,
+        "tests/test_named.py",
+        "import importlib\n\nrates = importlib.import_module('shop.' + 'rates')\n",
+    );
+    let base = with(
+        &base,
+        "tests/test_open.py",
+        "import importlib\n\nrates = importlib.import_module(name())\n",
+    );
+    let base = with(
+        &base,
+        "tests/test_stated.py",
+        "import importlib\n\nrates = importlib.import_module(name())  # ordy: loads(shop.rates)\n",
+    );
+    let edited = with(&base, "shop/rates.py", "RATE = 2\n");
+
+    let named = asked(&base, &edited, Some("tests/test_named.py"));
+    let stated = asked(&base, &edited, Some("tests/test_stated.py"));
+
+    assert_eq!(
+        owed(&named),
+        these(&[
+            ("tests/test_named.py", "possible 1 shop/rates.py"),
+            ("tests/test_orders.py", "2 shop/rates.py"),
+            ("tests/test_stated.py", "1 shop/rates.py"),
+        ])
+    );
+    let hop = |file, mechanism| [(file, Some(3), "shop/rates.py", mechanism)];
+    assert_eq!(hops(&named), hop("tests/test_named.py", "string"));
+    assert_eq!(hops(&stated), hop("tests/test_stated.py", "declared"));
 }

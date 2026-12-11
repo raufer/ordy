@@ -79,7 +79,7 @@ pub fn command(engine: Arc<dyn Engine>) -> Command {
     });
     let leaf = Leaf {
         path: PATH.to_owned(),
-        description: "Say which tests a change can reach, each with the chain of imports that says why, which files pull the most tests, and which changed files no test reaches; every test is still to run, since no recording of a run is read to show what a test uses by no import.".to_owned(),
+        description: "Say which tests a change can reach, each with the chain that says why, which files pull the most tests, and which changed files no test reaches; every test is still to run, since no recording of a run is read to show what a test uses besides the modules that it loads.".to_owned(),
         template: "ordy impact [<folder>] [--base <revision>] [--at <revision>] [--test <path>]".to_owned(),
         parameters: serde_json::from_value(parameters).unwrap_or_default(),
         result: serde_json::from_value(impact_schema()).unwrap_or_default(),

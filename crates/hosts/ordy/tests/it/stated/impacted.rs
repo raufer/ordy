@@ -9,10 +9,10 @@ use toml::de::DeTable;
 
 use crate::lines::git;
 use crate::profile::{fresh, placed, ran};
-use crate::stated::{answered, at, block, made, tables, text};
+use super::{answered, at, block, made, tables, text};
 
 /// The case of a selection, as the tree holds it.
-const CASE: &str = include_str!("../../../../../docs/spec/cases/u05-selection.md");
+const CASE: &str = include_str!("../../../../../../docs/spec/cases/u05-selection.md");
 
 /// Returns the value of the result that `printed` carries at each of `paths`, its keys one full stop apart, written out; or what it printed where it carries no result.
 fn held(printed: &Output, paths: &[&str]) -> Result<Vec<String>, String> {
@@ -45,15 +45,15 @@ fn tests(printed: &Output) -> Vec<String> {
         .collect()
 }
 
-/// Each line of the case's second layer that its program answers is as the case states it, and the tests that the change can reach are those of the first layer, the conftest apart, and the one whose loading this version's graph does not hold.
+/// Each line of the case's second layer that its program answers is as the case states it, and the tests that the change can reach are those of the first layer, the conftest apart.
 ///
 /// Scenario: the case's second layer is read: its history, one commit that `HEAD` and `origin/main` name, made with `git`, and its tree written over it as the working tree; each of its command lines is run by the program, by the words that the case states, in that repository.
 ///
 /// Expected behavior:
 /// - the lines of `impact` exit as the case states, `0`, and that of `query`, which no leaf answers, alone does not;
-/// - the tests that `ordy impact` names, with the conftest and `tests/test_rates.py`, are the files that the first layer selects on the head;
-/// - the test added is `changed` and the other `reached`, its chain, asked by `--test`, the one hop to the conftest by pytest's loading, with no line;
-/// - the decision is `everything`, by `unrecorded` alone, and `shop/rates.py` is the one changed file that no test reaches.
+/// - the tests that `ordy impact` names, with the conftest, are the files that the first layer selects on the head;
+/// - the test added is `changed` and the two others `reached`, `tests/test_rates.py` by a string and so as possible; and the chain of the first, asked by `--test`, is the one hop to the conftest by pytest's loading, with no line;
+/// - the decision is `everything`, by `unrecorded` alone, and no changed file is named as one that no test reaches.
 #[test]
 fn the_tests_of_the_case_of_a_selection_are_its_first_layer_s() {
     let (first, second) = (block(CASE, "toml layer-1"), block(CASE, "toml layer-2"));
@@ -91,24 +91,32 @@ fn the_tests_of_the_case_of_a_selection_are_its_first_layer_s() {
         tests(whole),
         [
             "tests/api/test_api.py reached",
-            "tests/api/test_orders.py changed"
+            "tests/api/test_orders.py changed",
+            "tests/test_rates.py reached"
         ]
     );
     let owed = tests(whole);
     let owed = owed.iter().filter_map(|test| test.split(' ').next());
     let mut listed: Vec<&str> = owed
-        .chain(["tests/api/conftest.py", "tests/test_rates.py"])
+        .chain(["tests/api/conftest.py"])
         .collect();
     listed.sort_unstable();
     assert_eq!(listed, chosen);
-    let fields = ["decision", "grounds.0.by", "grounds.1", "untested.files"];
+    let fields = [
+        "decision",
+        "grounds.0.by",
+        "grounds.1",
+        "tests.tests.2.certainty",
+        "untested.files",
+    ];
     assert_eq!(
         held(whole, &fields).unwrap(),
         [
             "\"everything\"",
             "\"unrecorded\"",
             "nothing",
-            "[\"shop/rates.py\"]"
+            "\"possible\"",
+            "[]"
         ]
     );
     let one = printed(&["impact", "--test", "tests/api/test_api.py"]);

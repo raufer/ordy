@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Which tests a change can reach, asked of the engine that builds each graph over the in-memory forms of the ports and Ruff's parser: `kinds.rs`, a change of each kind; `chains.rs`, the file that a chain ends at and the chain of one test; `bases.rs`, the head, the base, several merge bases and graphs that an earlier run kept; `refused.rs`, each refusal and which comes first; `unread.rs`, the files that the head does not read whole.
+//! Which tests a change can reach, asked of the engine that builds each graph over the in-memory forms of the ports and Ruff's parser: `kinds.rs`, a change of each kind; `chains.rs`, the file that a chain ends at and the chain of one test; `many.rs`, a change that thousands of tests reach by long chains; `bases.rs`, the head, the base, several merge bases and graphs that an earlier run kept; `refused.rs`, each refusal and which comes first; `unread.rs`, the files that the head does not read whole.
 
 use ports::MemoryProjects;
 
@@ -11,6 +11,7 @@ use crate::question::Sure;
 mod bases;
 mod chains;
 mod kinds;
+mod many;
 mod refused;
 mod unread;
 
@@ -80,5 +81,22 @@ fn these<'a>(tests: &[(&'a str, &str)]) -> Vec<(&'a str, String)> {
     tests
         .iter()
         .map(|(path, why)| (*path, (*why).to_owned()))
+        .collect()
+}
+
+/// Returns the hops of the chain of the test that `impacted` was asked about, each as its file, its line, what it imports and its mechanism.
+fn hops(impacted: &Impacted) -> Vec<(&str, Option<u32>, &str, &str)> {
+    let chain = impacted.asked.as_ref().and_then(|test| test.chain.as_ref());
+    chain
+        .unwrap()
+        .iter()
+        .map(|hop| {
+            (
+                hop.file.as_str(),
+                hop.line,
+                hop.imports.as_str(),
+                hop.mechanism.as_str(),
+            )
+        })
         .collect()
 }

@@ -72,10 +72,12 @@ pub(crate) fn finding(finding: &Finding) -> Value {
     fields.insert("verdict".to_owned(), json!(finding.verdict.name()));
     fields.insert("state".to_owned(), json!(finding.state.name()));
     fields.insert("message".to_owned(), json!(finding.message));
-    fields.insert(
-        "span".to_owned(),
-        json!({ "file": finding.span.file, "line": finding.span.line }),
-    );
+    let mut span = Map::new();
+    span.insert("file".to_owned(), json!(finding.span.file));
+    if let Some(line) = finding.span.line {
+        span.insert("line".to_owned(), json!(line));
+    }
+    fields.insert("span".to_owned(), Value::Object(span));
     fields.insert(
         "chain".to_owned(),
         Value::Array(finding.chain.iter().map(crate::Hop::value).collect()),
@@ -155,20 +157,16 @@ impl Record {
         if self.working {
             fields.insert("working".to_owned(), json!(true));
         }
+        fields.insert("refuses".to_owned(), json!(self.refuses));
         if let Some(asked) = &self.base {
             fields.insert("base".to_owned(), base(asked));
         }
         if let Some(read) = &self.configuration {
             fields.insert("configuration".to_owned(), configuration(read));
         }
-        fields.insert(
-            "rules".to_owned(),
-            Value::Array(self.rules.iter().map(rule).collect()),
-        );
-        fields.insert(
-            "findings".to_owned(),
-            Value::Array(self.findings.iter().map(finding).collect()),
-        );
+        fields.insert("rules".to_owned(), shown(&self.rules, "rules", rule));
+        let found = shown(&self.findings, "findings", finding);
+        fields.insert("findings".to_owned(), found);
         if let Some(owed) = &self.owed {
             fields.insert("owed".to_owned(), shown(owed, "findings", finding));
         }

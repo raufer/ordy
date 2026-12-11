@@ -191,6 +191,7 @@ fn each_line_of_the_first_minute_exits_as_the_case_states_and_its_breaches_are_t
     assert_eq!(fingerprints(&record), (new.clone(), owed));
     let missing = record
         .rules
+        .items()
         .iter()
         .find(|rule| rule.id == "ordy/no-missing-import")
         .unwrap();
@@ -207,6 +208,7 @@ fn each_line_of_the_first_minute_exits_as_the_case_states_and_its_breaches_are_t
     );
     let caused: Vec<Vec<(&str, &str)>> = record
         .findings
+        .items()
         .iter()
         .map(|found| {
             let places = found.cause.iter().flatten();

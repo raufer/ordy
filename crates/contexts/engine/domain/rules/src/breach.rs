@@ -122,6 +122,24 @@ pub enum Proof<R: Role> {
     },
 }
 
+impl<R: Role> Proof<R> {
+    /// Returns its routes, one, or an acyclic rule's two, the one there and
+    /// then the one back.
+    pub(crate) fn routes(&self) -> impl Iterator<Item = &[Hop<R>]> {
+        let (first, second) = match self {
+            Self::Chain(witness) => (witness.hops.as_slice(), None),
+            Self::Hop(hop) => (std::slice::from_ref(hop), None),
+            Self::Cycle { there, back } => (there.hops.as_slice(), Some(back.hops.as_slice())),
+        };
+        std::iter::once(first).chain(second)
+    }
+
+    /// Returns its hops, in the routes' order.
+    pub(crate) fn hops(&self) -> impl Iterator<Item = &Hop<R>> {
+        self.routes().flatten()
+    }
+}
+
 /// A breach: its identity, its proof, and whether it is certain or possible
 /// (5.3).
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -17,7 +17,7 @@ use super::{certainty, loads};
     clippy::unwrap_used,
     reason = "a graph that the model draws freezes, as the graph crate's laws hold; a refusal is a crash that the harness reports with its seed"
 )]
-pub(super) fn frozen(graph: &model::Graph) -> Snapshot {
+pub(crate) fn frozen(graph: &model::Graph) -> Snapshot {
     let mut builder = Builder::default();
     for file in graph.files() {
         let kind = match graph.kind(file) {

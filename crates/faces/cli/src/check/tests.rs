@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use ::run::compat::{Checked as Contract, Report, Verdict};
-use ::run::judged::{BaseAsked, Judged, Judgement, Split, Verdict as Judging};
+use ::run::judged::{BaseAsked, Judged, Judgement, Split, Totals, Verdict as Judging};
 use ::run::{Checked, Files, InMemory, Profile, Unchecked, Unread};
 use formats::Outcome;
 use serde_json::json;
@@ -68,6 +68,13 @@ fn judged(commit: &str, judgement: Judgement) -> Judged {
             shallow: false,
         },
         configuration: None,
+        refuses: judgement.refused.is_some() || judgement.new.certain > 0,
+        totals: Totals {
+            rules: 1,
+            new: judgement.new.certain + judgement.new.possible,
+            owed: judgement.owed.certain + judgement.owed.possible,
+            paid: 0,
+        },
         rules: vec![judgement],
         new: Vec::new(),
         owed: Vec::new(),
@@ -295,30 +302,26 @@ fn a_result_fails_only_where_a_contract_is_not_kept_or_an_id_is_given_twice() {
     assert_eq!(failed, [false, true, true, true, false]);
 }
 
-/// A rule refuses the change only in the mode `hold`, and there only by a new certain breach or by not being judged: a new possible breach is recorded and refuses nothing (3.1 of `docs/spec/record.md`, 5.1 of `docs/spec/check.md`).
+/// A check refuses the change exactly where its record says so, whatever its rules' modes and counts say, which a later version may weigh otherwise (3.1 of `docs/spec/record.md`, 5.1 of `docs/spec/check.md`).
 ///
-/// Scenario: six records of one rule each: in `report`, with a new certain breach, and not judged; in `hold`, with a new possible breach alone, with a new certain one, not judged, and with an owed certain one alone.
+/// Scenario: three results: one whose `refuses` is `true`, its one rule held and kept; one whose `refuses` is `false`, its one rule held and broken by a new certain breach; and one that holds no `refuses`.
 ///
 /// Expected behavior:
-/// - the two in `report` refuse nothing;
-/// - in `hold`, the new certain breach and the rule not judged refuse the change, and the new possible breach and the owed one do not.
+/// - the first refuses, and neither of the others does.
 #[test]
-fn a_rule_refuses_the_change_only_in_hold_by_a_new_certain_breach_or_not_being_judged() {
-    let record = |mode: &str, verdict: &str, new: (u64, u64), owed: (u64, u64)| {
-        let split =
-            |(certain, possible): (u64, u64)| json!({ "certain": certain, "possible": possible });
-        json!({ "rules": [{ "mode": mode, "verdict": verdict, "new": split(new), "owed": split(owed) }] })
+fn a_check_refuses_the_change_exactly_where_its_record_says_so() {
+    let rule = |verdict: &str, certain: u64| {
+        let new = json!({ "certain": certain, "possible": 0 });
+        let rule = json!({ "mode": "hold", "verdict": verdict, "new": new });
+        json!({ "count": 1, "total": 1, "truncated": false, "rules": [rule] })
     };
     let records = [
-        record("report", "broken", (1, 0), (0, 0)),
-        record("report", "not_judged", (0, 0), (0, 0)),
-        record("hold", "possibly_broken", (0, 1), (0, 0)),
-        record("hold", "broken", (1, 0), (0, 0)),
-        record("hold", "not_judged", (0, 0), (0, 0)),
-        record("hold", "broken", (0, 0), (1, 0)),
+        json!({ "refuses": true, "rules": rule("kept", 0) }),
+        json!({ "refuses": false, "rules": rule("broken", 1) }),
+        json!({ "rules": rule("broken", 1) }),
     ];
 
     let refused = records.map(|record| refusing(&record));
 
-    assert_eq!(refused, [false, false, false, true, true, false]);
+    assert_eq!(refused, [true, false, false]);
 }

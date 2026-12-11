@@ -72,7 +72,7 @@ pub fn chain_schema() -> Value {
                 },
                 "required": ["certainty", "start", "end", "hops"]
             },
-            "Hop": hop_schema(&["file", "imports", "edge", "when", "mechanism"])
+            "Hop": hop_schema()
         }
     })
 }

@@ -226,7 +226,7 @@ fn a_test_two_hops_from_two_touched_files_ends_where_its_chain_does() {
     );
 }
 
-/// Where the change edits a package's `__init__.py` so that it now makes a name that an untouched file imports from it, the chain goes on from that file to the `__init__.py`, whose text decided the lookup.
+/// Where the change edits a package's `__init__.py` so that it now makes a name that an untouched file imports from it, the chain goes on from that file to the `__init__.py`, which the lookup reads.
 ///
 /// Scenario: `app/use.py` holds `from pkg import sub`, and `tests/test_use.py` loads `app.use`. The change adds a module `__getattr__` to `pkg/__init__.py`, which may answer for `sub`, so that the edge of `use.py` to `pkg/sub.py` is possible on the head and certain on the base; then, of the same base, it binds `sub = 1` instead. The test's chain is asked.
 ///
@@ -268,4 +268,99 @@ fn a_package_file_that_now_makes_a_name_is_where_a_chain_goes_on() {
             "{text}"
         );
     }
+}
+
+/// Where the package whose `__init__.py` the change edits stands under no root, as a helper package that a conftest loads through its basedir, the chain goes on to that `__init__.py` all the same: the `__init__.py` of the folder of the file that the lookup gave.
+///
+/// Scenario: the one root is `src`, which holds `pkg/core.py`; `tests/conftest.py` holds `from helpers import tools`, which the basedir `tests` gives, and `tests/test_one.py` loads `pkg.core`. The change binds `tools = 1` in `tests/helpers/__init__.py`, so that the conftest's edge to `tests/helpers/tools.py` is possible on the head and certain on the base. The test's chain is asked.
+///
+/// Expected behavior:
+/// - the test is owed two certain hops from `tests/helpers/__init__.py`, which pulls it: the conftest is no end;
+/// - the chain goes from the test to the conftest, then over its edge to `tests/helpers/__init__.py`.
+#[test]
+fn a_helper_package_s_file_that_now_makes_a_name_is_where_a_chain_goes_on() {
+    let project = "[project]\n";
+    let base = [
+        ("pyproject.toml", project),
+        ("src/pkg/__init__.py", ""),
+        ("src/pkg/core.py", "X = 1\n"),
+        ("tests/conftest.py", "from helpers import tools\n"),
+        ("tests/helpers/__init__.py", ""),
+        ("tests/helpers/tools.py", "X = 1\n"),
+        ("tests/test_one.py", "import pkg.core\n"),
+    ];
+    let edited = with(&base, "tests/helpers/__init__.py", "tools = 1\n");
+    let projects = MemoryProjects::new().with(
+        project.as_bytes(),
+        Reading::Roots(vec![StatedRoot::itself("src")]),
+    );
+    let engine = engine(&edited, history(&base, &edited), projects);
+
+    let impacted = engine
+        .impact(&Asked::at(FOLDER), None, Some("tests/test_one.py"))
+        .unwrap();
+
+    assert_eq!(
+        owed(&impacted),
+        these(&[("tests/test_one.py", "2 tests/helpers/__init__.py")])
+    );
+    assert_eq!(impacted.causes[0].start, "tests/helpers/__init__.py");
+    let ends: Vec<(&str, &str)> = hops(&impacted)
+        .iter()
+        .map(|(file, _, imports, _)| (*file, *imports))
+        .collect();
+    assert_eq!(
+        ends,
+        [
+            ("tests/test_one.py", "tests/conftest.py"),
+            ("tests/conftest.py", "tests/helpers/__init__.py")
+        ]
+    );
+}
+
+/// Where the package whose `__init__.py` the change edits is also a project of its own, whose root gives the module that the lookup finds a name that holds no package, the chain goes on to that `__init__.py` all the same.
+///
+/// Scenario: the top is a root, and `a/pyproject.toml` states the root `a`, so that `a/x.py` is the module `x`; `app/use.py` holds `from a import x`, and `tests/test_use.py` loads `app.use`. The change binds `x = 1` in `a/__init__.py`. The test's chain is asked.
+///
+/// Expected behavior:
+/// - the test is owed two certain hops from `a/__init__.py`, which pulls it: `use.py` is no end;
+/// - the chain goes from the test to `app/use.py`, then over that file's edge to `a/__init__.py`.
+#[test]
+fn a_nested_project_s_package_file_that_now_makes_a_name_is_where_a_chain_goes_on() {
+    let project = "[a]\n";
+    let base = [
+        ("a/__init__.py", ""),
+        ("a/pyproject.toml", project),
+        ("a/x.py", "X = 1\n"),
+        ("app/__init__.py", ""),
+        ("app/use.py", "from a import x\n"),
+        ("tests/test_use.py", "import app.use\n"),
+    ];
+    let edited = with(&base, "a/__init__.py", "x = 1\n");
+    let projects = MemoryProjects::new().with(
+        project.as_bytes(),
+        Reading::Roots(vec![StatedRoot::itself("a")]),
+    );
+    let engine = engine(&edited, history(&base, &edited), projects);
+
+    let impacted = engine
+        .impact(&Asked::at(FOLDER), None, Some("tests/test_use.py"))
+        .unwrap();
+
+    assert_eq!(
+        owed(&impacted),
+        these(&[("tests/test_use.py", "2 a/__init__.py")])
+    );
+    assert_eq!(impacted.causes[0].start, "a/__init__.py");
+    let ends: Vec<(&str, &str)> = hops(&impacted)
+        .iter()
+        .map(|(file, _, imports, _)| (*file, *imports))
+        .collect();
+    assert_eq!(
+        ends,
+        [
+            ("tests/test_use.py", "app/use.py"),
+            ("app/use.py", "a/__init__.py")
+        ]
+    );
 }

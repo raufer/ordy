@@ -22,8 +22,9 @@ pub struct Change<'a, 'base, 'head> {
     /// between the two graphs, each with the hop that joins it to a file
     /// that the change touches, where one does: an edge of it that differs,
     /// or else its edge to a touched file that the lookup of such an edge
-    /// reads, the edge of the same statement where the file is the
-    /// `__init__.py` of a folder.
+    /// reads; where that file is the `__init__.py` of a folder, its edge
+    /// that keeps the same line as the edge that differs (2.32 of
+    /// `docs/spec/graph.md`).
     pub(crate) differing: BTreeMap<FileId<Base>, Option<Step>>,
 }
 
@@ -37,7 +38,8 @@ enum Holds {
 }
 
 /// A file that an edge that differs goes to, on the graph that holds the
-/// edge, with the line of the statement that gives the edge, where one does.
+/// edge, with the line that the edge keeps there, where it keeps one (2.32
+/// of `docs/spec/graph.md`).
 #[derive(Clone, Copy, Debug)]
 enum Target {
     /// A file of the head, which the head's edge goes to.
@@ -103,8 +105,8 @@ impl<'a, 'base, 'head> Change<'a, 'base, 'head> {
 /// between the two, each with the hop that joins it to a file of `touched`,
 /// where one does: the edge that differs and goes to one, the least as
 /// [`Rank`] orders them; or else, where none does, its edge to the file of
-/// `touched` that [`asked`] gives, of the same statement where [`read`]
-/// asks one.
+/// `touched` that [`asked`] gives, the edge that keeps the same line as the
+/// one that differs where [`read`] asks that.
 fn differing(
     aligned: &Alignment<'_, '_>,
     touched: &BTreeSet<&str>,
@@ -170,12 +172,13 @@ fn differing(
 /// file of `touched` that the lookup of an edge of `file` that differs
 /// reads, where one does: for each of `targets`, the files that the edges
 /// that differ go to, what [`read`] gives on the graph that holds the edge,
-/// over an edge of the same statement where it names one. The hop is an
-/// edge of the base's graph: an edge of `file` to a file of `touched` that
-/// the head alone held would differ, and [`differing`] takes such an edge
-/// before it asks this. Of several, a certain one first, then
-/// the first by the path of the file that it goes to, its hop word and its
-/// mechanism's label.
+/// over the edge of `file` that keeps the same line as the one that differs
+/// where it gives a line (2.32 of `docs/spec/graph.md`), the line read only
+/// of an edge to such a file. The hop is an edge of the base's graph: an
+/// edge of `file` to a file of `touched` that the head alone held would
+/// differ, and [`differing`] takes such an edge before it asks this. Of
+/// several, a certain one first, then the first by the path of the file
+/// that it goes to, its hop word and its mechanism's label.
 fn asked(
     aligned: &Alignment<'_, '_>,
     touched: &BTreeSet<&str>,
@@ -183,18 +186,25 @@ fn asked(
     targets: &[Target],
 ) -> Option<Step> {
     let (base, head) = (aligned.base(), aligned.head());
-    let files: BTreeSet<(&str, Option<NonZeroU32>)> = targets
-        .iter()
-        .flat_map(|target| match *target {
-            Target::Head(to, line) => read(&head, to, line, touched),
-            Target::Base(to, line) => read(&base, to, line, touched),
-        })
-        .collect();
+    let mut any = BTreeSet::new();
+    let mut kept: BTreeMap<&str, BTreeSet<NonZeroU32>> = BTreeMap::new();
+    let found = targets.iter().flat_map(|target| match *target {
+        Target::Head(to, line) => read(&head, to, line, touched),
+        Target::Base(to, line) => read(&base, to, line, touched),
+    });
+    for (path, line) in found {
+        match line {
+            None => any.insert(path),
+            Some(line) => kept.entry(path).or_default().insert(line),
+        };
+    }
     base.edges_from(file)
         .filter_map(|edge| {
             let to = base.path(edge.to)?;
-            let line = base.line(edge);
-            if !files.contains(&(to, None)) && !files.contains(&(to, line)) {
+            let same = |lines: &BTreeSet<NonZeroU32>| {
+                base.line(edge).is_some_and(|line| lines.contains(&line))
+            };
+            if !any.contains(to) && !kept.get(to).is_some_and(same) {
                 return None;
             }
             let label = base.label(edge.mechanism).unwrap_or_default();
@@ -204,16 +214,17 @@ fn asked(
         .map(|(_, edge)| Step::Base(edge))
 }
 
-/// Returns the path of each file of `touched` that a lookup of `file` on
-/// `graph`, by the statement on `line`, reads, each with the line of the
-/// statement whose edge alone may go to it, or none where any may: the
-/// package file of 2.52 of `docs/spec/graph.md`, each file that the name of
-/// the package of `file` gives, the name of its module without its last
-/// part, as an `__init__.py` that now makes the name or no longer does (2.24
-/// there), by any statement; or, where that name gives none, the
-/// `__init__.py` of `file`'s folder, where the graph holds it, by the same
-/// statement alone: not by a statement on another line, nor by an edge that
-/// no statement gives, as a test module's to its folder's `__init__.py`.
+/// Returns the path of each file of `touched` that the lookup of `file` on
+/// `graph` reads, by the edge that keeps `line` (2.32 of
+/// `docs/spec/graph.md`), each with the line that the start's edge to it
+/// must keep, or none where any edge of the start may go to it: the package
+/// file of 2.52 there, each file that the name of the package of `file`
+/// gives, the name of its module without its last part, as an `__init__.py`
+/// that now makes the name or no longer does (2.24 there), over any edge;
+/// or, where that name gives none, the `__init__.py` of `file`'s folder,
+/// where the graph holds it, over the edge that keeps `line` alone, and so
+/// over none that keeps another line or none, as a test module's edge to its
+/// folder's `__init__.py` keeps none.
 fn read<'g, R: Role>(
     graph: &Graph<'g, R>,
     file: FileId<R>,

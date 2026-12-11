@@ -111,6 +111,12 @@ fn finding(finding: &Finding) -> formats::Finding {
     }
 }
 
+/// Returns the part of a record that counts `total` items and names `named`, each spelled by `item`.
+fn shown<T, I>(total: usize, named: &[T], item: impl Fn(&T) -> I) -> Shown<I> {
+    let total = u64::try_from(total).unwrap_or(u64::MAX);
+    Shown::naming(total, named.iter().map(item).collect())
+}
+
 /// Returns `judged` as a record, as the program at `version` writes it.
 fn recorded(judged: &Judged, version: &str) -> Record {
     let profile = profiled(&judged.profile, version);
@@ -118,6 +124,7 @@ fn recorded(judged: &Judged, version: &str) -> Record {
         producer: format!("{PROGRAM} {version}"),
         commit: judged.commit.clone(),
         working: judged.working,
+        refuses: judged.refuses,
         base: Some(Base {
             asked: judged.base.asked.clone(),
             from: if judged.base.default {
@@ -135,19 +142,15 @@ fn recorded(judged: &Judged, version: &str) -> Record {
                 file: configured.file.clone(),
                 table: configured.table.clone(),
             }),
-        rules: judged.rules.iter().map(rule).collect(),
-        findings: judged.new.iter().map(finding).collect(),
-        owed: Some(Shown::of(judged.owed.iter().map(finding).collect())),
-        paid: Some(Shown::of(
-            judged
-                .paid
-                .iter()
-                .map(|paid| formats::Paid {
-                    code: paid.code.clone(),
-                    fingerprint: paid.fingerprint.to_vec(),
-                })
-                .collect(),
-        )),
+        rules: shown(judged.totals.rules, &judged.rules, rule),
+        findings: shown(judged.totals.new, &judged.new, finding),
+        owed: Some(shown(judged.totals.owed, &judged.owed, finding)),
+        paid: Some(shown(judged.totals.paid, &judged.paid, |paid| {
+            formats::Paid {
+                code: paid.code.clone(),
+                fingerprint: paid.fingerprint.to_vec(),
+            }
+        })),
         profile: Some(Lines {
             files: profile.files,
             cycles: profile.cycles,

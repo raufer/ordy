@@ -79,6 +79,7 @@ const TABLES: [(&str, &[&str], &[&str]); 6] = [
             "producer",
             "commit",
             "working",
+            "refuses",
             "base",
             "configuration",
             "rules",
@@ -87,7 +88,14 @@ const TABLES: [(&str, &[&str], &[&str]); 6] = [
             "paid",
             "profile",
         ],
-        &["format_version", "producer", "commit", "rules", "findings"],
+        &[
+            "format_version",
+            "producer",
+            "commit",
+            "refuses",
+            "rules",
+            "findings",
+        ],
     ),
     (
         "/$defs/Rule",
@@ -153,7 +161,8 @@ const TABLES: [(&str, &[&str], &[&str]); 6] = [
 /// - a base holds `asked`, `from`, `commits` and `shallow`, all required;
 /// - a finding's fields are those of section 4, all required but `cause`, `why`, `fix` and `ignored_path`;
 /// - a span holds `file` and `line`, and a hop `file`, `line`, `imports`, `edge`, `when` and `mechanism`, all required;
-/// - the line of a span and of a hop is a whole number from 1.
+/// - the line of a span and of a hop is a whole number from 1;
+/// - each bounded part, `rules`, `findings`, `owed` and `paid`, and a rule's `installers`, requires its `count`, its `total`, its `truncated` and its items, and bounds neither `count` nor the items by a number.
 #[test]
 fn the_schema_gives_each_table_of_the_page_its_fields_and_requires_those_always_present() {
     let schema: Value = serde_json::from_str(RECORD_SCHEMA).unwrap();
@@ -169,6 +178,21 @@ fn the_schema_gives_each_table_of_the_page_its_fields_and_requires_those_always_
     }
     assert_eq!(schema["$defs"]["Span"]["properties"]["line"], line);
     assert_eq!(schema["$defs"]["Hop"]["properties"]["line"], line);
+    let installers = "/$defs/Rule/properties/undecided/properties/installers";
+    for (at, items) in [
+        ("/properties/rules", "rules"),
+        ("/properties/findings", "findings"),
+        ("/properties/owed", "findings"),
+        ("/properties/paid", "paid"),
+        (installers, "files"),
+    ] {
+        let part = schema.pointer(at).unwrap();
+        let required = json!(["count", "total", "truncated", items]);
+        assert_eq!(part["required"], required, "{at}");
+        let count = json!({ "type": "integer", "minimum": 0 });
+        assert_eq!(part["properties"]["count"], count, "{at}");
+        assert_eq!(part["properties"][items]["maxItems"], Value::Null, "{at}");
+    }
 }
 
 /// The schema gives each field whose values the page lists exactly those values.
@@ -229,10 +253,10 @@ fn no_object_of_a_record_is_closed_in_the_schema() {
     let grown = planted(|value| {
         for pointer in [
             "",
-            "/rules/0",
-            "/findings/0",
-            "/findings/0/span",
-            "/findings/0/chain/0",
+            "/rules/rules/0",
+            "/findings/findings/0",
+            "/findings/findings/0/span",
+            "/findings/findings/0/chain/0",
         ] {
             let object = value.pointer_mut(pointer).unwrap().as_object_mut().unwrap();
             object.insert("planted".to_owned(), json!(true));
@@ -257,8 +281,8 @@ fn a_record_that_the_reader_refuses_for_its_version_a_field_or_a_value_fails_the
         planted(|value| {
             value.as_object_mut().unwrap().remove("producer");
         }),
-        planted(|value| value["rules"][0]["mode"] = json!("loud")),
-        planted(|value| value["findings"][0]["verdict"] = json!("kept")),
+        planted(|value| value["rules"]["rules"][0]["mode"] = json!("loud")),
+        planted(|value| value["findings"]["findings"][0]["verdict"] = json!("kept")),
     ];
 
     let validator = validator();

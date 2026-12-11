@@ -157,20 +157,16 @@ impl Record {
         if self.working {
             fields.insert("working".to_owned(), json!(true));
         }
+        fields.insert("refuses".to_owned(), json!(self.refuses));
         if let Some(asked) = &self.base {
             fields.insert("base".to_owned(), base(asked));
         }
         if let Some(read) = &self.configuration {
             fields.insert("configuration".to_owned(), configuration(read));
         }
-        fields.insert(
-            "rules".to_owned(),
-            Value::Array(self.rules.iter().map(rule).collect()),
-        );
-        fields.insert(
-            "findings".to_owned(),
-            Value::Array(self.findings.iter().map(finding).collect()),
-        );
+        fields.insert("rules".to_owned(), shown(&self.rules, "rules", rule));
+        let found = shown(&self.findings, "findings", finding);
+        fields.insert("findings".to_owned(), found);
         if let Some(owed) = &self.owed {
             fields.insert("owed".to_owned(), shown(owed, "findings", finding));
         }

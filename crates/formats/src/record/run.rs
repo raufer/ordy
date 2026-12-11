@@ -23,17 +23,19 @@ pub struct Record {
     pub commit: String,
     /// Whether the run read a working tree's files over `commit`, work that no commit holds among them.
     pub working: bool,
+    /// Whether the run refuses the change that it judged. A rule's mode, its verdict and its counts do not say it by themselves.
+    pub refuses: bool,
     /// The base that each finding's state is against, when the run compared its head with one.
     pub base: Option<Base>,
     /// The configuration that the run read, where it read one.
     pub configuration: Option<Configuration>,
-    /// Each rule that the run was asked to judge, in the order of their ids.
-    pub rules: Vec<RuleRecord>,
-    /// Each breach that the run found and that is not owed, in the order of their codes and then their fingerprints.
-    pub findings: Vec<Finding>,
-    /// The owed breaches, the first [`SHOWN`](crate::SHOWN) of them named in the order of their codes and then their fingerprints, where the run compared its head with a base.
+    /// The rules that the run was asked to judge, those that it names in the order of their ids.
+    pub rules: Shown<RuleRecord>,
+    /// The breaches that the run found and that are not owed, those that it names in the order of their codes and then their fingerprints.
+    pub findings: Shown<Finding>,
+    /// The owed breaches, named in the same order, where the run compared its head with a base.
     pub owed: Option<Shown<Finding>>,
-    /// The base's breaches that the head pays, named likewise, where the run compared its head with a base.
+    /// The base's breaches that the head pays, named in the same order, where the run compared its head with a base.
     pub paid: Option<Shown<Paid>>,
     /// The head's profile in a few lines, where the run is a check.
     pub profile: Option<Lines>,

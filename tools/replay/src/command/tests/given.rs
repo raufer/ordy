@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use super::super::{Ran, run};
+use crate::written::whole;
 
 /// A made-up file of import-linter's verdicts, whose header counts its 2 commits and its 4 lines: `c1` keeps `no-client`, and `c2` breaks it by one pair.
 pub(super) const ORACLE: &str = concat!(
@@ -34,17 +35,20 @@ pub(super) fn broken(verdict: &str, pairs: &[[&str; 2]]) -> String {
     )
 }
 
-/// Returns what the command gives for the words `words`, each file read from `files` by its path, and any other path not read.
+/// Returns what the command gives for the words `words`, each file read from `files` by its path, the records as `whole` gives them, and any other path not read.
 pub(super) fn ran(words: &str, files: &[(&str, String)]) -> Ran {
-    let files: BTreeMap<&str, &str> = files
+    let files: BTreeMap<&str, String> = files
         .iter()
-        .map(|(path, text)| (*path, text.as_str()))
+        .map(|(path, text)| match *path {
+            "records.jsonl" => (*path, whole(text)),
+            _ => (*path, text.clone()),
+        })
         .collect();
     let words: Vec<String> = words.split_whitespace().map(str::to_owned).collect();
     run(&words, &|path| {
         files
             .get(path)
-            .map(|text| (*text).to_owned())
+            .cloned()
             .ok_or_else(|| "No such file or directory (os error 2)".to_owned())
     })
 }

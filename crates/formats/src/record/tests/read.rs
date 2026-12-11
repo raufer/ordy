@@ -3,38 +3,10 @@
 
 use serde_json::{Value, json};
 
-use super::example::{EXAMPLE, example, planted};
+use super::example::{EXAMPLE, edited, example, planted};
+use super::expected::{EDGES, FOUND, LINE, MODES, PART, STATES, TEXT, TEXTS, VERDICTS, field};
 use super::schema::validator;
 use crate::{Record, RecordError, Verdict};
-
-/// What the reader expects of a text.
-const TEXT: &str = "a text that is not empty";
-
-/// What the reader expects of a mode.
-const MODES: &str = "`report` or `hold`";
-
-/// What the reader expects of a rule's verdict.
-const VERDICTS: &str = "`kept`, `possibly_broken`, `broken` or `not_judged`";
-
-/// What the reader expects of a finding's verdict.
-const FOUND: &str = "`broken` or `possibly_broken`";
-
-/// What the reader expects of a state.
-const STATES: &str = "`new`, `owed`, `accepted` or `design`";
-
-/// What the reader expects of an edge.
-const EDGES: &str = "`certain` or `possible`";
-
-/// What the reader expects of a line.
-const LINE: &str = "a whole number from 1";
-
-/// What the reader expects of a fingerprint.
-const TEXTS: &str = "a list of texts";
-
-/// Returns the refusal of the field at `field`, where the reader expected `expected`.
-const fn field(field: &'static str, expected: &'static str) -> RecordError {
-    RecordError::Field { field, expected }
-}
 
 /// A record with every field is read as the page states each.
 ///
@@ -62,12 +34,12 @@ fn a_record_whose_optional_fields_are_absent_is_read_with_each_absent() {
         for key in ["base", "owed", "paid"] {
             record.remove(key);
         }
-        for rule in value["rules"].as_array_mut().unwrap() {
+        for rule in value["rules"]["rules"].as_array_mut().unwrap() {
             for key in ["new", "owed", "paid"] {
                 rule.as_object_mut().unwrap().remove(key);
             }
         }
-        let finding = value["findings"][0].as_object_mut().unwrap();
+        let finding = value["findings"]["findings"][0].as_object_mut().unwrap();
         finding.remove("cause");
         finding.remove("why");
         finding.remove("fix");
@@ -77,13 +49,15 @@ fn a_record_whose_optional_fields_are_absent_is_read_with_each_absent() {
     expected.base = None;
     expected.owed = None;
     expected.paid = None;
-    for rule in &mut expected.rules {
-        rule.counts = None;
+    for at in 0..2 {
+        edited(&mut expected.rules, at, |rule| rule.counts = None);
     }
-    expected.findings[0].cause = None;
-    expected.findings[0].why = None;
-    expected.findings[0].fix = None;
-    expected.findings[0].chain = Vec::new();
+    edited(&mut expected.findings, 0, |finding| {
+        finding.cause = None;
+        finding.why = None;
+        finding.fix = None;
+        finding.chain = Vec::new();
+    });
 
     let read = Record::read(&line);
 
@@ -100,14 +74,16 @@ fn a_record_whose_optional_fields_are_absent_is_read_with_each_absent() {
 #[test]
 fn a_hop_and_a_span_that_keep_no_line_are_read_with_none_and_written_back() {
     let line = planted(|value| {
-        for pointer in ["/findings/0/chain/0", "/findings/0/span"] {
+        for pointer in ["/findings/findings/0/chain/0", "/findings/findings/0/span"] {
             let object = value.pointer_mut(pointer).unwrap().as_object_mut().unwrap();
             object.remove("line");
         }
     });
     let mut expected = example();
-    expected.findings[0].chain[0].line = None;
-    expected.findings[0].span.line = None;
+    edited(&mut expected.findings, 0, |finding| {
+        finding.chain[0].line = None;
+        finding.span.line = None;
+    });
 
     let read = Record::read(&line);
 
@@ -119,7 +95,7 @@ fn a_hop_and_a_span_that_keep_no_line_are_read_with_none_and_written_back() {
 
 /// A reader ignores a field that it does not know, in every object of a record.
 ///
-/// Scenario: the example record gains a field `planted` in the record itself, in a rule's record and its counts, in its finding, in the finding's span and in its hop, in its base, and in its owed and paid parts and a paid breach.
+/// Scenario: the example record gains a field `planted` in the record itself, in the part of its rules, in a rule's record and its counts, in the part of its findings, in its finding, in the finding's span and in its hop, in its base, and in its owed and paid parts and a paid breach.
 ///
 /// Expected behavior:
 /// - the record read is exactly the example's.
@@ -128,11 +104,13 @@ fn a_reader_ignores_a_field_that_it_does_not_know_in_every_object() {
     let line = planted(|value| {
         for pointer in [
             "",
-            "/rules/0",
-            "/rules/0/new",
-            "/findings/0",
-            "/findings/0/span",
-            "/findings/0/chain/0",
+            "/rules",
+            "/rules/rules/0",
+            "/rules/rules/0/new",
+            "/findings",
+            "/findings/findings/0",
+            "/findings/findings/0/span",
+            "/findings/findings/0/chain/0",
             "/base",
             "/owed",
             "/paid",
@@ -250,71 +228,102 @@ fn a_record_of_64_levels_is_read_and_one_of_65_is_refused_for_its_depth() {
     assert_eq!(past_and_later, Err(RecordError::TooDeep));
 }
 
+/// Each field that is always present, by the place of its object in the example's line and its name, with the refusal of a record that lacks it.
+const PRESENT: [(&str, &str, RecordError); 24] = [
+    ("", "producer", field("producer", TEXT)),
+    ("", "commit", field("commit", TEXT)),
+    ("", "refuses", field("refuses", "`true` or `false`")),
+    ("", "rules", field("rules", PART)),
+    ("", "findings", field("findings", PART)),
+    ("/rules", "rules", field("rules", PART)),
+    ("/findings", "findings", field("findings", PART)),
+    ("/rules/rules/0", "id", field("rules.id", TEXT)),
+    ("/rules/rules/0", "mode", field("rules.mode", MODES)),
+    (
+        "/rules/rules/0",
+        "verdict",
+        field("rules.verdict", VERDICTS),
+    ),
+    ("/findings/findings/0", "code", field("findings.code", TEXT)),
+    (
+        "/findings/findings/0",
+        "mode",
+        field("findings.mode", MODES),
+    ),
+    (
+        "/findings/findings/0",
+        "verdict",
+        field("findings.verdict", FOUND),
+    ),
+    (
+        "/findings/findings/0",
+        "state",
+        field("findings.state", STATES),
+    ),
+    (
+        "/findings/findings/0",
+        "message",
+        field("findings.message", TEXT),
+    ),
+    (
+        "/findings/findings/0",
+        "span",
+        field("findings.span", "an object"),
+    ),
+    (
+        "/findings/findings/0/span",
+        "file",
+        field("findings.span.file", TEXT),
+    ),
+    (
+        "/findings/findings/0",
+        "chain",
+        field("findings.chain", "a list"),
+    ),
+    (
+        "/findings/findings/0/chain/0",
+        "file",
+        field("findings.chain.file", TEXT),
+    ),
+    (
+        "/findings/findings/0/chain/0",
+        "imports",
+        field("findings.chain.imports", TEXT),
+    ),
+    (
+        "/findings/findings/0/chain/0",
+        "edge",
+        field("findings.chain.edge", EDGES),
+    ),
+    (
+        "/findings/findings/0/chain/0",
+        "when",
+        field(
+            "findings.chain.when",
+            "`at import`, `later` or `for types only`",
+        ),
+    ),
+    (
+        "/findings/findings/0/chain/0",
+        "mechanism",
+        field("findings.chain.mechanism", TEXT),
+    ),
+    (
+        "/findings/findings/0",
+        "fingerprint",
+        field("findings.fingerprint", TEXTS),
+    ),
+];
+
 /// A field that is always present and is missing is refused by its path in the record.
 ///
 /// Scenario: the members are each field that the page's tables give as always present, at every level, each removed in turn from the example record by its place.
 ///
 /// Expected behavior:
-/// - each of the 21 records is refused for the missing field, named by its path, with what the reader expected there.
+/// - each of the 24 records is refused for the missing field, named by its path, with what the reader expected there.
 #[test]
 fn a_field_that_is_always_present_and_missing_is_refused_by_its_path() {
-    let fields = [
-        ("", "producer", field("producer", TEXT)),
-        ("", "commit", field("commit", TEXT)),
-        ("", "rules", field("rules", "a list")),
-        ("", "findings", field("findings", "a list")),
-        ("/rules/0", "id", field("rules.id", TEXT)),
-        ("/rules/0", "mode", field("rules.mode", MODES)),
-        ("/rules/0", "verdict", field("rules.verdict", VERDICTS)),
-        ("/findings/0", "code", field("findings.code", TEXT)),
-        ("/findings/0", "mode", field("findings.mode", MODES)),
-        ("/findings/0", "verdict", field("findings.verdict", FOUND)),
-        ("/findings/0", "state", field("findings.state", STATES)),
-        ("/findings/0", "message", field("findings.message", TEXT)),
-        ("/findings/0", "span", field("findings.span", "an object")),
-        (
-            "/findings/0/span",
-            "file",
-            field("findings.span.file", TEXT),
-        ),
-        ("/findings/0", "chain", field("findings.chain", "a list")),
-        (
-            "/findings/0/chain/0",
-            "file",
-            field("findings.chain.file", TEXT),
-        ),
-        (
-            "/findings/0/chain/0",
-            "imports",
-            field("findings.chain.imports", TEXT),
-        ),
-        (
-            "/findings/0/chain/0",
-            "edge",
-            field("findings.chain.edge", EDGES),
-        ),
-        (
-            "/findings/0/chain/0",
-            "when",
-            field(
-                "findings.chain.when",
-                "`at import`, `later` or `for types only`",
-            ),
-        ),
-        (
-            "/findings/0/chain/0",
-            "mechanism",
-            field("findings.chain.mechanism", TEXT),
-        ),
-        (
-            "/findings/0",
-            "fingerprint",
-            field("findings.fingerprint", TEXTS),
-        ),
-    ];
-
-    assert_eq!(fields.len(), 21);
-    for (place, key, refused) in fields {
+    for (place, key, refused) in PRESENT {
         let line = planted(|value| {
             value
                 .pointer_mut(place)
@@ -329,67 +338,73 @@ fn a_field_that_is_always_present_and_missing_is_refused_by_its_path() {
 
 /// A value outside those that the page lists for a field is refused.
 ///
-/// Scenario: the example record is read with one value planted at a time: a rule's mode `loud` and verdict `maybe`, a finding's verdict `kept` and `not_judged`, its state `old`, its hop's edge `eager`, its span's line `0` and `-1`, an empty message, a fingerprint that holds a number, and one that holds an empty name.
+/// Scenario: the example record is read with one value planted at a time: a rule's mode `loud` and verdict `maybe`, a finding's verdict `kept` and `not_judged`, its state `old`, its hop's edge `eager`, its hop's line and its span's each `0`, `-1`, `null` and the text `3`, `refuses` a text, an empty message, a fingerprint that holds a number, and one that holds an empty name.
 ///
 /// Expected behavior:
-/// - each of the eleven is refused at its field, with the values that the page lists there or the form it gives.
+/// - each of the eighteen is refused at its own field, with the values that the page lists there or the form it gives: a line that no edge keeps is absent, and none of the four is read as an absent one.
 #[test]
 fn a_value_outside_those_that_the_page_lists_for_a_field_is_refused() {
+    let chain = ["/findings/findings/0/chain/0/line", "findings.chain.line"];
+    let span = ["/findings/findings/0/span/line", "findings.span.line"];
+    let lines = [chain, span].into_iter().flat_map(|[place, at]| {
+        let wrong = [json!(0), json!(-1), Value::Null, json!("3")];
+        wrong.map(|given| (place, given, field(at, LINE)))
+    });
     let values = [
-        ("/rules/0/mode", json!("loud"), field("rules.mode", MODES)),
         (
-            "/rules/0/verdict",
+            "/refuses",
+            json!("yes"),
+            field("refuses", "`true` or `false`"),
+        ),
+        (
+            "/rules/rules/0/mode",
+            json!("loud"),
+            field("rules.mode", MODES),
+        ),
+        (
+            "/rules/rules/0/verdict",
             json!("maybe"),
             field("rules.verdict", VERDICTS),
         ),
         (
-            "/findings/0/verdict",
+            "/findings/findings/0/verdict",
             json!("kept"),
             field("findings.verdict", FOUND),
         ),
         (
-            "/findings/0/verdict",
+            "/findings/findings/0/verdict",
             json!("not_judged"),
             field("findings.verdict", FOUND),
         ),
         (
-            "/findings/0/state",
+            "/findings/findings/0/state",
             json!("old"),
             field("findings.state", STATES),
         ),
         (
-            "/findings/0/chain/0/edge",
+            "/findings/findings/0/chain/0/edge",
             json!("eager"),
             field("findings.chain.edge", EDGES),
         ),
         (
-            "/findings/0/span/line",
-            json!(0),
-            field("findings.span.line", LINE),
-        ),
-        (
-            "/findings/0/span/line",
-            json!(-1),
-            field("findings.span.line", LINE),
-        ),
-        (
-            "/findings/0/message",
+            "/findings/findings/0/message",
             json!(""),
             field("findings.message", TEXT),
         ),
         (
-            "/findings/0/fingerprint",
+            "/findings/findings/0/fingerprint",
             json!(["billing/ledger", 7]),
             field("findings.fingerprint", TEXTS),
         ),
         (
-            "/findings/0/fingerprint",
+            "/findings/findings/0/fingerprint",
             json!(["billing/ledger", ""]),
             field("findings.fingerprint", TEXTS),
         ),
     ];
 
-    assert_eq!(values.len(), 11);
+    let values: Vec<_> = values.into_iter().chain(lines).collect();
+    assert_eq!(values.len(), 18);
     for (place, given, refused) in values {
         let line = planted(|value| *value.pointer_mut(place).unwrap() = given.clone());
         assert_eq!(Record::read(&line), Err(refused), "{place} = {given}");
@@ -407,14 +422,18 @@ fn a_value_outside_those_that_the_page_lists_for_a_field_is_refused() {
 fn two_orders_of_the_same_rules_and_findings_are_read_as_one_record() {
     let grown = |reversed: bool| {
         planted(|value| {
-            let mut second = value["findings"][0].clone();
+            let mut second = value["findings"]["findings"][0].clone();
             second["verdict"] = json!("possibly_broken");
             second["fingerprint"] = json!(["billing/ledger", "billing/audit.py"]);
-            value["findings"].as_array_mut().unwrap().push(second);
-            value["rules"][0]["new"]["possible"] = json!(1);
+            let found = &mut value["findings"];
+            found["findings"].as_array_mut().unwrap().push(second);
+            found["count"] = json!(2);
+            found["total"] = json!(2);
+            value["rules"]["rules"][0]["new"]["possible"] = json!(1);
             if reversed {
-                value["findings"].as_array_mut().unwrap().reverse();
-                value["rules"].as_array_mut().unwrap().reverse();
+                for part in ["rules", "findings"] {
+                    value[part][part].as_array_mut().unwrap().reverse();
+                }
             }
         })
     };
@@ -423,10 +442,12 @@ fn two_orders_of_the_same_rules_and_findings_are_read_as_one_record() {
 
     let given = given.unwrap();
     assert_eq!(Ok(given.clone()), reversed);
-    let ids: Vec<&str> = given.rules.iter().map(|rule| rule.id.as_str()).collect();
+    let rules = given.rules.items().iter();
+    let ids: Vec<&str> = rules.map(|rule| rule.id.as_str()).collect();
     assert_eq!(ids, ["billing/ledger-stays-pure", "billing/no-cycles"]);
     let fingerprints: Vec<(&str, Verdict)> = given
         .findings
+        .items()
         .iter()
         .map(|finding| (finding.fingerprint[1].as_str(), finding.verdict))
         .collect();

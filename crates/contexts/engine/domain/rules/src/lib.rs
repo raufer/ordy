@@ -42,6 +42,11 @@
 //! its [`State`], and with its cause where it is new, and each breach of
 //! the base that the head pays.
 //!
+//! [`Changes`] is what a check reads: a rule set judged on a head and on
+//! each graph of its base, each rule's breaches counted in its
+//! [`Standing`], the new ones that stand for the others its
+//! [`leads`](Changes::leads), and none [`Built`] but those asked for.
+//!
 //! # Examples
 //!
 //! ```
@@ -84,6 +89,7 @@
 //! ```
 
 mod breach;
+mod change;
 mod compare;
 mod declared;
 mod defaults;
@@ -95,12 +101,13 @@ mod undecided;
 mod verdict;
 
 pub use breach::{Breach, Forbidden, Identity, Member, Proof};
+pub use change::{Built, Changes, Counted, Handle, Standing};
 pub use compare::{Compared, State, Stated, compare};
 pub use declared::{Declared, Unmatched, declared};
 pub use defaults::{
     AT_AN_IGNORED_PATH, DefaultRule, NO_CYCLE_AT_IMPORT, NO_MISSING_IMPORT, defaults,
 };
-pub use finding::{Finding, Mode, Span, findings};
+pub use finding::{Finding, Mode, Span, finding, findings};
 pub use judge::{OnUnits, judge, judge_all, judge_all_without, on_units};
 pub use rule::{Forbids, Form, Grain, Misplaced, Named, Rule, Subject, Universe};
 pub use sign::{Holds, holds};

@@ -130,10 +130,17 @@ fn objects<'a>(
     let Some(Value::Array(items)) = fields.get(key) else {
         return Err(refuse(field, "a list"));
     };
-    items
-        .iter()
-        .map(|item| item.as_object().ok_or(refuse(field, "a list of objects")))
-        .collect()
+    items.iter().map(|item| object(item, field)).collect()
+}
+
+/// Returns the object that `item` is, one of the list at `field`.
+fn object<'a>(item: &'a Value, field: &'static str) -> Result<&'a Map<String, Value>, RecordError> {
+    item.as_object().ok_or(refuse(field, "a list of objects"))
+}
+
+/// Returns the part at `key` of `fields`, or JSON's null where there is none, which no part is.
+fn part<'a>(fields: &'a Map<String, Value>, key: &str) -> &'a Value {
+    fields.get(key).unwrap_or(&Value::Null)
 }
 
 /// Returns the value of a set that `named` reads from the text at `key` of `fields`.
@@ -286,10 +293,10 @@ impl Record {
     /// record whose `format_version` is not [`RECORD_VERSION`] in its plain
     /// spelling before it reads any other field, refuses a value outside those that the page
     /// lists for a field, and refuses a record that does not hold together
-    /// as section 6 of `docs/spec/record.md` says. The version is read in its
+    /// as section 6 of `docs/spec/record.md` says, of what it names and of what it counts. The version is read in its
     /// plain spelling alone, so `0` is version 0, and `0.0`, `-0` and the
     /// text `"0"` are not. The rules
-    /// are returned in the order of their ids, and the findings in the order
+    /// named are returned in the order of their ids, and the findings in the order
     /// of their codes and then their fingerprints, whatever order the record
     /// gave them in.
     ///
@@ -319,13 +326,21 @@ impl Record {
         };
         let base = fields.get("base").map(base).transpose()?;
         let configuration = fields.get("configuration").map(configuration).transpose()?;
+        let refuses = fields
+            .get("refuses")
+            .and_then(Value::as_bool)
+            .ok_or(refuse("refuses", "`true` or `false`"))?;
+        let rules = shown(part(&fields, "rules"), "rules", "rules", |item| {
+            object(item, "rules").and_then(rule)
+        })?;
+        let findings = shown(part(&fields, "findings"), "findings", "findings", |item| {
+            object(item, "findings").and_then(finding)
+        })?;
         let owed = fields
             .get("owed")
             .map(|part| {
                 shown(part, "findings", "owed", |item| {
-                    item.as_object()
-                        .ok_or(refuse("owed", "a list of objects"))
-                        .and_then(finding)
+                    object(item, "owed").and_then(finding)
                 })
             })
             .transpose()?;
@@ -334,26 +349,15 @@ impl Record {
             .map(|part| shown(part, "paid", "paid", paid))
             .transpose()?;
         let profile = fields.get("profile").map(lines).transpose()?;
-        let mut rules = objects(&fields, "rules", "rules")?
-            .into_iter()
-            .map(rule)
-            .collect::<Result<Vec<_>, _>>()?;
-        let mut findings = objects(&fields, "findings", "findings")?
-            .into_iter()
-            .map(finding)
-            .collect::<Result<Vec<_>, _>>()?;
-        rules.sort_by(|one, other| one.id.cmp(&other.id));
-        findings.sort_by(|one, other| {
-            (&one.code, &one.fingerprint).cmp(&(&other.code, &other.fingerprint))
-        });
         let record = Self {
             producer,
             commit,
             working,
+            refuses,
             base,
             configuration,
-            rules,
-            findings,
+            rules: rules.ordered(|rule| rule.id.clone()),
+            findings: findings.ordered(|found| (found.code.clone(), found.fingerprint.clone())),
             owed,
             paid,
             profile,

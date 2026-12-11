@@ -65,7 +65,7 @@ refused: a held rule has a new certain breach, or was not judged
 
 /// A new possible breach is rendered with its verdict, its chain and its fix, and the check passes: only a certain one, or a rule not judged, refuses the change (5.1 of `docs/spec/check.md`).
 ///
-/// Scenario: the page's example result, its one new breach made possible, the second hop of its chain possible, and the cycle rule possibly broken with one new possible breach and no certain one, is rendered with no argument.
+/// Scenario: the page's example result, its one new breach made possible, the second hop of its chain possible, and the cycle rule possibly broken with one new possible breach and no certain one, and the record saying that the run refuses nothing, is rendered with no argument.
 ///
 /// Expected behavior:
 /// - the breach stands as `POSSIBLY BROKEN`, with its message, its possible hop marked and its fix;
@@ -74,10 +74,11 @@ refused: a held rule has a new certain breach, or was not judged
 #[test]
 fn a_new_possible_breach_is_rendered_whole_and_the_check_passes() {
     let mut result = example();
-    result["rules"][0]["verdict"] = json!("possibly_broken");
-    result["rules"][0]["new"] = json!({ "certain": 0, "possible": 1 });
-    result["findings"][0]["verdict"] = json!("possibly_broken");
-    result["findings"][0]["chain"][1]["edge"] = json!("possible");
+    result["refuses"] = json!(false);
+    result["rules"]["rules"][0]["verdict"] = json!("possibly_broken");
+    result["rules"]["rules"][0]["new"] = json!({ "certain": 0, "possible": 1 });
+    result["findings"]["findings"][0]["verdict"] = json!("possibly_broken");
+    result["findings"]["findings"][0]["chain"][1]["edge"] = json!("possible");
     let outcome = Outcome::Result {
         args: Map::new(),
         result,
@@ -110,7 +111,7 @@ POSSIBLY BROKEN ordy/no-cycle-at-import: shop/vouchers.py and shop/wallet.py now
 #[test]
 fn a_hop_that_keeps_no_line_is_rendered_by_its_file_alone() {
     let mut result = example();
-    let finding = &mut result["findings"][0];
+    let finding = &mut result["findings"]["findings"][0];
     finding["span"].as_object_mut().unwrap().remove("line");
     finding["chain"][0].as_object_mut().unwrap().remove("line");
     finding["chain"][0]["mechanism"] = json!("conftest");
@@ -137,7 +138,7 @@ const FIX: &str = "Commit the file that the name names, which the repository's i
 
 /// A new possible breach of a missing name at an ignored path is rendered with the path and the rule that ignores it, before its fix, and the check passes.
 ///
-/// Scenario: the page's example result, its one new breach made a possible breach of `ordy/no-missing-import` by `shop/__init__.py`'s one possible hop into `missing:shop.version`, whose file would stand at `shop/version.py`, which line 1 of `shop/.gitignore` ignores, with the program's fix for such a breach, is rendered with no argument.
+/// Scenario: the page's example result, its one new breach made a possible breach of `ordy/no-missing-import` by `shop/__init__.py`'s one possible hop into `missing:shop.version`, whose file would stand at `shop/version.py`, which line 1 of `shop/.gitignore` ignores, with the program's fix for such a breach, and the record saying that the run refuses nothing, is rendered with no argument.
 ///
 /// Expected behavior:
 /// - the breach stands as `POSSIBLY BROKEN`, its hop possible, then `ignored: shop/version.py by shop/.gitignore:1`, then its fix;
@@ -145,11 +146,12 @@ const FIX: &str = "Commit the file that the name names, which the repository's i
 #[test]
 fn a_possible_breach_at_an_ignored_path_names_the_path_and_the_rule() {
     let mut result = example();
-    result["rules"][0]["verdict"] = json!("kept");
-    result["rules"][0]["new"] = json!({ "certain": 0, "possible": 0 });
-    result["rules"][1]["verdict"] = json!("possibly_broken");
-    result["rules"][1]["new"] = json!({ "certain": 0, "possible": 1 });
-    let finding = &mut result["findings"][0];
+    result["refuses"] = json!(false);
+    result["rules"]["rules"][0]["verdict"] = json!("kept");
+    result["rules"]["rules"][0]["new"] = json!({ "certain": 0, "possible": 0 });
+    result["rules"]["rules"][1]["verdict"] = json!("possibly_broken");
+    result["rules"]["rules"][1]["new"] = json!({ "certain": 0, "possible": 1 });
+    let finding = &mut result["findings"]["findings"][0];
     finding["code"] = json!("ordy/no-missing-import");
     finding["verdict"] = json!("possibly_broken");
     finding["message"] =
@@ -183,4 +185,56 @@ POSSIBLY BROKEN ordy/no-missing-import: shop/__init__.py imports shop.version, w
     );
     assert!(rendered.contains(&expected), "{rendered}");
     assert!(rendered.ends_with("passed\n"), "{rendered}");
+}
+
+/// The new breaches that a record counts and does not name are told in one line, how many and of which rules, after those that it names.
+///
+/// Scenario: the page's example result, whose one new breach is named, is rendered with its cycle rule counting 7140 new breaches; then with its missing rule counting 2 too, none named; and then with its rules counted 25, of which it names two, and 10 new breaches of the others.
+///
+/// Expected behavior:
+/// - the first says, after the breach's fix and before the rules' counts, that there are 7139 more, of the cycle rule;
+/// - the second says 7141, with each rule's own;
+/// - the third says 7151, the last 10 of rules not named;
+/// - the result with every breach named, as the page gives it, says nothing of more.
+#[test]
+fn the_breaches_that_a_record_does_not_name_are_told_by_how_many_and_of_which_rules() {
+    let rendered = |cycles: u64, missing: u64, others: u64| {
+        let mut result = example();
+        let rules = &mut result["rules"];
+        rules["rules"][0]["new"] = json!({ "certain": cycles, "possible": 0 });
+        if missing > 0 {
+            rules["rules"][1]["verdict"] = json!("broken");
+            rules["rules"][1]["new"] = json!({ "certain": missing, "possible": 0 });
+        }
+        if others > 0 {
+            rules["total"] = json!(25);
+            rules["truncated"] = json!(true);
+        }
+        let total = cycles + missing + others;
+        result["findings"]["total"] = json!(total);
+        result["findings"]["truncated"] = json!(total > 1);
+        let args = Map::new();
+        let outcome = Outcome::Result { args, result };
+        render(&Output::new("ordy check", outcome, Vec::new()))
+    };
+
+    let (one, two, more) = (
+        rendered(7140, 0, 0),
+        rendered(7140, 2, 0),
+        rendered(7140, 2, 10),
+    );
+
+    let between = "or import it where it is used.
+and 7139 more new breaches, counted and not named: 7139 of ordy/no-cycle-at-import
+  ordy/no-cycle-at-import: 7140 new, 0 owed, 0 paid
+";
+    assert!(one.contains(between), "{one}");
+    let each = "7139 of ordy/no-cycle-at-import, 2 of ordy/no-missing-import";
+    let both = format!("and 7141 more new breaches, counted and not named: {each}\n");
+    assert!(two.contains(&both), "{two}");
+    let rest = format!(
+        "and 7151 more new breaches, counted and not named: {each}, 10 of rules not named here\n"
+    );
+    assert!(more.contains(&rest), "{more}");
+    assert!(!rendered(1, 0, 0).contains("counted and not named"));
 }

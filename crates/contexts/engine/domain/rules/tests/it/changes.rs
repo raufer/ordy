@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What a check reads of a change, each rule's breaches counted and a breach built only where it is asked for, held equal to the whole comparison of the head with each graph of its base, which lists and builds every breach and which the laws hold to the reference model (section 7 of `docs/spec/rules.md`, 7.13 for several graphs).
+
+use std::collections::BTreeMap;
+
+use graph::{Alignment, Base, Certainty, Graph, Head, Hop, Unbound};
+use model::laws::{self, Case, Mix, Outcome, Random, check};
+use ordy_rules::{
+    Breach, Built, Changes, Counted, Handle, Identity, Judgment, Rule, Standing, State, compare,
+    defaults, judge_all,
+};
+
+use crate::components::{acyclic, tangled};
+use crate::engine::{frozen, rule};
+
+/// A breach of the head with its cause.
+type Caused = (Breach<Head>, Vec<Hop<Head>>);
+
+/// What the whole comparison of one rule says: its standing, each new
+/// breach and each owed one with its cause, and the identity of each paid
+/// one, each in the order of their fingerprints.
+struct Whole {
+    /// The standing.
+    standing: Standing,
+    /// The new breaches.
+    new: Vec<Caused>,
+    /// The owed breaches.
+    owed: Vec<Caused>,
+    /// The paid breaches.
+    paid: Vec<Identity>,
+}
+
+/// What one graph of the base says of a breach: its state, and its cause.
+type Against = (State, Vec<Hop<Head>>);
+
+/// Returns how many of `breaches` are of each certainty.
+fn counted(breaches: impl Iterator<Item = Certainty>) -> Counted {
+    let mut counted = Counted::default();
+    for certainty in breaches {
+        match certainty {
+            Certainty::Certain => counted.certain += 1,
+            Certainty::Possible => counted.possible += 1,
+        }
+    }
+    counted
+}
+
+/// Returns what comparing `head` with the base of each of `aligned`, every
+/// breach listed and built, says of `rule`: a breach is owed where some
+/// graph of the base owes it, the cause of a new one is each hop that is
+/// in its cause against every one, and a paid one is certain where some
+/// graph holds it as certain (7.13).
+fn whole(
+    head: &Graph<'_, Head>,
+    aligned: &[Alignment<'_, '_>],
+    rule: &Rule,
+) -> Result<Whole, Unbound> {
+    let asked = std::slice::from_ref(rule);
+    let on_head = judge_all(head, asked);
+    let on_bases: Vec<Vec<Result<Judgment<Base>, Unbound>>> = aligned
+        .iter()
+        .map(|aligned| judge_all(&aligned.base(), asked))
+        .collect();
+    let mut states: BTreeMap<Identity, Vec<Against>> = BTreeMap::new();
+    let mut paid: BTreeMap<Identity, Certainty> = BTreeMap::new();
+    for (aligned, on_base) in aligned.iter().zip(&on_bases) {
+        for compared in compare(aligned, asked, on_base, &on_head) {
+            let compared = compared?;
+            for stated in compared.head {
+                let of = states.entry(stated.breach.identity.clone()).or_default();
+                of.push((stated.state, stated.cause));
+            }
+            for breach in compared.paid {
+                let entry = paid.entry(breach.identity.clone());
+                let certainty = entry.or_insert(breach.certainty);
+                *certainty = (*certainty).min(breach.certainty);
+            }
+        }
+    }
+    let [Ok(judgment)] = on_head.as_slice() else {
+        return Err(Unbound);
+    };
+    let mut breaches: Vec<&Breach<Head>> = judgment.breaches.iter().collect();
+    breaches.sort_by_key(|breach| breach.identity.fingerprint());
+    let (mut new, mut owed) = (Vec::new(), Vec::new());
+    for breach in breaches {
+        let against = states.remove(&breach.identity).unwrap_or_default();
+        if against.iter().any(|(state, _)| *state == State::Owed) {
+            owed.push((breach.clone(), Vec::new()));
+            continue;
+        }
+        let mut causes = against.into_iter().map(|(_, cause)| cause);
+        let first = causes.next().unwrap_or_default();
+        let others: Vec<Vec<Hop<Head>>> = causes.collect();
+        let in_each = |hop: &Hop<Head>| others.iter().all(|cause| cause.contains(hop));
+        new.push((breach.clone(), first.into_iter().filter(in_each).collect()));
+    }
+    let standing = Standing {
+        verdict: judgment.verdict,
+        new: counted(new.iter().map(|(breach, _)| breach.certainty)),
+        owed: counted(owed.iter().map(|(breach, _)| breach.certainty)),
+        paid: counted(paid.values().copied()),
+    };
+    let mut paid: Vec<Identity> = paid.into_keys().collect();
+    paid.sort_by(|one, other| one.fingerprint().cmp(&other.fingerprint()));
+    Ok(Whole {
+        standing,
+        new,
+        owed,
+        paid,
+    })
+}
+
+/// Returns the breaches of `new` that stand for the others, as the page of
+/// `Changes::leads` says: each one route of whose proof is one import of
+/// its cause, or, where none is, the first, the certain ones before the
+/// possible.
+fn leading(new: &[Caused]) -> Vec<Caused> {
+    let direct = |(breach, cause): &&Caused| {
+        let alone = |hops: &[Hop<Head>]| matches!(hops, [hop] if cause.contains(hop));
+        match &breach.proof {
+            ordy_rules::Proof::Chain(chain) => alone(&chain.hops),
+            ordy_rules::Proof::Hop(hop) => cause.contains(hop),
+            ordy_rules::Proof::Cycle { there, back } => alone(&there.hops) || alone(&back.hops),
+        }
+    };
+    let mut ordered: Vec<_> = new.iter().collect();
+    ordered.sort_by_key(|(breach, _)| breach.certainty);
+    let leads: Vec<_> = ordered.iter().copied().filter(direct).cloned().collect();
+    if leads.is_empty() {
+        ordered.first().copied().cloned().into_iter().collect()
+    } else {
+        leads
+    }
+}
+
+/// Returns each of `built` as its breach and its cause.
+fn pairs(built: Vec<Built>) -> Vec<Caused> {
+    let pairs = built.into_iter().map(|built| (built.breach, built.cause));
+    pairs.collect()
+}
+
+/// Returns what differs between `changes` at the place `at` and `whole`;
+/// none where they say the same.
+fn differs(changes: &Changes<'_>, at: usize, whole: &Whole) -> Option<String> {
+    let every = usize::MAX;
+    if changes.standing(at) != Some(whole.standing) {
+        return Some(format!(
+            "the standing {:?} is not {:?}",
+            changes.standing(at),
+            whole.standing
+        ));
+    }
+    let owed = pairs(changes.built(&changes.owed(at, every)));
+    if owed != whole.owed {
+        return Some(format!("owed {owed:?} is not {:?}", whole.owed));
+    }
+    let paid = changes.paid(at, every);
+    if paid != whole.paid {
+        return Some(format!("paid {paid:?} is not {:?}", whole.paid));
+    }
+    let two = pairs(changes.built(&changes.owed(at, 2)));
+    let first = changes.paid(at, 1);
+    if !two.iter().eq(whole.owed.iter().take(2)) || !first.iter().eq(whole.paid.iter().take(1)) {
+        return Some("the first owed ones, or the first paid one, are others".to_owned());
+    }
+    let leads = changes.leads(at);
+    let new = leads.iter().all(|lead: &Handle| lead.state == State::New);
+    let (built, leading) = (pairs(changes.built(leads)), leading(&whole.new));
+    (built != leading || !new).then(|| format!("the leads {built:?} are not {leading:?}"))
+}
+
+/// Each rule's breaches counted are those that the whole comparison lists, and each breach built of them is the one that it builds, with its proof and its cause, against one graph of the base and against two, across moves and not.
+///
+/// Scenario: over the seeds 0 to 1499, a base is drawn by `laws::graph`, or, once in three, by `tangled`, with large components; once in two it has a second graph, changed from the first; the head is changed from the first, and once in two its files moved. The rules are one that `laws::rule` draws and the engine judges, an acyclic rule of `acyclic` and the two default rules, judged together.
+///
+/// Expected behavior:
+/// - a rule is judged on no graph exactly where the whole comparison judges it on none;
+/// - each rule's standing, its owed breaches in their order, the first two of them alone, its paid ones, the first of them alone, and the new ones that stand for the others are those of the whole comparison;
+/// - the property holds on enough cases able to fail, those whose rules have two breaches or more.
+#[test]
+fn what_is_counted_and_built_of_a_change_is_what_the_whole_comparison_lists() {
+    let outcome = check(0..1500, |random: &mut Random| {
+        let base = if random.one_in(3) {
+            tangled(random).map_err(|malformed| format!("{malformed:?}"))?
+        } else {
+            laws::graph(random, Mix::Mixed)
+        };
+        let mut bases = vec![base.clone()];
+        if random.one_in(2) {
+            bases.push(laws::changed(random, &base));
+        }
+        let head = laws::changed(random, &base);
+        let drawn = laws::rule(random, &head);
+        let cycles = acyclic(random, &head);
+        let (head, moves) = if random.one_in(2) {
+            laws::moved(random, &head)
+        } else {
+            (head, model::rules::Moves::default())
+        };
+        let mut rules: Vec<Rule> = defaults().into_iter().map(|default| default.rule).collect();
+        rules.extend([&drawn, &cycles].into_iter().filter_map(rule));
+        let frozen_bases: Vec<_> = bases.iter().map(frozen).collect();
+        let frozen_head = frozen(&head);
+        let head: Graph<'_, Head> = Graph::of(&frozen_head);
+        let aligned: Vec<Alignment<'_, '_>> = frozen_bases
+            .iter()
+            .map(|base| Alignment::of(Graph::of(base), head).moved(moves.each()))
+            .collect();
+
+        let changes = Changes::of(&head, &aligned, &rules);
+
+        let (mut met, mut could_fail) = (false, false);
+        for (at, rule) in rules.iter().enumerate() {
+            let Ok(whole) = whole(&head, &aligned, rule) else {
+                if changes.standing(at).is_some() {
+                    return Err(format!("{rule:?} is judged"));
+                }
+                continue;
+            };
+            if let Some(differs) = differs(&changes, at, &whole) {
+                return Err(format!("{differs}: {rule:?} on {bases:?}, {moves:?}"));
+            }
+            let breaches = whole.new.len() + whole.owed.len() + whole.paid.len();
+            met |= breaches > 0;
+            could_fail |= breaches > 1;
+        }
+        Ok(Case { met, could_fail })
+    });
+
+    assert!(matches!(outcome, Outcome::Held { .. }), "{outcome:?}");
+}

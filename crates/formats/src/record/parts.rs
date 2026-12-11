@@ -11,7 +11,7 @@ use crate::{
 };
 
 /// What a bounded part of a record must hold, said once for each.
-const SHOWN_PART: &str = "`count`, how many items it names, the lesser of `total` and 20; `total`, how many there are; `truncated`, whether `total` is more than `count`; and the items";
+const SHOWN_PART: &str = "`count`, how many items it names; `total`, how many there are, never fewer; `truncated`, whether `total` is more than `count`; and the items";
 
 /// What the head's profile in a few lines must hold.
 const LINES: &str = "the head's profile in a few lines: `files`, `roots.used`, `imports.missing`, `cycles`, and `unread`'s `not_admitted`, `capped` and `left_out.environments`, each as a profile holds it";

@@ -16,28 +16,28 @@ fn unheld(statement: &'static str, name: &str) -> RecordError {
 /// Returns every finding that `record` names: those of `findings`, then those of `owed`.
 fn named(record: &Record) -> impl Iterator<Item = &Finding> {
     let owed = record.owed.iter().flat_map(Shown::items);
-    record.findings.iter().chain(owed)
+    record.findings.items().iter().chain(owed)
 }
 
-/// Returns whether `rule`'s verdict fits the findings that `record` names of it, and, where `owed` names fewer than it counts, its counts (6.3).
+/// Returns whether `rule`'s verdict fits its breaches (6.3): the findings that `record` names of it; where `findings` or `owed` names fewer than it counts, the rule's counts too; and where it has no counts then, any verdict that those findings do not refute.
 fn fits(record: &Record, rule: &RuleRecord) -> bool {
-    let mut found = named(record).filter(|finding| finding.code == rule.id);
-    let cut = record.owed.as_ref().is_some_and(crate::Shown::truncated);
+    let found = |verdict: Verdict| {
+        named(record).any(|finding| finding.code == rule.id && finding.verdict == verdict)
+    };
     let counted = |pick: fn(Split) -> u64| {
         rule.counts
-            .is_some_and(|counts| pick(counts.new) + pick(counts.owed) > 0)
+            .is_some_and(|counts| pick(counts.new) > 0 || pick(counts.owed) > 0)
     };
+    let cut = record.findings.truncated() || record.owed.as_ref().is_some_and(Shown::truncated);
+    let unnamed = |pick: fn(Split) -> u64| cut && (rule.counts.is_none() || counted(pick));
+    let certain = found(Verdict::Broken);
+    let possible = found(Verdict::PossiblyBroken);
     match rule.verdict {
-        Verdict::Kept | Verdict::NotJudged => found.next().is_none() && !counted(Split::total),
-        Verdict::Broken => {
-            found.any(|finding| finding.verdict == Verdict::Broken)
-                || (cut && counted(|split| split.certain))
-        }
+        Verdict::Kept | Verdict::NotJudged => !certain && !possible && !counted(Split::total),
+        Verdict::Broken => certain || unnamed(|split| split.certain),
         Verdict::PossiblyBroken => {
-            let mut found = found.peekable();
-            let any = found.peek().is_some() || (cut && counted(|split| split.possible));
-            any && found.all(|finding| finding.verdict != Verdict::Broken)
-                && !counted(|split| split.certain)
+            let surely = certain || counted(|split| split.certain);
+            !surely && (possible || unnamed(|split| split.possible))
         }
     }
 }
@@ -54,58 +54,63 @@ fn split_of<'f>(findings: impl Iterator<Item = &'f Finding>, code: &str, state: 
     split
 }
 
-/// Returns whether the rules' counts add up to what `record` names (6.7): each rule's new breaches are its new findings, its owed ones at least those that `owed` names and exactly those where `owed` names every one, and `owed` and `paid` count the rules' owed and paid breaches together.
+/// Returns whether a rule's breaches of one standing, `counted`, fit those that the part `shown` names of it, `named`: as many of each certainty where the part names every one, and no fewer where it does not (6.7).
+fn counts_fit<T>(named: Split, counted: Split, shown: &Shown<T>) -> bool {
+    if shown.truncated() {
+        named.certain <= counted.certain && named.possible <= counted.possible
+    } else {
+        named == counted
+    }
+}
+
+/// Returns whether the rules' counts add up to what `record` names and counts (6.7): each rule's new and owed breaches fit those that `findings` and `owed` name of it, and the totals of `findings`, `owed` and `paid` are the rules' new, owed and paid breaches together, or more where `rules` names fewer rules than there are.
 fn adds_up(record: &Record) -> Result<(), RecordError> {
-    let owed: Vec<&Finding> = record.owed.iter().flat_map(Shown::items).collect();
-    let (mut all_owed, mut all_paid) = (0_u64, 0_u64);
-    for rule in &record.rules {
+    let (Some(owed), Some(paid)) = (&record.owed, &record.paid) else {
+        return Ok(());
+    };
+    let mut all = [0_u64; 3];
+    for rule in record.rules.items() {
         let Some(counts) = rule.counts else {
             continue;
         };
-        let new = split_of(record.findings.iter(), &rule.id, State::New);
-        let named = split_of(owed.iter().copied(), &rule.id, State::Owed);
-        let cut = record.owed.as_ref().is_some_and(crate::Shown::truncated);
-        let owed_fits = if cut {
-            named.certain <= counts.owed.certain && named.possible <= counts.owed.possible
-        } else {
-            named == counts.owed
-        };
-        if new != counts.new || !owed_fits {
+        let new = split_of(record.findings.items().iter(), &rule.id, State::New);
+        let held = split_of(owed.items().iter(), &rule.id, State::Owed);
+        if !counts_fit(new, counts.new, &record.findings) || !counts_fit(held, counts.owed, owed) {
             return Err(unheld("6.7", &rule.id));
         }
-        all_owed = all_owed.saturating_add(counts.owed.total());
-        all_paid = all_paid.saturating_add(counts.paid.total());
+        for (all, counted) in all.iter_mut().zip([counts.new, counts.owed, counts.paid]) {
+            *all = all.saturating_add(counted.total());
+        }
     }
-    let totals = (
-        record.owed.as_ref().map(crate::Shown::total),
-        record.paid.as_ref().map(crate::Shown::total),
-    );
-    match totals {
-        (Some(owed), _) if owed != all_owed => Err(unheld("6.7", "owed")),
-        (_, Some(paid)) if paid != all_paid => Err(unheld("6.7", "paid")),
-        (Some(_) | None, Some(_) | None) => Ok(()),
+    let totals = [
+        ("findings", record.findings.total()),
+        ("owed", owed.total()),
+        ("paid", paid.total()),
+    ];
+    let more = record.rules.truncated();
+    for ((part, total), all) in totals.into_iter().zip(all) {
+        if total != all && !(more && total > all) {
+            return Err(unheld("6.7", part));
+        }
     }
+    Ok(())
 }
 
 /// Returns whether `record` holds each statement of section 6 of the page, or the refusal of the first that it does not, at the first name that shows it.
 pub(super) fn held(record: &Record) -> Result<(), RecordError> {
     let mut ids = BTreeSet::new();
-    if let Some(twice) = record
-        .rules
-        .iter()
-        .find(|rule| !ids.insert(rule.id.as_str()))
-    {
+    let rules = record.rules.items();
+    if let Some(twice) = rules.iter().find(|rule| !ids.insert(rule.id.as_str())) {
         return Err(unheld("6.1", &twice.id));
     }
     for finding in named(record) {
-        let Some(rule) = record.rules.iter().find(|rule| rule.id == finding.code) else {
-            return Err(unheld("6.2", &finding.code));
-        };
-        if rule.mode != finding.mode {
+        let rule = rules.iter().find(|rule| rule.id == finding.code);
+        let unnamed = finding.state == State::Owed && record.rules.truncated();
+        if rule.map_or(!unnamed, |rule| rule.mode != finding.mode) {
             return Err(unheld("6.2", &finding.code));
         }
     }
-    if let Some(rule) = record.rules.iter().find(|rule| !fits(record, rule)) {
+    if let Some(rule) = rules.iter().find(|rule| !fits(record, rule)) {
         return Err(unheld("6.3", &rule.id));
     }
     let mut breaches = BTreeSet::new();
@@ -117,16 +122,14 @@ pub(super) fn held(record: &Record) -> Result<(), RecordError> {
     let based = record.base.is_some();
     if let Some(owed) = record
         .findings
+        .items()
         .iter()
         .find(|finding| finding.state == State::Owed)
     {
         return Err(unheld("6.5", &owed.code));
     }
     let parts = [record.owed.is_some(), record.paid.is_some()];
-    let counted = record
-        .rules
-        .iter()
-        .find(|rule| rule.counts.is_some() != based);
+    let counted = rules.iter().find(|rule| rule.counts.is_some() != based);
     if parts != [based, based] || counted.is_some() {
         let name = counted.map_or("base", |rule| rule.id.as_str());
         return Err(unheld("6.5", name));
@@ -139,7 +142,7 @@ pub(super) fn held(record: &Record) -> Result<(), RecordError> {
     {
         return Err(unheld("6.5", &owed.code));
     }
-    for finding in &record.findings {
+    for finding in record.findings.items() {
         let places = finding.cause.as_deref().unwrap_or_default();
         let rising = places.windows(2).all(|pair| pair.first() < pair.last());
         let within = places
@@ -151,8 +154,7 @@ pub(super) fn held(record: &Record) -> Result<(), RecordError> {
         }
     }
     adds_up(record)?;
-    if let Some(rule) = record
-        .rules
+    if let Some(rule) = rules
         .iter()
         .find(|rule| rule.refused.is_some() && rule.verdict != Verdict::NotJudged)
     {

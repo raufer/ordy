@@ -41,7 +41,7 @@ result:
           $schema: https://json-schema.org/draft/2020-12/schema
           $id: record.v0
           title: Record
-          description: What a run judged and what it found: its rules, each with its verdict, and its findings; for a check, its base, the configuration read, the owed and paid breaches bounded and the head's profile in a few lines. Version 0.
+          description: What a run judged and what it found: its rules, each with its verdict, its findings, and whether it refuses the change; for a check, its base, the configuration read, the owed and paid breaches and the head's profile in a few lines. Each list is counted whole and named in part. Version 0.
           type: object
           properties:
             format_version:
@@ -54,6 +54,9 @@ result:
               minLength: 1
             working:
               const: true
+            refuses:
+              description: Whether the run refuses the change that it judged.
+              type: boolean
             base:
               $ref: #/$defs/Base
             configuration:
@@ -69,20 +72,31 @@ result:
               required:
                 - file
             rules:
-              type: array
-              items:
-                $ref: #/$defs/Rule
-            findings:
-              type: array
-              items:
-                $ref: #/$defs/Finding
-            owed:
               type: object
               properties:
                 count:
                   type: integer
                   minimum: 0
-                  maximum: 20
+                total:
+                  type: integer
+                  minimum: 0
+                truncated:
+                  type: boolean
+                rules:
+                  type: array
+                  items:
+                    $ref: #/$defs/Rule
+              required:
+                - count
+                - total
+                - truncated
+                - rules
+            findings:
+              type: object
+              properties:
+                count:
+                  type: integer
+                  minimum: 0
                 total:
                   type: integer
                   minimum: 0
@@ -92,7 +106,26 @@ result:
                   type: array
                   items:
                     $ref: #/$defs/Finding
-                  maxItems: 20
+              required:
+                - count
+                - total
+                - truncated
+                - findings
+            owed:
+              type: object
+              properties:
+                count:
+                  type: integer
+                  minimum: 0
+                total:
+                  type: integer
+                  minimum: 0
+                truncated:
+                  type: boolean
+                findings:
+                  type: array
+                  items:
+                    $ref: #/$defs/Finding
               required:
                 - count
                 - total
@@ -104,7 +137,6 @@ result:
                 count:
                   type: integer
                   minimum: 0
-                  maximum: 20
                 total:
                   type: integer
                   minimum: 0
@@ -126,7 +158,6 @@ result:
                     required:
                       - code
                       - fingerprint
-                  maxItems: 20
               required:
                 - count
                 - total
@@ -356,6 +387,7 @@ result:
             - format_version
             - producer
             - commit
+            - refuses
             - rules
             - findings
           $defs:
@@ -437,7 +469,6 @@ result:
                         count:
                           type: integer
                           minimum: 0
-                          maximum: 20
                         total:
                           type: integer
                           minimum: 0
@@ -448,7 +479,6 @@ result:
                           items:
                             type: string
                             minLength: 1
-                          maxItems: 20
                       required:
                         - count
                         - total

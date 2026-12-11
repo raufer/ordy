@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The spelling of a check in its native reading: a breach's hops and its span, each with a line where its edge keeps one.
 
-use crate::check::{BaseAsked, Finding, Judged};
+use crate::check::{BaseAsked, Finding, Judged, Totals};
 use crate::engine::{Asked, InMemory};
 use crate::profile::{Files, Profile, Unread};
 use crate::question::{Hop, HopWord, Sure};
@@ -18,6 +18,11 @@ fn judged(finding: Finding) -> Judged {
             shallow: false,
         },
         configuration: None,
+        refuses: true,
+        totals: Totals {
+            new: 1,
+            ..Totals::default()
+        },
         rules: Vec::new(),
         new: vec![finding],
         owed: Vec::new(),
@@ -67,7 +72,7 @@ fn a_hop_and_a_span_are_spelled_with_a_line_where_the_edge_keeps_one() {
             })),
         );
         let native = crate::native(&engine, &Asked::here(), None, super::AT).unwrap();
-        let [finding] = &native.record.findings[..] else {
+        let [finding] = native.record.findings.items() else {
             panic!("one finding: {:?}", native.record.findings);
         };
         let lines: Vec<Option<u64>> = finding.chain.iter().map(|hop| hop.line).collect();

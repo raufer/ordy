@@ -48,22 +48,8 @@ fn whole() -> Value {
     json!({ "type": "integer", "minimum": 0 })
 }
 
-/// Returns the schema of a bounded part of a record, whose items stand under `key`, each of `item`'s schema.
+/// Returns the schema of a bounded part, of a record or of a profile's lines in it, whose items stand under `key`, each of `item`'s schema.
 fn shown(key: &str, item: &Value) -> Value {
-    json!({
-        "type": "object",
-        "properties": {
-            "count": { "type": "integer", "minimum": 0, "maximum": crate::SHOWN },
-            "total": whole(),
-            "truncated": { "type": "boolean" },
-            key: { "type": "array", "items": item, "maxItems": crate::SHOWN }
-        },
-        "required": ["count", "total", "truncated", key]
-    })
-}
-
-/// Returns the schema of a profile's bounded list, of files or of roots, whose items stand under `key`.
-fn listed(key: &str, item: &Value) -> Value {
     json!({
         "type": "object",
         "properties": {
@@ -87,7 +73,7 @@ fn split() -> Value {
 
 /// Returns the schema of the head's profile in a few lines.
 fn lines() -> Value {
-    let files = listed("files", &text());
+    let files = shown("files", &text());
     let root = json!({
         "type": "object",
         "properties": {
@@ -113,7 +99,7 @@ fn lines() -> Value {
             },
             "roots": {
                 "type": "object",
-                "properties": { "used": listed("roots", &root) },
+                "properties": { "used": shown("roots", &root) },
                 "required": ["used"]
             },
             "imports": {
@@ -217,13 +203,17 @@ pub fn record_schema() -> Value {
         "$schema": DIALECT,
         "$id": format!("record.v{RECORD_VERSION}"),
         "title": "Record",
-        "description": "What a run judged and what it found: its rules, each with its verdict, and its findings; for a check, its base, the configuration read, the owed and paid breaches bounded and the head's profile in a few lines. Version 0.",
+        "description": "What a run judged and what it found: its rules, each with its verdict, its findings, and whether it refuses the change; for a check, its base, the configuration read, the owed and paid breaches and the head's profile in a few lines. Each list is counted whole and named in part. Version 0.",
         "type": "object",
         "properties": {
             "format_version": { "const": RECORD_VERSION },
             "producer": text(),
             "commit": text(),
             "working": { "const": true },
+            "refuses": {
+                "description": "Whether the run refuses the change that it judged.",
+                "type": "boolean"
+            },
             "base": { "$ref": "#/$defs/Base" },
             "configuration": {
                 "description": "The configuration that the run read: its file, and its table where it is one table of the file.",
@@ -231,8 +221,8 @@ pub fn record_schema() -> Value {
                 "properties": { "file": text(), "table": text() },
                 "required": ["file"]
             },
-            "rules": { "type": "array", "items": { "$ref": "#/$defs/Rule" } },
-            "findings": { "type": "array", "items": { "$ref": "#/$defs/Finding" } },
+            "rules": shown("rules", &json!({ "$ref": "#/$defs/Rule" })),
+            "findings": shown("findings", &json!({ "$ref": "#/$defs/Finding" })),
             "owed": shown("findings", &json!({ "$ref": "#/$defs/Finding" })),
             "paid": shown("paid", &json!({
                 "type": "object",
@@ -241,7 +231,7 @@ pub fn record_schema() -> Value {
             })),
             "profile": lines()
         },
-        "required": ["format_version", "producer", "commit", "rules", "findings"],
+        "required": ["format_version", "producer", "commit", "refuses", "rules", "findings"],
         "$defs": {
             "Rule": rule_schema(&modes, &verdicts),
             "Base": base_schema(),

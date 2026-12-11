@@ -7,7 +7,7 @@ use crate::{
 };
 
 /// The example record of section 1 of `docs/spec/record.md`, written out.
-pub(super) const EXAMPLE: &str = r#"{"format_version":0,"producer":"ordy 0.1.0","commit":"c2","base":{"asked":"origin/main","from":"default","commits":["c1"],"shallow":false},"rules":[{"id":"billing/ledger-stays-pure","mode":"hold","verdict":"broken","new":{"certain":1,"possible":0},"owed":{"certain":0,"possible":0},"paid":{"certain":1,"possible":0}},{"id":"billing/no-cycles","mode":"report","verdict":"kept","new":{"certain":0,"possible":0},"owed":{"certain":0,"possible":0},"paid":{"certain":0,"possible":0}}],"findings":[{"code":"billing/ledger-stays-pure","mode":"hold","verdict":"broken","state":"new","message":"billing/ledger can now load billing/client.","span":{"file":"billing/ledger/post.py","line":3},"chain":[{"file":"billing/ledger/post.py","line":3,"imports":"billing/client.py","edge":"certain","when":"at import","mechanism":"import statement"}],"cause":[0],"why":"A ledger states its rules in its own words.","fix":"Call the client from the application through a port.","fingerprint":["billing/ledger","billing/client.py"]}],"owed":{"count":0,"total":0,"truncated":false,"findings":[]},"paid":{"count":1,"total":1,"truncated":false,"paid":[{"code":"billing/ledger-stays-pure","fingerprint":["billing/ledger","billing/http.py"]}]}}"#;
+pub(super) const EXAMPLE: &str = r#"{"format_version":0,"producer":"ordy 0.1.0","commit":"c2","refuses":true,"base":{"asked":"origin/main","from":"default","commits":["c1"],"shallow":false},"rules":{"count":2,"total":2,"truncated":false,"rules":[{"id":"billing/ledger-stays-pure","mode":"hold","verdict":"broken","new":{"certain":1,"possible":0},"owed":{"certain":0,"possible":0},"paid":{"certain":1,"possible":0}},{"id":"billing/no-cycles","mode":"report","verdict":"kept","new":{"certain":0,"possible":0},"owed":{"certain":0,"possible":0},"paid":{"certain":0,"possible":0}}]},"findings":{"count":1,"total":1,"truncated":false,"findings":[{"code":"billing/ledger-stays-pure","mode":"hold","verdict":"broken","state":"new","message":"billing/ledger can now load billing/client.","span":{"file":"billing/ledger/post.py","line":3},"chain":[{"file":"billing/ledger/post.py","line":3,"imports":"billing/client.py","edge":"certain","when":"at import","mechanism":"import statement"}],"cause":[0],"why":"A ledger states its rules in its own words.","fix":"Call the client from the application through a port.","fingerprint":["billing/ledger","billing/client.py"]}]},"owed":{"count":0,"total":0,"truncated":false,"findings":[]},"paid":{"count":1,"total":1,"truncated":false,"paid":[{"code":"billing/ledger-stays-pure","fingerprint":["billing/ledger","billing/http.py"]}]}}"#;
 
 /// Returns the record that [`EXAMPLE`] states, field by field as the page gives each.
 pub(super) fn example() -> Record {
@@ -15,6 +15,7 @@ pub(super) fn example() -> Record {
         producer: "ordy 0.1.0".to_owned(),
         commit: "c2".to_owned(),
         working: false,
+        refuses: true,
         base: Some(Base {
             asked: "origin/main".to_owned(),
             from: BaseFrom::Default,
@@ -22,7 +23,7 @@ pub(super) fn example() -> Record {
             shallow: false,
         }),
         configuration: None,
-        rules: vec![
+        rules: Shown::of(vec![
             RuleRecord {
                 id: "billing/ledger-stays-pure".to_owned(),
                 mode: Mode::Hold,
@@ -49,8 +50,8 @@ pub(super) fn example() -> Record {
                 undecided: None,
                 refused: None,
             },
-        ],
-        findings: vec![Finding {
+        ]),
+        findings: Shown::of(vec![Finding {
             code: "billing/ledger-stays-pure".to_owned(),
             mode: Mode::Hold,
             verdict: Verdict::Broken,
@@ -73,7 +74,7 @@ pub(super) fn example() -> Record {
             fingerprint: vec!["billing/ledger".to_owned(), "billing/client.py".to_owned()],
             cause: Some(vec![0]),
             ignored_path: None,
-        }],
+        }]),
         owed: Some(Shown::of(Vec::new())),
         paid: Some(Shown::of(vec![Paid {
             code: "billing/ledger-stays-pure".to_owned(),
@@ -88,4 +89,11 @@ pub(super) fn planted(plant: impl FnOnce(&mut serde_json::Value)) -> String {
     let mut value: serde_json::Value = serde_json::from_str(EXAMPLE).unwrap();
     plant(&mut value);
     value.to_string()
+}
+
+/// Changes by `change` the item at `at` of those that `shown` names.
+pub(super) fn edited<T: Clone>(shown: &mut Shown<T>, at: usize, change: impl FnOnce(&mut T)) {
+    let mut items = shown.items().to_vec();
+    change(&mut items[at]);
+    *shown = Shown::naming(shown.total(), items);
 }

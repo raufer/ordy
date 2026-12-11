@@ -15,7 +15,7 @@ use crate::engine::Engine;
 /// ring once in two, and an edge between two distinct files once in as
 /// many times as there are files, each drawn as `laws::edge` draws one, so
 /// that a rule that follows some edges alone sees a ring broken or split.
-fn tangled(random: &mut Random) -> Result<Graph, Malformed> {
+pub(crate) fn tangled(random: &mut Random) -> Result<Graph, Malformed> {
     let files: Vec<String> = (0..12 + random.below(19))
         .map(|at| format!("p{at:02}.py"))
         .collect();
@@ -50,7 +50,7 @@ fn tangled(random: &mut Random) -> Result<Graph, Malformed> {
 /// Returns an acyclic rule at the grain of files over `graph`: of every
 /// source file once in three, and otherwise of each file once in two,
 /// following what `laws::followed` draws, in the source files.
-fn acyclic(random: &mut Random, graph: &Graph) -> Rule {
+pub(crate) fn acyclic(random: &mut Random, graph: &Graph) -> Rule {
     let set = if random.one_in(3) {
         Selector::Kind(model::graph::Kind::Source)
     } else {

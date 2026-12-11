@@ -55,60 +55,40 @@ fn drawn(random: &mut Random) -> Snapshot {
 }
 
 /// Returns the rules judged on each graph: forbids at both grains on what
-/// their members reach and name, several of the same members, of files, units and an external package,
-/// four of them with a set to avoid, one of which names a second set for each member,
+/// their members reach and name, two of them of the same members, of files, units and an external package,
 /// and acyclic rules at both grains, two of them at the grain of files
 /// over sets that share a unit, so that one view judges both by its
 /// components, in each universe.
 fn rules() -> Vec<Rule> {
     let read = |text: &str| Selector::read(text, "").unwrap();
-    let reaching = Forbids::Reaching;
     let forbids = [
-        ("//u0", "//u2", Grain::Files, reaching, None),
-        ("//u0", "//u1", Grain::Files, reaching, None),
-        ("//u0 union //u1", "//u3", Grain::Units, reaching, None),
-        ("kind:source", "ext:requests", Grain::Files, reaching, None),
+        ("//u0", "//u2", Grain::Files, Forbids::Reaching),
+        ("//u0", "//u1", Grain::Files, Forbids::Reaching),
+        ("//u0 union //u1", "//u3", Grain::Units, Forbids::Reaching),
+        (
+            "kind:source",
+            "ext:requests",
+            Grain::Files,
+            Forbids::Reaching,
+        ),
         (
             "//u1",
             "//u2 except //u2/f0.py",
             Grain::Files,
-            reaching,
-            None,
+            Forbids::Reaching,
         ),
-        ("//u1", "//u2", Grain::Units, Forbids::Naming, None),
-        ("//u0", "//u2", Grain::Files, reaching, Some("//u1")),
-        (
-            "//u0",
-            "//u1",
-            Grain::Files,
-            reaching,
-            Some("//u0 union //u1"),
-        ),
-        (
-            "//u0 union //u1",
-            "//u3",
-            Grain::Units,
-            reaching,
-            Some("//u2"),
-        ),
-        (
-            "//u0 union //u1",
-            "siblings(self)",
-            Grain::Units,
-            reaching,
-            Some("//u3"),
-        ),
+        ("//u1", "//u2", Grain::Units, Forbids::Naming),
     ];
     let mut forms: Vec<Form> = forbids
         .into_iter()
-        .map(|(subject, to, grain, forbids, avoiding)| Form::Forbid {
+        .map(|(subject, to, grain, forbids)| Form::Forbid {
             subject: Subject {
                 set: read(subject),
                 grain,
             },
             to: read(to),
             forbids,
-            avoiding: avoiding.map(read),
+            avoiding: None,
         })
         .collect();
     for grain in [Grain::Files, Grain::Units] {
@@ -123,6 +103,43 @@ fn rules() -> Vec<Rule> {
         grain: Grain::Files,
     };
     forms.push(Form::Acyclic { subject });
+    in_each_universe(&forms, "r")
+}
+
+/// Returns the rules of [`rules`] and four forbids on reaching with a set
+/// to avoid, in each universe: of files and of units, one of whose second
+/// sets is one for each member, and one whose set to avoid holds its
+/// members' own files.
+fn avoiding() -> Vec<Rule> {
+    let read = |text: &str| Selector::read(text, "").unwrap();
+    let forbids = [
+        ("//u0", "//u2", Grain::Files, "//u1"),
+        ("//u0", "//u1", Grain::Files, "//u0 union //u1"),
+        ("//u0 union //u1", "//u3", Grain::Units, "//u2"),
+        ("//u0 union //u1", "siblings(self)", Grain::Units, "//u3"),
+    ];
+    let forms: Vec<Form> = forbids
+        .into_iter()
+        .map(|(subject, to, grain, avoiding)| Form::Forbid {
+            subject: Subject {
+                set: read(subject),
+                grain,
+            },
+            to: read(to),
+            forbids: Forbids::Reaching,
+            avoiding: Some(read(avoiding)),
+        })
+        .collect();
+    let mut rules = rules();
+    rules.extend(in_each_universe(&forms, "a"));
+    rules
+}
+
+/// Returns a rule of each of `forms` in each universe, the sources, the
+/// sources with the tests and the files of three units, each with an id of
+/// `prefix`, the universe's place and the form's.
+fn in_each_universe(forms: &[Form], prefix: &str) -> Vec<Rule> {
+    let read = |text: &str| Selector::read(text, "").unwrap();
     let named = Named::of(read("//u0 union //u1 union //u3")).unwrap();
     let universes = [
         Universe::Sources,
@@ -133,7 +150,7 @@ fn rules() -> Vec<Rule> {
     for (at, universe) in universes.iter().enumerate() {
         for (number, form) in forms.iter().enumerate() {
             rules.push(Rule {
-                id: format!("r{at}-{number}"),
+                id: format!("{prefix}{at}-{number}"),
                 form: form.clone(),
                 followed: Followed::up_to(Point::Mentioned),
                 universe: universe.clone(),
@@ -173,7 +190,7 @@ fn the_unit_graph_asked_first_gives_the_judgment_of_the_closure_on_files() {
 
 /// A rule set judged at once gives each rule the judgment that it has judged alone.
 ///
-/// Scenario: over the seeds 0 to 299, a graph of four units is drawn as above; the rules of [`rules`], which share sets, members, universes and views, two acyclic rules at the grain of files and four forbids with a set to avoid among them in each universe, are judged at once, and each again on its own.
+/// Scenario: over the seeds 0 to 299, a graph of four units is drawn as above; the rules of [`rules`], which share sets, members, universes and views, two acyclic rules at the grain of files among them in each universe, are judged at once, and each again on its own.
 ///
 /// Expected behavior:
 /// - each rule's judgment at once is its judgment alone: its verdict, and its breaches with their identities, proofs and certainties;
@@ -224,7 +241,7 @@ fn cuts(graph: &Graph<'_, Head>, count: usize) -> Vec<Cut<Head>> {
 
 /// A rule set judged at once with cuts gives each rule the judgment that it has judged alone with its cut.
 ///
-/// Scenario: over the seeds 0 to 99, a graph of four units is drawn as above; each rule of [`rules`] is given the cut that [`cuts`] gives at its place, the edges that leave one file or none; the rules are judged at once with their cuts, each again on its own with its cut, and all at once without cuts.
+/// Scenario: over the seeds 0 to 99, a graph of four units is drawn as above; each rule of [`avoiding`], those of [`rules`] and four forbids with a set to avoid in each universe, is given the cut that [`cuts`] gives at its place, the edges that leave one file or none; the rules are judged at once with their cuts, each again on its own with its cut, and all at once without cuts.
 ///
 /// Expected behavior:
 /// - each rule's judgment at once is its judgment alone: its verdict, and its breaches with their identities, proofs and certainties;
@@ -232,7 +249,7 @@ fn cuts(graph: &Graph<'_, Head>, count: usize) -> Vec<Cut<Head>> {
 /// - 100 or more judgments with a cut differ from the same rule's without it, so that the cuts take breaches away.
 #[test]
 fn a_rule_set_judged_at_once_with_cuts_gives_each_rule_its_judgment_alone() {
-    let rules = rules();
+    let rules = avoiding();
     let (mut broken, mut moved) = (0, 0);
     for seed in 0..100 {
         let snapshot = drawn(&mut Random::new(seed));

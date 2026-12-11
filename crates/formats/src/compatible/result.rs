@@ -69,7 +69,9 @@ pub struct Pair {
     pub importer: String,
     /// The imported module.
     pub imported: String,
-    /// Each chain from the one to the other, as modules in order.
+    /// Its chains, as modules in order: for each file of the one and each
+    /// file of the other, or the external package that it is, that a route
+    /// joins with no step in either, the shortest such route.
     pub chains: Vec<Vec<String>>,
 }
 

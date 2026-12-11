@@ -16,7 +16,7 @@ Owns:
 
 - **contract**: one of import-linter's declarations, `Contract`, with its id, its name, its type and its form; this is the one crate that says contract.
 - **compatible reading**: the reading of a contract file into native rules, and of their breaches back into import-linter's terms.
-- **pair**: the importer and the imported module that a breach stands under, at import-linter's grain, `Pair`, with its chains as modules.
+- **pair**: the importer and the imported module that a breach stands under, at import-linter's grain, `Pair`, with its chains as modules, one for each pair of files that a route joins with no step in either module (5.1 of the page).
 - **nominated**: an import between two children of a package that grimp's nomination would break, `Nominated`.
 - **undeclared**: a module one part below a container of an exhaustive `layers` contract that no layer and no `exhaustive_ignores` names.
 - **not judged**: a contract that the reading cannot judge, with its reason.

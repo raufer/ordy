@@ -15,8 +15,10 @@ pub enum Verdict {
 }
 
 /// A pair of modules that breaks a contract: the importing module and the
-/// imported one, each as the contract names it, and the chains between
-/// them, each by its modules.
+/// imported one, each as the contract names it, and its chains, each by its
+/// modules: for each file of the one and each of the other that a route
+/// joins with no step in either, the shortest such route (5.1 of
+/// `docs/spec/compat.md`).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Pair {
     /// The importing module.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A `layers` or an `independence` contract read into forbids: one for each element of a layer in each container, to the elements above it and to its siblings in an independent layer, avoiding every other element, as import-linter's routes step through none; and an exhaustive contract's children that no layer declares (4.3 and 4.4 of `docs/spec/compat.md`).
+//! A `layers` or an `independence` contract read into forbids: one for each element of a layer in each container, to the elements above it and to its siblings in an independent layer, avoiding every element, its own among them, as import-linter's routes step through none; and an exhaustive contract's children that no layer declares (4.3 and 4.4 of `docs/spec/compat.md`).
 
 use std::collections::BTreeSet;
 
@@ -220,6 +220,15 @@ fn of_elements<R: Role>(
             });
         }
     }
+    let texts = |held: &[&Element]| {
+        union(
+            &held
+                .iter()
+                .map(|other| other.text.clone())
+                .collect::<Vec<_>>(),
+        )
+    };
+    let avoiding = texts(&elements.iter().collect::<Vec<_>>());
     let mut rules = Vec::new();
     for element in &elements {
         let higher: Vec<&Element> = elements
@@ -231,22 +240,9 @@ fn of_elements<R: Role>(
                         && other.name != element.name)
             })
             .collect();
-        let texts = |held: &[&Element]| {
-            union(
-                &held
-                    .iter()
-                    .map(|other| other.text.clone())
-                    .collect::<Vec<_>>(),
-            )
-        };
         let Some(to) = texts(&higher) else {
             continue;
         };
-        let others: Vec<&Element> = elements
-            .iter()
-            .filter(|other| other.name != element.name)
-            .collect();
-        let avoiding = texts(&others);
         let rule = forbid(
             session,
             format!("{label}/{}", element.name),

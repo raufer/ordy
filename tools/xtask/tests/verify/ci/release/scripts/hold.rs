@@ -139,7 +139,7 @@ for target in $(cat "$work/wheels"); do
       continue
     fi
     wheels=$((wheels + 1))
-    unzip -p "$found" '*.dist-info/METADATA' > "$meta/METADATA"
+    python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$found" > "$meta/METADATA"
     expect "$meta/METADATA" Version "$py"
     case "$wheel" in
       ordy-*) expect "$meta/METADATA" Name ordy ;;
@@ -156,7 +156,7 @@ if [ "$SYSTEM" = linux ]; then
     if [ "$(sorted "${platforms%.whl}")" != manylinux2014_x86_64.manylinux_2_17_x86_64 ]; then
       refuse "$file does not carry exactly the platform tags manylinux2014_x86_64.manylinux_2_17_x86_64, at its floor"
     fi
-    unzip -p "$file" '*.dist-info/METADATA' > "$meta/METADATA"
+    python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$file" > "$meta/METADATA"
     expect "$meta/METADATA" Name ordy-api
     expect "$meta/METADATA" Version "$py"
     expect "$meta/METADATA" Requires-Dist "ordy==$py"
@@ -189,7 +189,7 @@ for target in $(cat "$work/native"); do
   rm -rf "$meta/archive"
   mkdir -p "$meta/archive"
   case "$archive" in
-    *.zip) unzip -q "$archive" -d "$meta/archive" ;;
+    *.zip) python3 -I -m zipfile -e "$archive" "$meta/archive" ;;
     *) tar -xJf "$archive" -C "$meta/archive" ;;
   esac
   program=$(find "$meta/archive" -type f \( -name ordy -o -name ordy.exe \) | head -n 1)

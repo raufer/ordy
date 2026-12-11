@@ -2,6 +2,12 @@
 
 Each release of ordy and what it changed on a surface, newest first. `cargo xtask gen` writes this file from the entries under `releases/`, and nobody edits it. [The versioning policy](docs/versioning.md) says what a version promises.
 
+## 0.1.0-alpha.2 - 2026-12-11
+
+An alpha: it promises nothing beyond what its reference pages state, and every surface is in preview.
+
+No surface changed.
+
 ## 0.1.0-alpha.1 - 2026-12-11
 
 An alpha: it promises nothing beyond what its reference pages state, and every surface is in preview.

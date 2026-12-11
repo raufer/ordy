@@ -314,6 +314,7 @@ fn held(name: &str, text: &str) -> Vec<(&'static str, Vec<String>)> {
                 "the tools it fetches",
                 release::fetched(text).err().into_iter().collect(),
             ));
+            given.push(("the programs that its scripts run", release::lacking(text)));
         }
         "bench.yml" => given.push(("its credentials", bench::reaching(text))),
         _ => {}
@@ -330,9 +331,9 @@ fn held(name: &str, text: &str) -> Vec<(&'static str, Vec<String>)> {
 /// Scenario: each committed workflow, read from the disk, is given to each
 /// of its holders: the tables of every workflow and the list of runners;
 /// the structure of `ci.yml`; the credentials of `release.yml` and
-/// `bench.yml`; and the tools that `release.yml` fetches. Then each plant
-/// of `PLANTED` is made in a copy of its workflow, and the copy is given to
-/// the same holders.
+/// `bench.yml`; and the tools that `release.yml` fetches and the programs
+/// that its scripts run. Then each plant of `PLANTED` is made in a copy of
+/// its workflow, and the copy is given to the same holders.
 ///
 /// Expected behavior:
 /// - the plants cover each workflow of the tool's list, and the text that

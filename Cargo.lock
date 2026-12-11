@@ -1569,7 +1569,7 @@ checksum = "c2a86d3146ed3995b5913c414f6664344b9617457320782e64f0bb44afd49d74"
 
 [[package]]
 name = "model"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "unicode-ident",
 ]
@@ -1681,7 +1681,7 @@ dependencies = [
 
 [[package]]
 name = "ordy"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "ordy-cache-disk",
  "ordy-cli",
@@ -1695,7 +1695,7 @@ dependencies = [
 
 [[package]]
 name = "ordy-cache-disk"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "ordy-encoded",
  "ordy-facts",
@@ -1707,7 +1707,7 @@ dependencies = [
 
 [[package]]
 name = "ordy-cli"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "jsonschema",
  "ordy-formats",
@@ -1719,7 +1719,7 @@ dependencies = [
 
 [[package]]
 name = "ordy-compat"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "ordy-facts",
  "ordy-graph",
@@ -1729,11 +1729,11 @@ dependencies = [
 
 [[package]]
 name = "ordy-encoded"
-version = "0.0.2"
+version = "0.0.3"
 
 [[package]]
 name = "ordy-facts"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "fastrand",
  "postcard",
@@ -1744,14 +1744,14 @@ dependencies = [
 
 [[package]]
 name = "ordy-fold"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "fastrand",
 ]
 
 [[package]]
 name = "ordy-formats"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "jsonschema",
  "serde_json",
@@ -1759,7 +1759,7 @@ dependencies = [
 
 [[package]]
 name = "ordy-graph"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "fastrand",
  "model",
@@ -1770,7 +1770,7 @@ dependencies = [
 
 [[package]]
 name = "ordy-parse-ruff"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "fastrand",
  "ordy-facts",
@@ -1782,7 +1782,7 @@ dependencies = [
 
 [[package]]
 name = "ordy-ports"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "fastrand",
  "model",
@@ -1794,7 +1794,7 @@ dependencies = [
 
 [[package]]
 name = "ordy-ports-suite"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "ordy-facts",
  "ordy-ports",
@@ -1803,7 +1803,7 @@ dependencies = [
 
 [[package]]
 name = "ordy-project-files"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "model",
  "ordy-facts",
@@ -1815,7 +1815,7 @@ dependencies = [
 
 [[package]]
 name = "ordy-pymodule"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "pyo3",
  "pyo3-build-config",
@@ -1823,7 +1823,7 @@ dependencies = [
 
 [[package]]
 name = "ordy-rules"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "model",
  "ordy-graph",
@@ -1831,7 +1831,7 @@ dependencies = [
 
 [[package]]
 name = "ordy-run"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "ordy-compat",
  "ordy-encoded",
@@ -1848,11 +1848,11 @@ dependencies = [
 
 [[package]]
 name = "ordy-spelling"
-version = "0.0.2"
+version = "0.0.3"
 
 [[package]]
 name = "ordy-tree-git"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "gix",
  "ordy-encoded",
@@ -1864,7 +1864,7 @@ dependencies = [
 
 [[package]]
 name = "ordy-written"
-version = "0.0.2"
+version = "0.0.3"
 
 [[package]]
 name = "outref"
@@ -2245,7 +2245,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "replay"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "model",
  "ordy-formats",

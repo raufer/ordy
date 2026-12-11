@@ -54,18 +54,6 @@ impl<R: Role> Cut<R> {
         self.leaving.is_empty()
     }
 
-    /// Returns the edges that the cut holds, each by its two ends: those
-    /// between two files, then those into external packages, each in the
-    /// order of their ends' ids.
-    pub fn edges(&self) -> impl Iterator<Item = (FileId<R>, Node<R>)> + use<'_, R> {
-        let files = self.files.iter().map(|(from, to)| (*from, Node::File(*to)));
-        let packages = self
-            .packages
-            .iter()
-            .map(|(from, to)| (*from, Node::External(*to)));
-        files.chain(packages)
-    }
-
     /// Returns whether the edges from `from` to the file `to` are cut.
     pub(crate) fn cuts(&self, from: FileId<R>, to: FileId<R>) -> bool {
         self.files.contains(&(from, to))

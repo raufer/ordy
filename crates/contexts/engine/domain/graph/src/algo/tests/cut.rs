@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A cut on one edge of a target set that two files share: the walk onward, the walk back and the closure each leave out that edge alone, whichever of the two files or of the two targets the walk meets first; and the edges that a cut gives back (1.35 of `docs/spec/rules.md`).
+//! A cut on one edge of a target set that two files share: the walk onward, the walk back and the closure each leave out that edge alone, whichever of the two files or of the two targets the walk meets first (1.35 of `docs/spec/rules.md`).
 
 use super::super::{Nodes, Ways, dependents, reach};
 use crate::row::Row;
 use crate::{
-    Builder, Certainty, Cut, FileId, Followed, Graph, Head, Kind, Loads, Node, Point, Set, Snapshot,
+    Builder, Certainty, Cut, Followed, Graph, Head, Kind, Loads, Node, Point, Set, Snapshot,
 };
 
 /// Returns a graph of `a.py` and `b.py`, each with one edge row, certain at
@@ -169,56 +169,6 @@ fn a_cut_edge_of_a_shared_target_set_leaves_the_closure_of_that_edge_alone() {
     }
 
     assert_eq!(found, [true; 4]);
-}
-
-/// A cut gives back the edges that it holds, each once, by its two ends.
-///
-/// Scenario: the graph of [`shared`], with `a.py` also naming the external
-/// package `requests`; a cut of the edge from `b.py` into `y.py`, of that
-/// into `requests`, of the edge from `a.py` into `x.py` twice, and of that
-/// into `y.py`.
-///
-/// Expected behavior:
-/// - its edges are the three between files, in the order of their ends'
-///   ids, then the one into `requests`.
-#[test]
-fn a_cut_gives_back_each_edge_that_it_holds_once_by_its_two_ends() {
-    let mut builder = Builder::default();
-    for path in ["a.py", "b.py", "x.py", "y.py"] {
-        builder.file(path, Kind::Source);
-    }
-    builder.edges(
-        "a.py",
-        &["x.py", "y.py"],
-        Certainty::Certain,
-        Loads::AtImport,
-        "import statement",
-        None,
-    );
-    builder.external("a.py", "requests", Loads::AtImport, None);
-    let snapshot = builder.freeze().unwrap();
-    let graph: Graph<'_, Head> = Graph::of(&snapshot);
-    let file = |path| graph.file(path).unwrap();
-    let requests = Node::External(graph.external("requests").unwrap());
-    let given = [
-        (file("b.py"), Node::File(file("y.py"))),
-        (file("a.py"), requests),
-        (file("a.py"), Node::File(file("x.py"))),
-        (file("a.py"), Node::File(file("x.py"))),
-        (file("a.py"), Node::File(file("y.py"))),
-    ];
-
-    let edges: Vec<(FileId<Head>, Node<Head>)> = Cut::of(given).edges().collect();
-
-    assert_eq!(
-        edges,
-        [
-            (file("a.py"), Node::File(file("x.py"))),
-            (file("a.py"), Node::File(file("y.py"))),
-            (file("b.py"), Node::File(file("y.py"))),
-            (file("a.py"), requests),
-        ]
-    );
 }
 
 /// Returns `paths` in the order of their paths.

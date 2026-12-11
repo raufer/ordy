@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use graph::{Certainty, Cut, FileId, Graph, Head, Hop, Node, Role, Set, Signs, View, Witness};
 use rules::{Breach, Forbidden, Forbids, Form, Member, Proof, judge_all_without};
 
+use crate::chains::apart;
 use crate::contract::{Contract, made};
 use crate::modules::{Modules, package_of};
 use crate::nominate::Imports;
@@ -145,79 +146,6 @@ fn chain<R: Role>(modules: &Modules<'_, '_, R>, proof: &Proof<R>) -> Vec<String>
     }
 }
 
-/// Returns the chains of one pair that share no import, each by its nodes
-/// (5.1 of `docs/spec/compat.md`): on `view` without the edges of `cut`, the
-/// shortest route from a file of `from` to a node of `to` that takes no step
-/// in `avoided`, and of the shortest the first, by the order of their nodes;
-/// then the same on the view without that route's edges too; and so on until
-/// none is left. So the first is the pair's shortest chain, each takes an
-/// import out of the importing side that no other takes, and one search
-/// orders them whatever the run.
-///
-/// Every import from `from` into `to` is such a chain and is listed first,
-/// in that order, since taking one out takes out no other: each is read from
-/// the edges of its file, and each route after them is searched from the
-/// whole of `from`.
-fn apart<R: Role>(
-    view: &View<'_, R>,
-    cut: &Cut<R>,
-    (from, to): (&BTreeSet<FileId<R>>, &BTreeSet<Node<R>>),
-    avoided: &Set<R>,
-) -> Vec<Vec<Node<R>>> {
-    let files = to.iter().filter_map(|node| match node {
-        Node::File(file) => Some(*file),
-        Node::External(_) => None,
-    });
-    let packages = to.iter().filter_map(|node| match node {
-        Node::External(package) => Some(*package),
-        Node::File(_) => None,
-    });
-    let ends = Set::of_files(files, packages);
-    let starts = Set::of_files(from.iter().copied(), []);
-    let searched = view.clone().without(cut);
-    let mut taken: BTreeSet<(FileId<R>, Node<R>)> = cut.edges().collect();
-    let mut listed = Vec::new();
-    for file in from {
-        let reached: BTreeSet<Node<R>> = searched
-            .edges_from(*file)
-            .map(|edge| Node::File(edge.to))
-            .chain(
-                searched
-                    .externals_from(*file)
-                    .map(|out| Node::External(out.package)),
-            )
-            .filter(|node| to.contains(node))
-            .collect();
-        for node in reached {
-            taken.insert((*file, node));
-            listed.push(vec![Node::File(*file), node]);
-        }
-    }
-    loop {
-        let now = searched.clone().without(&Cut::of(taken.iter().copied()));
-        let first = now
-            .chains(&starts, &ends, avoided)
-            .into_iter()
-            .map(|witness| (witness.hops.len(), nodes(&witness), witness))
-            .min_by(|one, other| (one.0, &one.1).cmp(&(other.0, &other.1)));
-        let Some((_, first, witness)) = first else {
-            return listed;
-        };
-        let before = taken.len();
-        taken.extend(
-            witness
-                .hops
-                .iter()
-                .filter_map(|hop| Some((hop.from(), hop.to()?))),
-        );
-        let grew = taken.len() > before;
-        listed.push(first);
-        if !grew {
-            return listed;
-        }
-    }
-}
-
 /// What the chains of a contract's pairs are searched on: the view of the
 /// rules' universe, and the contract's cut.
 type Searched<'s, 'bytes, R> = (&'s View<'bytes, R>, &'s Cut<R>);
@@ -289,14 +217,15 @@ fn pairs_of<R: Role>(
         negative: Certainty::Possible,
         followed: &paired.rule.followed,
     };
-    let none = || Set::of_files([], []);
-    let avoided = avoiding.as_ref().map_or_else(none, |avoiding| {
-        avoiding
-            .set(graph, signs, None)
-            .map_or_else(|_| none(), |set| set.into_files(graph))
-    });
+    let avoided: BTreeSet<FileId<R>> = avoiding
+        .as_ref()
+        .and_then(|avoiding| avoiding.set(graph, signs, None).ok())
+        .map_or_else(BTreeSet::new, |set| {
+            set.into_files(graph).files(graph).collect()
+        });
+    let view = searched.0.clone().without(searched.1);
     for (key, (from, to)) in ends {
-        let chains = apart(searched.0, searched.1, (&from, &to), &avoided);
+        let chains = apart(&view, (&from, &to), &avoided);
         pairs
             .entry(key)
             .or_default()
@@ -378,10 +307,13 @@ fn one<R: Role>(
             checked.undeclared = undeclared;
             checked.pairs = found
                 .into_iter()
-                .map(|((importer, imported), chains)| Pair {
-                    importer,
-                    imported,
-                    chains,
+                .map(|((importer, imported), mut chains)| {
+                    chains.sort();
+                    Pair {
+                        importer,
+                        imported,
+                        chains,
+                    }
                 })
                 .collect();
             if unbound {

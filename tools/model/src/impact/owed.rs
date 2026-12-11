@@ -119,7 +119,8 @@ fn last(found: &Witness) -> Option<File> {
 /// further, by the edge of the start that differs and goes to a touched
 /// file, a certain one first, then one that the head holds, then the first
 /// by the path of that file, its hop word and its mechanism; and that one
-/// where no such edge is (2.6).
+/// where no such edge is (2.6). The model's graphs name no module, so no
+/// package file is asked of, as 2.6 asks one of a named graph.
 fn ended(change: &Change, found: Witness) -> Chain {
     let start = last(&found).unwrap_or_default();
     let mut hops = found.hops;

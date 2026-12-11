@@ -225,3 +225,47 @@ fn a_test_two_hops_from_two_touched_files_ends_where_its_chain_does() {
         ]
     );
 }
+
+/// Where the change edits a package's `__init__.py` so that it now makes a name that an untouched file imports from it, the chain goes on from that file to the `__init__.py`, whose text decided the lookup.
+///
+/// Scenario: `app/use.py` holds `from pkg import sub`, and `tests/test_use.py` loads `app.use`. The change adds a module `__getattr__` to `pkg/__init__.py`, which may answer for `sub`, so that the edge of `use.py` to `pkg/sub.py` is possible on the head and certain on the base; then, of the same base, it binds `sub = 1` instead. The test's chain is asked.
+///
+/// Expected behavior:
+/// - each time, the test is owed two certain hops from `pkg/__init__.py`, which pulls it: `use.py` is no end;
+/// - the chain goes from the test to `app/use.py`, then over that file's edge to `pkg/__init__.py`.
+#[test]
+fn a_package_file_that_now_makes_a_name_is_where_a_chain_goes_on() {
+    let base = [
+        ("app/__init__.py", ""),
+        ("app/use.py", "from pkg import sub\n"),
+        ("pkg/__init__.py", ""),
+        ("pkg/sub.py", "X = 1\n"),
+        ("tests/test_use.py", "import app.use\n"),
+    ];
+    let answering = "def __getattr__(name):\n    raise AttributeError(name)\n";
+    let test = Some("tests/test_use.py");
+
+    for text in [answering, "sub = 1\n"] {
+        let edited = with(&base, "pkg/__init__.py", text);
+        let impacted = asked(&base, &edited, test);
+
+        assert_eq!(
+            owed(&impacted),
+            these(&[("tests/test_use.py", "2 pkg/__init__.py")]),
+            "{text}"
+        );
+        assert_eq!(impacted.causes[0].start, "pkg/__init__.py", "{text}");
+        let ends: Vec<(&str, &str)> = hops(&impacted)
+            .iter()
+            .map(|(file, _, imports, _)| (*file, *imports))
+            .collect();
+        assert_eq!(
+            ends,
+            [
+                ("tests/test_use.py", "app/use.py"),
+                ("app/use.py", "pkg/__init__.py")
+            ],
+            "{text}"
+        );
+    }
+}

@@ -31,7 +31,8 @@ Owns:
 - **unanswered**: why the folder asked of gives no graph, `Unanswered`.
 - **question**: what `why`, `reach` and `dependents` ask, in the engine's own words, `Question`, each of its sets named by `Part`.
 - **checked**: `Checked` and `Judged`, a check's answer in each reading; `Unchecked` and `Unjudged`, why none.
-- **impacted**: `Impacted`, what `impact` answers, or `Unimpacted`.
+- **impacted**: `Impacted`, what `impact` answers, or `Unimpacted`; `Reaching`, what a face is handed of it.
+- **unresolved**: why a change has no head or no base, `Unresolved`.
 - **unasked**: why a question has no answer, `Unasked`: its folder's `Unanswered`, a word that reads as nothing, or a set that names nothing.
 - **witness**: the chain that `why` answers, `Witness`, of `Hop`s, and how surely, `Sure`.
 - **members**: what `reach` and `dependents` answer, `Members`, each with how surely.
@@ -48,7 +49,7 @@ Owns:
 
 Reads from below: the report, from `compat`; refusal, reason and the published results, from `formats`; distance, from `spelling`; tree, working tree, entry, parser, reader of projects' files, reading and beside, from `ports`; parse status and cap, from `facts`; linking, kind, root, project, roots found, statement counts, view, component, selector, sign, witness and reached, from `graph`.
 
-Reads from the specification: profile, cycle, size, not admitted, cap, capped and of the standard library, each as [`docs/spec/profile.md`](../../../../../docs/spec/profile.md) defines it; file, kind, nested tree, environment, left out, a path through a link, cut at the bound, invalid, passed over, dropped, judged and missing import, as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) does.
+Reads from the specification: profile, cycle, size, not admitted, cap, capped and of the standard library, each as `docs/spec/profile.md` defines it; file, kind, nested tree, environment, left out, a path through a link, cut at the bound, invalid, passed over, dropped, judged and missing import, as `docs/spec/graph.md` does.
 
 Reads from the context: revision and working tree, from [`../../AGENTS.md`](../../AGENTS.md).
 
@@ -63,5 +64,5 @@ cargo test --doc -p ordy-run  # the example in the documentation
 
 ## Pointers
 
-- [`../../../../formats/AGENTS.md`](../../../../formats/AGENTS.md), the published language
-- [`../../../../faces/cli/AGENTS.md`](../../../../faces/cli/AGENTS.md), the face that asks
+- [`formats`](../../../../formats/AGENTS.md), the published language
+- [`cli`](../../../../faces/cli/AGENTS.md), the face that asks

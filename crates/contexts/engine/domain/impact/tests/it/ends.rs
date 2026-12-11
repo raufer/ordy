@@ -202,6 +202,30 @@ fn of_two_chains_to_touched_files_the_first_by_path_is_shown() {
     assert_eq!(shown, [(test, &reached(Certain, 1, "a.py"), 1)]);
 }
 
+/// Of two reasons that are equal, against two bases, a test shows the one against the first base.
+///
+/// Scenario: a test that loads `z.py`, which the change touches against each of two bases whose graphs are the same.
+///
+/// Expected behavior:
+/// - the test is owed by its chain to `z.py`, against the first base.
+#[test]
+fn of_two_equal_reasons_the_one_against_the_first_base_is_shown() {
+    let test = "test_x.py";
+    let graph = frozen(&["z.py", test], &[(test, "z.py", Certain)]);
+
+    let selection = selected(
+        &graph,
+        &[(&graph, &["z.py"], &[]), (&graph, &["z.py"], &[])],
+    );
+
+    let shown: Vec<(&str, &Reason, usize)> = selection
+        .tests
+        .iter()
+        .map(|owed| (owed.path.as_str(), &owed.reason, owed.against))
+        .collect();
+    assert_eq!(shown, [(test, &reached(Certain, 1, "z.py"), 0)]);
+}
+
 /// The causes stand the one that the most tests end at first, then by path, and a file that the change touches is none that may load any file.
 ///
 /// Scenario: a change that touches `hub.py`, which two tests load, `b.py` and `a.py`, which one test each loads, and `test_own.py`; each of them given as a file that may load any file too.

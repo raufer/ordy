@@ -8,7 +8,7 @@ use ports::{MemoryProjects, MemoryRevisions, MemoryTree, Place, Revision};
 use super::{Files, SHOP, owed, these, with};
 use crate::check::tests::{FOLDER, commit, engine, engine_of, history, tree};
 use crate::engine::{Asked, Engine};
-use crate::impact::Impacted;
+use crate::impact::{Ground, Impacted};
 
 /// With no `--at` the head is the working tree over `HEAD`'s commit, and with `--at` a revision's files alone; the base is each merge base, never the revision named.
 ///
@@ -105,6 +105,24 @@ fn with_several_merge_bases_a_test_shows_the_first_of_its_reasons() {
         owed(&nearer),
         these(&[("tests/test_orders.py", "1 shop/orders.py")])
     );
+}
+
+/// With several merge bases a file that the head does not read whole is a ground where the change touches it against any of them, not against all.
+///
+/// Scenario: a criss-cross whose merge bases are `c2`, which holds `shop/rates.py` as the head does, in a text that the grammar refuses, and `c3`, which holds it as `c1` did; the head holds `c2`'s file.
+///
+/// Expected behavior:
+/// - the answer holds the ground of no recording and that of a file not read whole, naming `rates.py`, which the change touches against `c3` alone.
+#[test]
+fn with_several_merge_bases_a_file_not_read_whole_is_a_ground_where_any_base_differs() {
+    let broken = with(&SHOP, "shop/rates.py", "def (\n");
+
+    let impacted = crossed(&broken, &SHOP, &broken);
+
+    let unparsed = Ground::Unparsed {
+        files: vec!["shop/rates.py".to_owned()],
+    };
+    assert_eq!(impacted.grounds, [Ground::Unrecorded, unparsed]);
 }
 
 /// Returns `held` standing at a place, where a run keeps its graph.

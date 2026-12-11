@@ -97,7 +97,6 @@ result:
             count:
               type: integer
               minimum: 0
-              maximum: 20
             total:
               type: integer
               minimum: 0
@@ -107,7 +106,6 @@ result:
               type: array
               items:
                 $ref: #/$defs/Test
-              maxItems: 20
           required:
             - count
             - total
@@ -119,7 +117,6 @@ result:
             count:
               type: integer
               minimum: 0
-              maximum: 20
             total:
               type: integer
               minimum: 0
@@ -140,7 +137,6 @@ result:
                 required:
                   - start
                   - tests
-              maxItems: 20
           required:
             - count
             - total
@@ -152,7 +148,6 @@ result:
             count:
               type: integer
               minimum: 0
-              maximum: 20
             total:
               type: integer
               minimum: 0
@@ -163,7 +158,6 @@ result:
               items:
                 type: string
                 minLength: 1
-              maxItems: 20
           required:
             - count
             - total
@@ -202,7 +196,6 @@ result:
                 count:
                   type: integer
                   minimum: 0
-                  maximum: 20
                 total:
                   type: integer
                   minimum: 0
@@ -213,7 +206,6 @@ result:
                   items:
                     type: string
                     minLength: 1
-                  maxItems: 20
               required:
                 - count
                 - total
@@ -256,7 +248,7 @@ result:
             - by
             - says
         Hop:
-          description: One edge of a chain: the file it leaves and its line, the file or package it reaches, its certainty, its hop word and its mechanism.
+          description: One edge of a chain: the file it leaves and its line, the file or package it reaches, its certainty, its hop word where its edge is read from a file's text, and its mechanism.
           type: object
           properties:
             file:
@@ -284,7 +276,6 @@ result:
             - file
             - imports
             - edge
-            - when
             - mechanism
     examples:
       - ordy impact --base HEAD~1

@@ -60,6 +60,24 @@ fn test() -> Value {
     })
 }
 
+/// Returns the schema of a hop of a chain: a hop of `chain.v0`, save that
+/// its `when` stands only where its edge is read from a file's text, as
+/// every edge of this version is (4.2 of `docs/spec/impact.md`).
+fn hop() -> Value {
+    let mut hop = hop_schema();
+    if let Some(fields) = hop.as_object_mut() {
+        fields.insert(
+            "description".to_owned(),
+            json!("One edge of a chain: the file it leaves and its line, the file or package it reaches, its certainty, its hop word where its edge is read from a file's text, and its mechanism."),
+        );
+        fields.insert(
+            "required".to_owned(),
+            json!(["file", "imports", "edge", "mechanism"]),
+        );
+    }
+    hop
+}
+
 /// Returns the JSON Schema of `impact`'s result, as the code states it.
 #[must_use]
 pub fn impact_schema() -> Value {
@@ -100,7 +118,7 @@ pub fn impact_schema() -> Value {
         "$defs": {
             "Ground": ground(),
             "Test": test(),
-            "Hop": hop_schema(&["file", "imports", "edge", "when", "mechanism"])
+            "Hop": hop()
         }
     })
 }

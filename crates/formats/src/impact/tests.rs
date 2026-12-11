@@ -167,9 +167,9 @@ fn a_list_names_its_first_twenty_and_the_suite_counts_every_test() {
     assert!(valid(&value), "{value}");
 }
 
-/// The committed schema refuses a result with no ground, with a decision or a word that this version never gives, and with more tests than a list names.
+/// The committed schema refuses a result with no ground, with a decision or a word that this version never gives, and with a list that does not say whether it is cut.
 ///
-/// Scenario: a valid result, and four made of it: one whose grounds are none, one whose decision is `narrowed`, one whose test is owed by `stage`, and one whose list names 21 tests.
+/// Scenario: a valid result, and four made of it: one whose grounds are none, one whose decision is `narrowed`, one whose test is owed by `stage`, and one whose list of tests holds no `truncated`.
 ///
 /// Expected behavior:
 /// - the first meets the schema, and none of the four does.
@@ -185,13 +185,64 @@ fn the_schema_refuses_a_result_that_this_version_never_gives() {
     let groundless = planted(&|value| value["grounds"] = json!([]));
     let narrowed = planted(&|value| value["decision"] = json!("narrowed"));
     let staged = planted(&|value| value["tests"]["tests"][0]["by"] = json!("stage"));
-    let many = planted(&|value| {
-        let test = value["tests"]["tests"][0].clone();
-        value["tests"]["tests"] = Value::Array(vec![test; SHOWN + 1]);
+    let uncut = planted(&|value| {
+        if let Some(tests) = value["tests"].as_object_mut() {
+            tests.remove("truncated");
+        }
     });
 
     assert!(valid(&whole), "{whole}");
-    for value in [groundless, narrowed, staged, many] {
+    for value in [groundless, narrowed, staged, uncut] {
         assert!(!valid(&value), "{value}");
     }
+}
+
+/// A reader holds no list to a number and reads a hop with no `when`, which a hop that no text gives will be: the schema takes both, and still refuses a hop with no mechanism.
+///
+/// Scenario: a valid result whose one test holds its chain of one hop, and three made of it: one whose list of tests names 21, counted 21; one whose hop holds no `when`; and one whose hop holds no `mechanism`.
+///
+/// Expected behavior:
+/// - the result, the one that names 21 and the one whose hop holds no `when` meet the schema;
+/// - the one whose hop holds no `mechanism` does not.
+#[test]
+fn a_reader_takes_a_list_of_any_length_and_a_hop_with_no_hop_word() {
+    let hop = Hop {
+        file: "tests/test_b.py".to_owned(),
+        line: Some(1),
+        imports: "shop/rates.py".to_owned(),
+        edge: Edge::Possible,
+        when: HopWord::AtImport,
+        mechanism: "string".to_owned(),
+    };
+    let whole = result(
+        vec![unrecorded()],
+        vec![reached("tests/test_b.py", Some(vec![hop]))],
+    )
+    .value();
+    let planted = |plant: &dyn Fn(&mut Value)| {
+        let mut value = whole.clone();
+        plant(&mut value);
+        value
+    };
+
+    let many = planted(&|value| {
+        let test = value["tests"]["tests"][0].clone();
+        let named = SHOWN + 1;
+        value["tests"] = json!({ "count": named, "total": named, "truncated": false, "tests": vec![test; named] });
+    });
+    let wordless = planted(&|value| {
+        if let Some(hop) = value["tests"]["tests"][0]["chain"][0].as_object_mut() {
+            hop.remove("when");
+        }
+    });
+    let unknown = planted(&|value| {
+        if let Some(hop) = value["tests"]["tests"][0]["chain"][0].as_object_mut() {
+            hop.remove("mechanism");
+        }
+    });
+
+    for value in [&whole, &many, &wordless] {
+        assert!(valid(value), "{value}");
+    }
+    assert!(!valid(&unknown), "{unknown}");
 }

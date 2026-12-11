@@ -1,5 +1,0 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-kind = "added"
-breaks = false
-surfaces = ["profile.v0", "ordy profile"]
-text = "Each external package that a profile names says whether its import root is of Python's standard library, as `standard_library`, `true` or `false`: a name that CPython's list of the standard library's modules has held for a final version of Python 3.11 to Python 3.15, read from the name alone with no interpreter run; the counts and the order of the packages are as they were, and `ordy profile --human` says `standard library` after such a package."

@@ -1,5 +1,0 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-kind = "fixed"
-breaks = false
-surfaces = ["ordy profile"]
-text = "The second example of `profile` is `ordy profile .`, which runs as written wherever `ordy profile` does, in place of `ordy profile src`, which is refused in a repository: a folder `src` is no repository's top, or is not there."

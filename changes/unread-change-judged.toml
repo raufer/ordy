@@ -1,5 +1,0 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-kind = "fixed"
-breaks = false
-surfaces = ["ordy check"]
-text = "`ordy check` refuses a touched file that is not read whole only where a held rule could judge it, for the default rules a file with a module name, and counts any other among the files not read whole. A file that the change gives another module name, or one where the base gives it none, is touched though its bytes stay as they were."

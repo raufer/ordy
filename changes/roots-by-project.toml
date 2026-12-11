@@ -1,5 +1,0 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-kind = "added"
-breaks = false
-surfaces = ["profile.v0", "ordy profile"]
-text = "A profile lists each project under `roots.by_project` with its own roots, the roots that its file states and that are dropped, and why it was passed over, says under `imports.external.standard_library` how many of the external packages are of the standard library and how many statements name one, and carries a `detail` for a project passed over for `form` as for one passed over for `invalid`; a reader refuses a profile that lacks any of the three, a list by project that does not hold together or that contradicts the other lists of the roots, and counts of the imports that do not hold together."

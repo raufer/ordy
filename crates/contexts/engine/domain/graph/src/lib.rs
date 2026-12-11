@@ -172,7 +172,7 @@ mod view;
 
 pub use algo::{Direction, Hop, Node, Reached, Witness};
 pub use aligned::{Alignment, Difference, Packages};
-pub use build::{Borne, BuildError, Builder, Ignored, Statements, Way};
+pub use build::{Borne, BuildError, Builder, Declarations, DeclaredLoad, Ignored, Statements, Way};
 pub use edge::{Certainty, Edge, Loads};
 /// The class that Python raises for an import's failure, which [`Fails`]
 /// keeps (2.60 of `docs/spec/graph.md`).
@@ -181,8 +181,8 @@ pub use graph::{Edges, External, Fails, Given, Graph, Missing, MissingAt, Resolv
 pub use id::{Base, ExternalId, FileId, Head, MechanismId, Role, UnitId};
 pub use kind::{Kind, kind, test_module};
 pub use link::{
-    CONFTEST, Codebase, IMPORT_STATEMENT, LINKER, LINKER_READS, LazyMode, PARENT_PACKAGE, TOP,
-    Twice, Written, link, link_ignoring,
+    CONFTEST, Codebase, DECLARED, IMPORT_STATEMENT, LINKER, LINKER_READS, LazyMode, PARENT_PACKAGE,
+    STRING, TOP, Twice, Written, link, link_ignoring,
 };
 pub use overlay::{Overlay, OverlayError};
 pub use roots::{

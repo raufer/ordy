@@ -54,14 +54,25 @@ pub(super) fn hop_word(
     main: MainGuard,
     made_lazy: Made,
 ) -> Loads {
+    let lazy = import.lazy || (made_lazy == Made::Lazy && !kept_eager(import, within));
+    match standing(within, main) {
+        Loads::AtImport if lazy && import.used_while_loading.is_none() => Loads::Later,
+        loads @ (Loads::AtImport | Loads::Later | Loads::ForTypes) => loads,
+    }
+}
+
+/// Returns the hop word of a place that stands in `within`, from the
+/// outside in, where nothing makes it lazy: for types only under an
+/// `if TYPE_CHECKING:`, at any depth; else later, with a function's or a
+/// method's body among its bodies, or in a main guard's body, as `main`
+/// says; else at import (2.6).
+pub(super) fn standing(within: &[&Within], main: MainGuard) -> Loads {
     if guards(within).any(|guard| guard == Guard::TypeChecking) {
         return Loads::ForTypes;
     }
     let in_function =
         bodies(within).any(|body| matches!(body, Body::Function { .. } | Body::Method { .. }));
-    let guarded = main == MainGuard::Within;
-    let lazy = import.lazy || (made_lazy == Made::Lazy && !kept_eager(import, within));
-    if in_function || guarded || (lazy && import.used_while_loading.is_none()) {
+    if in_function || main == MainGuard::Within {
         Loads::Later
     } else {
         Loads::AtImport

@@ -173,6 +173,9 @@ pub struct Builder {
     /// Each dotted name that was said to be a namespace package's. It is
     /// kept beside the content, and not frozen.
     pub(super) namespaces: BTreeSet<Box<str>>,
+    /// What the declarations given write that gives no edge. It is kept
+    /// beside the content, and not frozen.
+    pub(super) declared: super::declared::Kept,
     /// Whether more texts were given than a number of 4 bytes counts.
     pub(super) full: bool,
 }

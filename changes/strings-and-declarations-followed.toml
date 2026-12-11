@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "changed"
+breaks = false
+surfaces = ["ordy why", "ordy reach", "ordy dependents", "ordy describe", "ordy profile"]
+text = "The graph now holds an edge by `string` from a file to each module that a dotted name in its strings gives, possibly, and an edge by `declared` to each module that a `# ordy: loads(...)` comment names, as surely as an import of it; a question follows both, so `why`, `reach` and `dependents` may answer more, while the default rules and `--compat` follow neither. `why`'s description, as `ordy describe` gives it, says that each hop holds its line where its edge keeps one, in place of a line on every hop."

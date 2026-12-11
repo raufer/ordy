@@ -123,13 +123,13 @@ Each next action is made from what the program found and wrote, never from the c
 
 ## 6. The rendering
 
-1. With `--human`, or under `ORDY_OUTPUT=human`, a witness is rendered as a line that says whether it is certain or possible and its weakest hop word, then a line for each hop with the file, its line, the file or package reached, and the hop word and mechanism of its edge; no witness, as a line that says that no route joins the two sets up to the point. A list of members is rendered as a line with its counts, then a line for each member, the possible ones marked.
+1. With `--human`, or under `ORDY_OUTPUT=human`, a witness is rendered as a line that says whether it is certain or possible and its weakest hop word, then a line for each hop with the file, its line where its edge keeps one, the file or package reached, and the hop word and mechanism of its edge; no witness, as a line that says that no route joins the two sets up to the point. A list of members is rendered as a line with its counts, then a line for each member, the possible ones marked.
 2. The rendering shows no fact that the line lacks, and it is not covered (7.3, 7.5 of [`output.md`](output.md)). A refusal is rendered as every refusal is.
 
 ## 7. What is not promised
 
 - Anything of this page, from one release to the next: the two formats are in preview.
-- A `line` in every hop: a hop shows an edge that keeps a line before one that keeps none, where both join its files at one hop word and one certainty (3.11 of [`graph.md`](graph.md)); where only an edge of pytest's loading joins them so, its hop holds no `line` (2.66 of [`graph.md`](graph.md)).
+- A `line` in every hop: a hop shows a certain edge before a possible one, and then an edge that keeps a line before one that keeps none, where both join its files at one hop word (3.11 of [`graph.md`](graph.md)); where the edge that it shows is one of pytest's loading (2.66 of [`graph.md`](graph.md)), as a certain one is before a possible edge by a string that keeps a line, its hop holds no `line`.
 - A route through an external package, and what an external package loads (section 5 of [`graph.md`](graph.md)).
 - More than one chain for one question: `--avoiding` asks again for another, as 5.1 offers.
 - A graph at a revision that a history holds, or a graph of a change: each question reads the working tree as it stands.

@@ -4,6 +4,7 @@
 use crate::edge::Edge;
 use crate::graph::Onward;
 use crate::id::{ExternalId, FileId, MechanismId, Role};
+use crate::link::IMPORT_STATEMENT;
 use crate::row::Row;
 
 use super::chain::{Hop, Node, Witness};
@@ -308,8 +309,9 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
     /// Returns the hop from `file` to `next`: of the followed edges that
     /// join them, the first by hop word, at import before later before for
     /// types only, then a certain one before a possible one, then one that
-    /// keeps a line before one that keeps none, then by the mechanism's
-    /// label; into a package, the edge of the first hop word (3.11, 3.17).
+    /// keeps a line before one that keeps none, then one by an import
+    /// statement before any other, then by the mechanism's label; into a
+    /// package, the edge of the first hop word (3.11, 3.17).
     /// On the certain view every edge is certain.
     fn shown(&self, file: FileId<R>, next: Node<R>) -> Option<Hop<R>> {
         let view = &self.ways.view;
@@ -319,6 +321,7 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
                     return None;
                 }
                 let graph = view.graph();
+                let statement = graph.mechanism(IMPORT_STATEMENT);
                 self.rows
                     .rows(file)
                     .filter(|(manner, target)| {
@@ -334,7 +337,9 @@ impl<'s, 'bytes, R: Role> Search<'s, 'bytes, R> {
                     })
                     .min_by_key(|edge| {
                         let lineless = graph.line(*edge).is_none();
-                        (edge.loads, edge.certainty, lineless, edge.mechanism.index())
+                        let other = Some(edge.mechanism) != statement;
+                        let label = edge.mechanism.index();
+                        (edge.loads, edge.certainty, lineless, other, label)
                     })
                     .map(Hop::File)
             }

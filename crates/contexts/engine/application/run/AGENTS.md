@@ -20,7 +20,7 @@ A crate of the engine's `application`, whose manifest names what it depends on. 
 - **A question is answered as `docs/spec/questions.md` states, over the possible graph: a set that names nothing is refused with the nearest names (4.5), never answered as empty, and its words are read from the home that the repository holding the folder gives, the refusals in the order of 4.7.** Held by `src/question/tests.rs` and `src/engine/tests/questions.rs`.
 - **A native check is judged as `docs/spec/check.md` states.** Held by `src/check/tests/` and the host's `checked.rs`.
 - **A change's head and base are resolved in `src/resolve/` alone, and `check` and `impact` ask there,** so that the two never differ on what a change is. Held by `src/check/tests/bases.rs` and `src/impact/tests/bases.rs`.
-- **What a change can reach is answered as `docs/spec/impact.md` states, and its decision is every test while no recording is read: the files touched are told by the ids that the build keeps, and bytes are read only where those differ.** Held by `src/impact/tests/` and the host's `impacted.rs`.
+- **What a change can reach is answered as `docs/spec/impact.md` states, and its decision is every test while no recording is read: the files touched are told by the ids that the build keeps, and bytes are read only where those differ.** Held by `src/impact/tests/` and the host's `stated/impacted.rs`.
 - **The modules depend in one direction: `profile`, `question` and `compatible`, then `build`, then `resolve`, then `check` and `impact`, then `engine`, then `spell`.** Held by nothing yet.
 
 ## Language

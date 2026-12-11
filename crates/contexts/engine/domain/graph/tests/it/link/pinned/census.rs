@@ -2,15 +2,18 @@
 //! The census of the pin: what linking reads of a codebase and what it gives of it, each as a line, so that the pin's inputs are held to reach every line.
 
 use std::collections::BTreeSet;
+use std::num::NonZeroU32;
 
-use facts::{Body, Change, Clause, Defined, Extent, Guard, Imported, Origin, Within};
+use facts::{
+    Anchor, Body, Change, Clause, Defined, Extent, Facts, Guard, Imported, Origin, Values, Within,
+};
 use ordy_graph::{
     Builder, Certainty, Codebase, Found, Given, Graph, Head, Kind, LazyMode, Loads, Rooted, Way,
     Why,
 };
 
 /// Every line of the census: what linking reads, then what it gives.
-pub(crate) const CENSUS: [&str; 74] = [
+pub(crate) const CENSUS: [&str; 89] = [
     "a package's file",
     "a module",
     "a source file",
@@ -64,6 +67,15 @@ pub(crate) const CENSUS: [&str; 74] = [
     "a project passed over, its file invalid",
     "the lazy mode normal",
     "the lazy mode all",
+    "a string literal",
+    "a folded string of known values",
+    "a folded string whose value is open",
+    "a folded string after `__name__`",
+    "a folded string after `__package__` in a module",
+    "a folded string after a name that `import` binds",
+    "a folded string after a name that `import ... as` binds",
+    "a folded string after a name that `from` binds",
+    "a declaration of loads",
     "an edge certain at import",
     "an edge certain later",
     "an edge certain for types",
@@ -73,6 +85,12 @@ pub(crate) const CENSUS: [&str; 74] = [
     "an edge to a parent package",
     "an edge to a parent package that no statement gives",
     "an edge to a conftest",
+    "an edge through a basedir",
+    "an edge through a basedir, possible",
+    "an edge by a string",
+    "an edge by a declaration",
+    "a declared name that names nothing",
+    "a declaration of another verb",
     "an edge into an external package",
     "a missing import",
     "a missing import caught",
@@ -164,9 +182,57 @@ const fn stands(within: &Within) -> &'static str {
     }
 }
 
+/// Returns the lines of what linking reads of the strings and the
+/// declarations of the file at `path`, whose facts are `facts`: a literal, a
+/// folded string of each value and after each anchor, and a declaration of
+/// loads.
+fn strings(path: &str, facts: &Facts, lines: &mut BTreeSet<&'static str>) {
+    let package = path.rsplit('/').next() == Some("__init__.py");
+    if !facts.strings.is_empty() {
+        lines.insert("a string literal");
+    }
+    for folded in &facts.folded {
+        lines.insert(match folded.value {
+            Values::Known(_) => "a folded string of known values",
+            Values::Open { .. } => "a folded string whose value is open",
+        });
+        let imported = |at: u32| {
+            usize::try_from(at)
+                .ok()
+                .and_then(|at| facts.imports.get(at))
+        };
+        let after = match folded.start {
+            Some(Anchor::Module) => Some("a folded string after `__name__`"),
+            Some(Anchor::Package) if !package => {
+                Some("a folded string after `__package__` in a module")
+            }
+            Some(Anchor::Imported(at)) => imported(at).and_then(|import| match &import.imported {
+                Imported::Module { alias: None, .. } => {
+                    Some("a folded string after a name that `import` binds")
+                }
+                Imported::Module { alias: Some(_), .. } => {
+                    Some("a folded string after a name that `import ... as` binds")
+                }
+                Imported::Name { .. } => Some("a folded string after a name that `from` binds"),
+                Imported::Star { .. } => None,
+            }),
+            Some(Anchor::Package) | None => None,
+        };
+        lines.extend(after);
+    }
+    if facts
+        .pragmas
+        .iter()
+        .any(|pragma| pragma.tool == "ordy" && pragma.verb == "loads")
+    {
+        lines.insert("a declaration of loads");
+    }
+}
+
 /// Returns the lines of what linking reads of each file of `codebase`
-/// beside its imports: whether it is a package's file, its kind, its lists
-/// of lazy modules and, of a package's file, its definitions.
+/// beside its imports: whether it is a package's file, its kind, its
+/// strings and declarations, its lists of lazy modules and, of a package's
+/// file, its definitions.
 fn files(codebase: &Codebase<'_>, lines: &mut BTreeSet<&'static str>) {
     for file in &codebase.files {
         let name = file.path.rsplit('/').next().unwrap_or(file.path);
@@ -180,6 +246,7 @@ fn files(codebase: &Codebase<'_>, lines: &mut BTreeSet<&'static str>) {
             Kind::Source => "a source file",
             Kind::Test => "a test file",
         });
+        strings(file.path, file.facts, lines);
         for list in &file.facts.lazy_modules {
             lines.insert(match list.change {
                 Change::Sets => "a list of lazy modules set",
@@ -252,6 +319,27 @@ fn found(codebase: &Codebase<'_>, lines: &mut BTreeSet<&'static str>) {
     }
 }
 
+/// Returns the line of an edge's mechanism, where its mechanism has one:
+/// by its `label`, of `certainty`, keeping `line`.
+fn by_mechanism(
+    label: &str,
+    certainty: Certainty,
+    line: Option<NonZeroU32>,
+) -> Option<&'static str> {
+    Some(match label {
+        ordy_graph::PARENT_PACKAGE if line.is_none() => {
+            "an edge to a parent package that no statement gives"
+        }
+        ordy_graph::PARENT_PACKAGE => "an edge to a parent package",
+        ordy_graph::CONFTEST => "an edge to a conftest",
+        ordy_graph::BASEDIR if certainty == Certainty::Certain => "an edge through a basedir",
+        ordy_graph::BASEDIR => "an edge through a basedir, possible",
+        ordy_graph::STRING => "an edge by a string",
+        ordy_graph::DECLARED => "an edge by a declaration",
+        _ => return None,
+    })
+}
+
 /// Returns the lines of what linking gives: each edge's manner and its
 /// mechanism, what a statement names outside the codebase, what each
 /// dotted name gives and the names that several files bear. Linking gives
@@ -262,17 +350,8 @@ fn found(codebase: &Codebase<'_>, lines: &mut BTreeSet<&'static str>) {
 fn given(builder: &Builder, graph: &Graph<'_, Head>, lines: &mut BTreeSet<&'static str>) {
     for file in graph.files() {
         for edge in graph.edges_from(file) {
-            let label = graph.label(edge.mechanism);
-            if label == Some(ordy_graph::PARENT_PACKAGE) {
-                lines.insert(if graph.line(edge).is_none() {
-                    "an edge to a parent package that no statement gives"
-                } else {
-                    "an edge to a parent package"
-                });
-            }
-            if label == Some(ordy_graph::CONFTEST) {
-                lines.insert("an edge to a conftest");
-            }
+            let label = graph.label(edge.mechanism).unwrap_or_default();
+            lines.extend(by_mechanism(label, edge.certainty, graph.line(edge)));
             lines.insert(match (edge.certainty, edge.loads) {
                 (Certainty::Certain, Loads::AtImport) => "an edge certain at import",
                 (Certainty::Certain, Loads::Later) => "an edge certain later",
@@ -284,6 +363,13 @@ fn given(builder: &Builder, graph: &Graph<'_, Head>, lines: &mut BTreeSet<&'stat
         }
     }
     let statements = builder.statements();
+    let declarations = builder.declarations();
+    if !declarations.missing.is_empty() {
+        lines.insert("a declared name that names nothing");
+    }
+    if !declarations.other.is_empty() {
+        lines.insert("a declaration of another verb");
+    }
     for (counted, line) in [
         (statements.external, "an edge into an external package"),
         (statements.missing, "a missing import"),

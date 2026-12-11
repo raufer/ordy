@@ -2,6 +2,7 @@
 //! The sets that a rule set asks of one graph, each asked once: a universe once for each rule that names it, and a selector once for each text, universe and reading where it reads the graph, or once for each text and universe where it reads none (5.1 of `docs/spec/rules.md`).
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use graph::{
     Binding, Certainty, FileId, Followed, Graph, Kind, Point, Position, Role, Selector, Set, Signs,
@@ -39,6 +40,13 @@ enum Key {
 /// follow where they are given nothing.
 type SetKey = (String, usize, Option<(Reading, Point, Vec<String>)>);
 
+/// What a rule's members are asked under: the number of its subject's set
+/// and its grain. The rules of one subject share its members.
+pub(crate) type Subjected = (usize, Grain);
+
+/// A rule's members, with what they are asked under.
+pub(crate) type Members<R> = (Subjected, Rc<[Held<R>]>);
+
 /// The sets asked of one graph, each kept by what it is asked under.
 pub(crate) struct Asked<'bytes, R: Role> {
     /// The graph.
@@ -49,6 +57,9 @@ pub(crate) struct Asked<'bytes, R: Role> {
     keys: BTreeMap<SetKey, usize>,
     /// The sets asked, each of files and external packages.
     sets: Vec<Set<R>>,
+    /// The members asked, by the number of their set and their grain: the
+    /// rules that share a subject share its members.
+    members: BTreeMap<Subjected, Rc<[Held<R>]>>,
 }
 
 /// Returns the files of `graph` that `universe` holds, in the order of
@@ -83,6 +94,7 @@ impl<'bytes, R: Role> Asked<'bytes, R> {
             universes: Vec::new(),
             keys: BTreeMap::new(),
             sets: Vec::new(),
+            members: BTreeMap::new(),
         }
     }
 
@@ -208,7 +220,8 @@ impl<'bytes, R: Role> Asked<'bytes, R> {
     /// Returns the members of `subject` within the universe numbered
     /// `universe` on `reading`, in the order of their names, each with its
     /// files (1.3, 1.4): each file of its set at the grain of files, and
-    /// each unit that holds a file of it at the grain of units.
+    /// each unit that holds a file of it at the grain of units; asked once
+    /// for each set and grain, and given with what it is asked under.
     ///
     /// # Errors
     ///
@@ -219,12 +232,23 @@ impl<'bytes, R: Role> Asked<'bytes, R> {
         universe: usize,
         reading: Reading,
         followed: &Followed,
-    ) -> Result<Vec<Held<R>>, Unbound> {
+    ) -> Result<Members<R>, Unbound> {
         let at = self.set(&subject.set, universe, reading, followed)?;
+        let key = (at, subject.grain);
+        if let Some(members) = self.members.get(&key) {
+            return Ok((key, Rc::clone(members)));
+        }
+        let members: Rc<[Held<R>]> = self.held(at, subject.grain).into();
+        self.members.insert(key, Rc::clone(&members));
+        Ok((key, members))
+    }
+
+    /// Returns the members at `grain` of the set numbered `at`.
+    fn held(&self, at: usize, grain: Grain) -> Vec<Held<R>> {
         let graph = self.graph;
         let files = self.sets.get(at).map(|set| set.files(&graph));
         let path = |file| graph.path(file).unwrap_or_default().to_owned();
-        Ok(match subject.grain {
+        match grain {
             Grain::Files => files
                 .into_iter()
                 .flatten()
@@ -249,7 +273,7 @@ impl<'bytes, R: Role> Asked<'bytes, R> {
                     })
                     .collect()
             }
-        })
+        }
     }
 
     /// Returns, for each member of `members`, the files of the set that

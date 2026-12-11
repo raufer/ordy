@@ -30,7 +30,7 @@ pub(in crate::written) struct Reading {
     /// What the outcome assumes of the order.
     pub(in crate::written) assumed: Assumed,
     /// Where that name gives nothing, the paths at which the file of its
-    /// first part that gives nothing would stand (2.68).
+    /// missing part would stand (2.68).
     pub(in crate::written) would_be: Vec<String>,
 }
 
@@ -135,7 +135,7 @@ impl Walker<'_> {
     /// (2.26).
     fn reading(&self, module: &str, name: Option<&str>, parts: &[&str], way: &Way) -> Reading {
         let looked = Looked::of(parts, way);
-        let would_be = self.would_be(parts, way);
+        let would_be = way.would_be(parts);
         let alone = |name: String, looked: Looked, binder: Option<File>| Reading {
             ends_with_the_imported: name.len() > module.len(),
             name,

@@ -17,6 +17,13 @@ use imported::After;
 pub(super) use imported::Outcomes;
 pub(super) use way::Way;
 use way::{Every, merged};
+/// How a name is started: with the project that stands first, or none
+/// where the projects stand in any order; on the orders of a group; its
+/// ways kept as one or apart; and with the basedir, by its folder's
+/// number, that a run's path holds before the roots, where there is one
+/// (2.79).
+type Start = (Option<u32>, Group, Kept, Option<u32>);
+
 /// How the ways of a prefix are kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Kept {
@@ -82,9 +89,8 @@ pub(super) struct Lookups<'index, 'given> {
     roots: Path,
     /// The prefixes read.
     states: Vec<State>,
-    /// The name of no part, by the project that stands first, the group
-    /// of orders, and how the ways are kept.
-    starts: BTreeMap<(Option<u32>, Group, Kept), usize>,
+    /// The name of no part, by how it is started.
+    starts: BTreeMap<Start, usize>,
     /// What each first part is in the roots.
     firsts: BTreeMap<Box<str>, Taken>,
     /// Each name read after each way of a prefix, apart for each of
@@ -122,15 +128,20 @@ impl<'index, 'given> Lookups<'index, 'given> {
         ways.map_or_else(|| Rc::from([]), Rc::clone)
     }
 
-    /// Returns the name of no part, read on the orders of `group` with
-    /// the project `first` first: one way, which looks the first part up
-    /// in the roots.
-    fn start(&mut self, first: Option<u32>, group: Group, kept: Kept) -> usize {
+    /// Returns the name of no part, started as `start` says: one way,
+    /// which looks the first part up in the roots, or in the basedir that
+    /// the start names and then the roots (2.79).
+    fn start(&mut self, start: Start) -> usize {
         let fresh = self.states.len();
-        let state = *self.starts.entry((first, group, kept)).or_insert(fresh);
+        let state = *self.starts.entry(start).or_insert(fresh);
+        let (first, group, kept, basedir) = start;
         if state == fresh {
+            let path = basedir.map_or_else(
+                || self.roots.clone(),
+                |folder| self.index.before_the_roots(folder),
+            );
             let way = Way {
-                path: self.roots.clone(),
+                path,
                 part: None,
                 lacks: None,
                 open: true,
@@ -321,13 +332,8 @@ impl<'index, 'given> Lookups<'index, 'given> {
     /// part where the part before it says (2.19, 2.20). The ways are
     /// kept as `start` says; a reading until a prefix passes ends there,
     /// with none.
-    fn read(
-        &mut self,
-        start: (Option<u32>, Group, Kept),
-        name: &str,
-        until: Until,
-    ) -> Option<usize> {
-        let mut state = self.start(start.0, start.1, start.2);
+    fn read(&mut self, start: Start, name: &str, until: Until) -> Option<usize> {
+        let mut state = self.start(start);
         let mut end = 0;
         for part in name.split('.') {
             end += part.len();
@@ -344,7 +350,7 @@ impl<'index, 'given> Lookups<'index, 'given> {
     /// Returns the dotted `name` read on the orders of `group`, with the
     /// project `first` first, the ways that are alike as one.
     pub(super) fn look_up(&mut self, first: Option<u32>, group: Group, name: &str) -> usize {
-        let read = self.read((first, group, Kept::AsOne), name, Until::TheEnd);
+        let read = self.read((first, group, Kept::AsOne, None), name, Until::TheEnd);
         read.unwrap_or_default()
     }
 
@@ -352,7 +358,7 @@ impl<'index, 'given> Lookups<'index, 'given> {
     /// project `first` first, each way of it kept apart: one for each
     /// thing that an order assumes.
     pub(super) fn each_way(&mut self, first: Option<u32>, group: Group, name: &str) -> usize {
-        let read = self.read((first, group, Kept::Apart), name, Until::TheEnd);
+        let read = self.read((first, group, Kept::Apart, None), name, Until::TheEnd);
         read.unwrap_or_default()
     }
 
@@ -431,6 +437,6 @@ impl<'index, 'given> Lookups<'index, 'given> {
     /// Returns the name of no part as the orders of `group` read it with
     /// the project `first` first.
     pub(super) fn top(&mut self, first: Option<u32>, group: Group) -> usize {
-        self.start(first, group, Kept::AsOne)
+        self.start((first, group, Kept::AsOne, None))
     }
 }

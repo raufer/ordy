@@ -2,11 +2,12 @@
 //! What each rule asks on one reading, its members and its second set, and the rules grouped by the view that they follow, so that each group shares one closure.
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
-use graph::{Cut, Followed, Role, Set, Unbound};
+use graph::{Cut, Followed, Role, Selector, Set, Unbound};
 
 use super::Reading;
-use super::asked::{Asked, Held};
+use super::asked::{Asked, Held, Subjected};
 use super::{alone, naming, reaching};
 use crate::rule::{Forbids, Form, Rule};
 use crate::verdict::Found;
@@ -18,8 +19,10 @@ pub(super) struct Ask<R: Role> {
     pub(super) rule: usize,
     /// The number of its universe.
     pub(super) universe: usize,
+    /// What its members are asked under.
+    pub(super) subject: Subjected,
     /// Its members, in the order of their names.
-    pub(super) members: Vec<Held<R>>,
+    pub(super) members: Rc<[Held<R>]>,
     /// What its members are judged against.
     pub(super) target: Target<R>,
 }
@@ -40,13 +43,35 @@ pub(super) enum Target<R: Role> {
 /// follow, by its point and its labels.
 type Shared = (usize, graph::Point, Vec<String>);
 
+/// The asks of a group of rules: those judged on one closure of their view,
+/// and the forbids that avoid a set or have a cut, of which that closure
+/// shows only which may be broken.
+struct Group<R: Role> {
+    /// The asks judged together.
+    together: Vec<Ask<R>>,
+    /// The asks judged each alone.
+    apart: Vec<Ask<R>>,
+}
+
+impl<R: Role> Default for Group<R> {
+    fn default() -> Self {
+        Self {
+            together: Vec::new(),
+            apart: Vec::new(),
+        }
+    }
+}
+
 /// Returns what `reading` finds of each rule of `rules` that `which` names,
 /// in their order, each found by its identity with its proof; nothing for
 /// a rule that it does not name; [`Unbound`] for a rule whose subject names
 /// the member in hand. A group of rules whose closure on files would take
 /// more than `pays` words is asked of the unit graph first. A rule with a
 /// cut in `cuts`, at its own place, and a forbid on reaching with a set to
-/// avoid are each judged alone, on their own view.
+/// avoid are each judged alone, on their own view, and only where the
+/// closure of its group shows that it may be broken: a forbid as
+/// [`reaching::hit`] says, and an acyclic rule where its group finds a
+/// breach without the cut.
 pub(super) fn found<R: Role>(
     asked: &mut Asked<'_, R>,
     rules: &[Rule],
@@ -57,7 +82,8 @@ pub(super) fn found<R: Role>(
     let none = Cut::of([]);
     let mut found: Vec<Result<Found<R>, Unbound>> =
         rules.iter().map(|_| Ok(Found::new())).collect();
-    let mut groups: BTreeMap<Shared, Vec<Ask<R>>> = BTreeMap::new();
+    let mut groups: BTreeMap<Shared, Group<R>> = BTreeMap::new();
+    let mut again: Vec<usize> = Vec::new();
     for (at, rule) in rules.iter().enumerate() {
         if !which.get(at).copied().unwrap_or(false) {
             continue;
@@ -69,40 +95,63 @@ pub(super) fn found<R: Role>(
                 continue;
             }
         };
-        let cut = cuts.get(at).filter(|cut| !cut.is_empty());
-        let avoids = matches!(
-            rule.form,
+        let cut = cuts.get(at).unwrap_or(&none);
+        let apart = match &rule.form {
             Form::Forbid {
-                forbids: Forbids::Reaching,
-                avoiding: Some(_),
+                forbids: Forbids::Naming,
                 ..
+            } => {
+                let one = naming::found(asked, rule, reading, &ask, cut);
+                set(&mut found, at, Ok(one));
+                continue;
             }
-        );
-        if cut.is_some() || avoids {
-            let one = alone::found(asked, rules, reading, ask, (cut.unwrap_or(&none), pays));
-            set(&mut found, at, one);
-            continue;
-        }
-        if let Form::Forbid {
-            forbids: Forbids::Naming,
-            ..
-        } = rule.form
-        {
-            let one = naming::found(asked, rule, reading, &ask, &none);
-            set(&mut found, at, Ok(one));
-            continue;
-        }
+            Form::Forbid { avoiding, .. } => {
+                if avoiding.as_ref().is_some_and(Selector::names_a_member) {
+                    set(&mut found, at, Err(Unbound));
+                    continue;
+                }
+                avoiding.is_some() || !cut.is_empty()
+            }
+            Form::Acyclic { .. } => {
+                if !cut.is_empty() {
+                    again.push(at);
+                }
+                false
+            }
+        };
         let labels = rule.followed.labels().map(str::to_owned).collect();
         let shared = (ask.universe, rule.followed.point(), labels);
-        groups.entry(shared).or_default().push(ask);
+        let group = groups.entry(shared).or_default();
+        if apart {
+            group.apart.push(ask);
+        } else {
+            group.together.push(ask);
+        }
     }
-    for ((universe, point, labels), asks) in groups {
+    for ((universe, point, labels), group) in groups {
         let named: Vec<&str> = labels.iter().map(String::as_str).collect();
         let followed = Followed::naming(point, &named);
         let view = asked.view(universe, reading.positive(), &followed);
-        for (at, one) in reaching::found(asked, rules, &view, asks, pays) {
+        for (at, one) in reaching::found(asked, rules, &view, group.together, pays) {
             set(&mut found, at, Ok(one));
         }
+        for ask in reaching::hit(asked, &view, group.apart, pays) {
+            let at = ask.rule;
+            let cut = cuts.get(at).unwrap_or(&none);
+            let one = alone::found(asked, rules, reading, ask, (cut, pays));
+            set(&mut found, at, one);
+        }
+    }
+    for at in again {
+        let broken = found
+            .get(at)
+            .is_some_and(|one| one.as_ref().is_ok_and(|one| !one.is_empty()));
+        let (Some(rule), Some(cut), true) = (rules.get(at), cuts.get(at), broken) else {
+            continue;
+        };
+        let one = ask(asked, rule, at, reading)
+            .and_then(|ask| alone::found(asked, rules, reading, ask, (cut, pays)));
+        set(&mut found, at, one);
     }
     found
 }
@@ -132,10 +181,10 @@ pub(super) fn ask<R: Role>(
     let universe = asked.universe(&rule.universe);
     let followed = &rule.followed;
     let subject = rule.form.subject();
-    let members = asked.members(subject, universe, reading, followed)?;
+    let (subjected, members) = asked.members(subject, universe, reading, followed)?;
     let target = match &rule.form {
         Form::Forbid { to, .. } if to.names_a_member() => {
-            let flipped = asked.members(subject, universe, reading.flipped(), followed)?;
+            let (_, flipped) = asked.members(subject, universe, reading.flipped(), followed)?;
             let signs = reading.signs(followed);
             Target::PerMember(asked.in_hand(to, universe, signs, (&members, &flipped)))
         }
@@ -145,6 +194,7 @@ pub(super) fn ask<R: Role>(
     Ok(Ask {
         rule: at,
         universe,
+        subject: subjected,
         members,
         target,
     })

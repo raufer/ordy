@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Routes that the edges of pytest's loading alone close, which the compatible reading does not follow.
+# Routes that the edges of pytest's loading alone close, or that a name read through pytest's basedirs gives, which the compatible reading does not follow.
 # Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
 
 case a-conftest-s-scope-and-a-test-module-s-package
@@ -7,9 +7,12 @@ path .
 file pkg/__init__.py
 file pkg/a.py
 | x = 1
+file pkg/c.py
+| x = 1
 file pkg/conftest.py
 | import pkg.a
 file pkg/sub/__init__.py
+| import pkg.c
 file pkg/sub/test_b.py
 | import pkg.a
 file .importlinter
@@ -25,14 +28,49 @@ file .importlinter
 |     pkg.conftest
 |
 | [importlinter:contract:runner]
-| name = test not its package
+| name = test not what its package imports
 | type = forbidden
 | source_modules =
 |     pkg.sub.test_b
 | forbidden_modules =
-|     pkg.sub
+|     pkg.c
 contract scope kept
 ignored 0
 contract runner kept
+ignored 0
+end
+
+case a-test-s-bare-name-through-its-basedir
+path .
+file ns/core.py
+| x = 1
+file ns/tests/helpers.py
+| x = 1
+file ns/tests/test_a.py
+| import helpers
+| import ns.core
+file .importlinter
+| [importlinter]
+| root_package = ns
+|
+| [importlinter:contract:bare]
+| name = a test not its helper
+| type = forbidden
+| source_modules =
+|     ns.tests.test_a
+| forbidden_modules =
+|     ns.tests.helpers
+|
+| [importlinter:contract:roots]
+| name = a test not the core
+| type = forbidden
+| source_modules =
+|     ns.tests.test_a
+| forbidden_modules =
+|     ns.core
+contract bare kept
+ignored 0
+contract roots broken
+pair ns.tests.test_a ns.core 1
 ignored 0
 end

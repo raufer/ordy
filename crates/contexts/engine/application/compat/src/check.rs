@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Contracts checked on one graph: each read into rules, every rule judged at once with its contract's cut, and each breach named by the pair of modules that it stands under in import-linter's terms (5.1 and 5.2 of `docs/spec/compat.md`).
+//! Contracts checked on one graph: each read into rules, every rule judged at once with its contract's cut, each breach named by the pair of modules that it stands under in import-linter's terms, and each pair's chains, which share no import (5.1 and 5.2 of `docs/spec/compat.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use graph::{Certainty, Cut, Graph, Head, Node, Role, View};
-use rules::{Breach, Forbidden, Member, Proof, judge_all_without};
+use graph::{Certainty, Cut, FileId, Graph, Head, Hop, Node, Role, Set, Signs, View, Witness};
+use rules::{Breach, Forbidden, Forbids, Form, Member, Proof, judge_all_without};
 
+use crate::chains::apart;
 use crate::contract::{Contract, made};
 use crate::modules::{Modules, package_of};
 use crate::nominate::Imports;
@@ -112,69 +113,137 @@ fn node<R: Role>(modules: &Modules<'_, '_, R>, breach: &Breach<R>) -> Option<(No
     Some((member, reached))
 }
 
-/// Returns a breach's chain, by its modules.
-fn chain<R: Role>(modules: &Modules<'_, '_, R>, proof: &Proof<R>) -> Vec<String> {
+/// Returns the nodes of `witness`, in order.
+fn nodes<R: Role>(witness: &Witness<R>) -> Vec<Node<R>> {
+    std::iter::once(witness.start)
+        .chain(witness.hops.iter().filter_map(Hop::to))
+        .collect()
+}
+
+/// Returns `nodes` by their modules.
+fn names<R: Role>(modules: &Modules<'_, '_, R>, nodes: &[Node<R>]) -> Vec<String> {
     let graph = modules.graph();
-    let name = |node: Node<R>| -> String {
-        match node {
+    nodes
+        .iter()
+        .map(|node| match *node {
             Node::File(file) => modules.name(file).unwrap_or_default().to_owned(),
             Node::External(package) => graph.external_name(package).unwrap_or_default().to_owned(),
-        }
-    };
+        })
+        .collect()
+}
+
+/// Returns a breach's chain, by its modules.
+fn chain<R: Role>(modules: &Modules<'_, '_, R>, proof: &Proof<R>) -> Vec<String> {
     match proof {
-        Proof::Chain(witness) => std::iter::once(witness.start)
-            .chain(witness.hops.iter().filter_map(graph::Hop::to))
-            .map(name)
-            .collect(),
-        Proof::Hop(hop) => std::iter::once(Node::File(hop.from()))
-            .chain(hop.to())
-            .map(name)
-            .collect(),
-        Proof::Cycle { there, .. } => std::iter::once(there.start)
-            .chain(there.hops.iter().filter_map(graph::Hop::to))
-            .map(name)
-            .collect(),
+        Proof::Chain(witness) => names(modules, &nodes(witness)),
+        Proof::Hop(hop) => {
+            let nodes: Vec<Node<R>> = std::iter::once(Node::File(hop.from()))
+                .chain(hop.to())
+                .collect();
+            names(modules, &nodes)
+        }
+        Proof::Cycle { there, .. } => names(modules, &nodes(there)),
     }
 }
 
+/// What the chains of a contract's pairs are searched on: the view of the
+/// rules' universe, and the contract's cut.
+type Searched<'s, 'bytes, R> = (&'s View<'bytes, R>, &'s Cut<R>);
+
 /// The pairs of modules that a contract's breaches stand under, each with
-/// its chains.
-type Found = BTreeMap<(String, String), BTreeSet<Vec<String>>>;
+/// its chains, in the order that they are listed.
+type Found = BTreeMap<(String, String), Vec<Vec<String>>>;
+
+/// The files that start the breaches of one rule under each pair of
+/// modules, and the nodes that they reach.
+type Ends<R> = BTreeMap<(String, String), (BTreeSet<FileId<R>>, BTreeSet<Node<R>>)>;
 
 /// Returns the pairs that `breaches` of `paired` stand under, with their
-/// chains, merged into `pairs`.
+/// chains, merged into `pairs`: of a forbid on reaching, those that
+/// [`apart`] gives, searched on `searched` from the files that start the
+/// pair's breaches to the nodes that they reach, avoiding the rule's set to
+/// avoid; of any other rule, each breach's proof.
 fn pairs_of<R: Role>(
     modules: &Modules<'_, '_, R>,
-    paired: &Paired,
-    breaches: &[Breach<R>],
+    (paired, breaches): (&Paired, &[Breach<R>]),
+    searched: Searched<'_, '_, R>,
     pairs: &mut Found,
 ) {
+    let reaching = match &paired.rule.form {
+        Form::Forbid {
+            forbids: Forbids::Reaching,
+            avoiding,
+            ..
+        } => Some(avoiding),
+        Form::Forbid { .. } | Form::Acyclic { .. } => None,
+    };
+    let mut ends: Ends<R> = BTreeMap::new();
+    let mut of_member: BTreeMap<Node<R>, Vec<String>> = BTreeMap::new();
+    let mut of_reached: BTreeMap<Node<R>, Vec<String>> = BTreeMap::new();
     for breach in breaches {
         let Some((member, reached)) = node(modules, breach) else {
             continue;
         };
-        let chain = chain(modules, &breach.proof);
-        for importer in named(modules, &paired.importer, member) {
-            for imported in named(modules, &paired.imported, reached) {
-                pairs
-                    .entry((importer.clone(), imported))
-                    .or_default()
-                    .insert(chain.clone());
+        let chain = reaching.is_none().then(|| chain(modules, &breach.proof));
+        let from = of_member
+            .entry(member)
+            .or_insert_with(|| named(modules, &paired.importer, member));
+        let to = of_reached
+            .entry(reached)
+            .or_insert_with(|| named(modules, &paired.imported, reached));
+        for importer in from.iter() {
+            for imported in to.iter() {
+                let key = (importer.clone(), imported.clone());
+                match (&chain, member) {
+                    (Some(chain), _) => pairs.entry(key).or_default().push(chain.clone()),
+                    (None, Node::File(file)) => {
+                        let held = ends.entry(key).or_default();
+                        held.0.insert(file);
+                        held.1.insert(reached);
+                    }
+                    (None, Node::External(_)) => {
+                        pairs.entry(key).or_default();
+                    }
+                }
             }
         }
+    }
+    let Some(avoiding) = reaching else {
+        return;
+    };
+    let graph = modules.graph();
+    let signs = Signs {
+        positive: Certainty::Possible,
+        negative: Certainty::Possible,
+        followed: &paired.rule.followed,
+    };
+    let avoided: BTreeSet<FileId<R>> = avoiding
+        .as_ref()
+        .and_then(|avoiding| avoiding.set(graph, signs, None).ok())
+        .map_or_else(BTreeSet::new, |set| {
+            set.into_files(graph).files(graph).collect()
+        });
+    let view = searched.0.clone().without(searched.1);
+    for (key, (from, to)) in ends {
+        let chains = apart(&view, (&from, &to), &avoided);
+        pairs
+            .entry(key)
+            .or_default()
+            .extend(chains.iter().map(|chain| names(modules, chain)));
     }
 }
 
 /// Returns the pairs that each contract of `read` is broken by, every rule
-/// judged at once with its contract's cut, and the contracts of which a
-/// rule is unbound.
+/// judged at once with its contract's cut, each pair's chains searched on
+/// `view`, and the contracts of which a rule is unbound.
 fn judged<R: Role>(
     modules: &Modules<'_, '_, R>,
+    view: &View<'_, R>,
     read: &[Translated<R>],
 ) -> (Vec<Found>, BTreeSet<usize>) {
     let mut rules = Vec::new();
     let mut cuts: Vec<Cut<R>> = Vec::new();
-    let mut owner: Vec<(usize, &Paired)> = Vec::new();
+    let mut owner: Vec<(usize, &Paired, &Cut<R>)> = Vec::new();
     for (at, translated) in read.iter().enumerate() {
         if let Translated::Rules {
             rules: paired, cut, ..
@@ -183,16 +252,18 @@ fn judged<R: Role>(
             for one in paired {
                 rules.push(one.rule.clone());
                 cuts.push(cut.clone());
-                owner.push((at, one));
+                owner.push((at, one, cut));
             }
         }
     }
     let judged = judge_all_without(modules.graph(), &rules, &cuts);
     let mut found: Vec<Found> = vec![BTreeMap::new(); read.len()];
     let mut unbound: BTreeSet<usize> = BTreeSet::new();
-    for ((at, one), judgment) in owner.into_iter().zip(judged) {
+    for ((at, one, cut), judgment) in owner.into_iter().zip(judged) {
         match (judgment, found.get_mut(at)) {
-            (Ok(judgment), Some(pairs)) => pairs_of(modules, one, &judgment.breaches, pairs),
+            (Ok(judgment), Some(pairs)) => {
+                pairs_of(modules, (one, &judgment.breaches), (view, cut), pairs);
+            }
             (Ok(_), None) => {}
             (Err(_), _) => {
                 unbound.insert(at);
@@ -236,10 +307,13 @@ fn one<R: Role>(
             checked.undeclared = undeclared;
             checked.pairs = found
                 .into_iter()
-                .map(|((importer, imported), chains)| Pair {
-                    importer,
-                    imported,
-                    chains: chains.into_iter().collect(),
+                .map(|((importer, imported), mut chains)| {
+                    chains.sort();
+                    Pair {
+                        importer,
+                        imported,
+                        chains,
+                    }
                 })
                 .collect();
             if unbound {
@@ -300,8 +374,17 @@ pub(crate) fn checked<R: Role>(
         .iter()
         .map(|contract| translated(modules, session, contract))
         .collect();
-    let (found, unbound) = judged(modules, &read);
     let view = graph.view(Certainty::Possible, &session.followed);
+    let universe = graph.files().filter(|file| {
+        modules
+            .name(*file)
+            .is_some_and(|name| session.roots.iter().any(|root| within(name, root)))
+    });
+    let universe: Vec<FileId<R>> = universe.collect();
+    let rules_view = view
+        .clone()
+        .within(&Set::of_files(universe.iter().copied(), []));
+    let (found, unbound) = judged(modules, &rules_view, &read);
     let whole = Imports::of(modules, &view);
     let contracts: Vec<Checked> = contracts
         .iter()
@@ -317,14 +400,7 @@ pub(crate) fn checked<R: Role>(
             )
         })
         .collect();
-    let files = graph
-        .files()
-        .filter(|file| {
-            modules
-                .name(*file)
-                .is_some_and(|name| session.roots.iter().any(|root| within(name, root)))
-        })
-        .count();
+    let files = universe.len();
     let twice = twice(&contracts);
     Report {
         files,

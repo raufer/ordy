@@ -16,6 +16,7 @@ use super::names::{KEYWORDS, Named};
 use super::order::Group;
 use super::pytest;
 use super::statement::{Asked, Reader, Statement, asked};
+use super::strings;
 use super::sure::{Asking, Sure, may_make};
 use super::table::{Asker, given};
 use super::walk::{Lookups, Outcomes};
@@ -32,7 +33,7 @@ mod missing;
 /// keeps under it is never read for what another linking gives. The pin
 /// of `tests/it/link/pinned.rs` fails where what they give over its inputs
 /// moves and this number does not.
-pub const LINKER: u32 = 6;
+pub const LINKER: u32 = 8;
 
 /// What linking reads that no codebase gives, each list whole and in its
 /// order, so that the pin beside [`LINKER`] holds them: the names of the
@@ -212,6 +213,7 @@ pub fn link_ignoring(
     }
     linking.bear(&mut builder);
     linking.edges(&mut builder, ignored);
+    strings::give(&mut linking, &mut builder);
     let paths: BTreeSet<&str> = codebase.files.iter().map(|file| file.path).collect();
     pytest::give(&paths, &mut builder);
     Ok(builder)
@@ -220,14 +222,14 @@ pub fn link_ignoring(
 /// A codebase while it is linked: its lookups, each file's module name
 /// and the orders that count for it, its imports as they are written,
 /// and what each file makes.
-struct Linking<'index, 'given> {
+pub(super) struct Linking<'index, 'given> {
     /// The codebase.
-    codebase: &'index Codebase<'given>,
+    pub(super) codebase: &'index Codebase<'given>,
     /// The lookups of its names.
-    lookups: Lookups<'index, 'given>,
+    pub(super) lookups: Lookups<'index, 'given>,
     /// Each file's module name, by the file's place; none for a path
     /// given before, which is read once.
-    named: Vec<Option<Named<'given>>>,
+    pub(super) named: Vec<Option<Named<'given>>>,
     /// For each file, the orders that count among those that have its
     /// own project first (2.56).
     own: Vec<Group>,
@@ -239,6 +241,8 @@ struct Linking<'index, 'given> {
     statements: Vec<Vec<Statement<'given>>>,
     /// What each file makes at its top level whatever the order (2.24).
     makes: Vec<Makes<'given>>,
+    /// The basedirs that each file's statements are read through (2.79).
+    pub(super) basedirs: pytest::Basedirs<'given>,
     /// Which file loads which, as asked so far (2.24).
     sure: Sure,
 }
@@ -281,6 +285,7 @@ impl<'index, 'given> Linking<'index, 'given> {
         }
         let made = codebase.files.iter().zip(&statements);
         let makes = made.map(|(file, own)| Makes::of(file.facts, own)).collect();
+        let basedirs = pytest::Basedirs::of(codebase, lookups.index());
         Self {
             codebase,
             lookups,
@@ -289,12 +294,13 @@ impl<'index, 'given> Linking<'index, 'given> {
             any: vec![None; files],
             statements,
             makes,
+            basedirs,
             sure: Sure::default(),
         }
     }
 
     /// Returns the path of the file at `file` in the codebase's list.
-    fn path(&self, file: usize) -> Option<&'given str> {
+    pub(super) fn path(&self, file: usize) -> Option<&'given str> {
         self.codebase.files.get(file).map(|file| file.path)
     }
 
@@ -322,14 +328,21 @@ impl<'index, 'given> Linking<'index, 'given> {
     /// that have the file's own project first; or, where on one of them
     /// the name passes through a namespace package of which several
     /// roots hold an `__init__.py`, those that have the projects in any
-    /// order (2.59).
-    fn outcomes(&mut self, file: usize, asked: &Asked<'_>) -> Outcomes {
+    /// order (2.59); on a path that holds the basedir numbered `basedir`
+    /// before the roots, where one is given (2.79).
+    pub(super) fn outcomes(
+        &mut self,
+        file: usize,
+        asked: &Asked<'_>,
+        basedir: Option<u32>,
+    ) -> Outcomes {
         let own = self.own.get(file).copied().unwrap_or_default();
         let (name, from) = (asked.name.as_str(), asked.from);
         let Some(first) = self.lookups.index().stands_first(file) else {
-            return self.lookups.imported(None, own, name, from);
+            return self.lookups.imported((None, own), basedir, name, from);
         };
-        if let Some(read) = self.lookups.imported_own_first(first, own, name, from) {
+        let lookups = &mut self.lookups;
+        if let Some(read) = lookups.imported_own_first((first, own), basedir, name, from) {
             return read;
         }
         let any = self.any.get(file).copied().flatten().unwrap_or_else(|| {
@@ -340,17 +353,39 @@ impl<'index, 'given> Linking<'index, 'given> {
         if let Some(kept) = self.any.get_mut(file) {
             *kept = Some(any);
         }
-        self.lookups.imported(None, any, name, from)
+        self.lookups.imported((None, any), basedir, name, from)
+    }
+
+    /// Returns what the import of `asked`, a statement of the file at
+    /// `file`, gives: read through the basedir that decides the name's
+    /// first part, the file's own or that of a conftest above it, with the
+    /// roots beside it, and else on the roots alone (2.79); with what a
+    /// reading through each other basedir gives where it names a file for
+    /// the whole name (2.80). A string and a declaration of the file are
+    /// read so too (2.82).
+    pub(super) fn read_through(&mut self, file: usize, asked: &Asked<'_>) -> Folded {
+        let through = self.basedirs.through(file, &asked.name);
+        through.read(|basedir| {
+            let outcomes = self.outcomes(file, asked, basedir);
+            self.gives(&outcomes, asked)
+        })
+    }
+
+    /// Returns the basedir that decides the first part of `asked`, a name
+    /// of the file at `file` (2.79), through which the open start of a
+    /// string is read beside the roots (2.82); none where the roots alone
+    /// read it.
+    pub(super) fn deciding(&self, file: usize, asked: &Asked<'_>) -> Option<u32> {
+        self.basedirs.through(file, &asked.name).deciding()
     }
 
     /// Returns what the import of `asked` gives over `outcomes`, its
     /// ways on the orders that count (2.57, 2.58).
-    fn gives(&mut self, outcomes: &Outcomes, asked: &Asked<'_>) -> Folded {
+    pub(super) fn gives(&mut self, outcomes: &Outcomes, asked: &Asked<'_>) -> Folded {
         let (makes, statements) = (&self.makes, &self.statements);
         let may_make = |file: usize, name: &str| may_make(makes, statements, file, name);
         let index = self.lookups.index();
-        let own = outcomes.first;
-        let would_be = |path: &Path, part: (&str, bool)| index.would_be(path, part, own);
+        let would_be = |path: &Path, part: &str| index.would_be(path, part);
         let sure = &mut self.sure;
         let mut asking = Asking {
             first: outcomes.first,
@@ -377,7 +412,7 @@ impl<'index, 'given> Linking<'index, 'given> {
             name: name.to_owned(),
             from: None,
         };
-        self.outcomes(file, &asked)
+        self.outcomes(file, &asked, None)
     }
 
     /// Says to `builder` which of the names that several files bear the
@@ -426,10 +461,7 @@ impl<'index, 'given> Linking<'index, 'given> {
             for statement in &own {
                 let named = self.named.get(file).and_then(Option::as_ref);
                 let gives = match asked(&statement.import.imported, named) {
-                    Ok(asked) => {
-                        let outcomes = self.outcomes(file, &asked);
-                        self.gives(&outcomes, &asked)
-                    }
+                    Ok(asked) => self.read_through(file, &asked),
                     Err(written) => Folded {
                         missing: vec![written],
                         raised: Raised::ImportError,

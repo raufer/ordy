@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use graph::{Closure, ExternalId, FileId, Node, Role, Set, View, Witness};
 
-use super::asked::{Asked, Held};
+use super::asked::{Asked, Held, Subjected};
 use super::plan::{Ask, Target};
 use super::{cycles, units};
 use crate::breach::{Forbidden, Identity, Proof};
@@ -36,14 +36,11 @@ pub(super) fn found<R: Role>(
     let (by_components, asks): (Vec<Ask<R>>, Vec<Ask<R>>) =
         asks.into_iter().partition(|ask| cycles::judged(rules, ask));
     let by_files = cycles::found(rules, view, &by_components);
-    let files = view.graph().files().len();
-    let words = columns_asked(&asks).div_ceil(64).saturating_mul(files);
-    let (mut found, asks) = if words > pays {
-        units::sifted(asked, view, asks)
-    } else {
-        (Vec::new(), asks)
-    };
+    let (mut found, asks) = sifted(asked, view, asks, pays);
     found.extend(by_files);
+    if asks.is_empty() {
+        return found;
+    }
     let (columns, placed) = placed(asked, &asks);
     let closure = view.closure(&columns);
     let judged = Judged {
@@ -74,6 +71,68 @@ pub(super) fn found<R: Role>(
         found.push((ask.rule, one));
     }
     found
+}
+
+/// Returns those of `asks`, forbids that follow `view` but for a set that
+/// they avoid or a cut, that may be broken: of which a member reaches its
+/// second set on `view`, read from one closure of it with no chain
+/// searched. Each other is kept, since a set to avoid and a cut add no
+/// breach (1.32 and 1.36 of `docs/spec/rules.md`). The unit graph is asked
+/// first where that closure would take more than `pays` words, as
+/// [`found`] asks it.
+pub(super) fn hit<R: Role>(
+    asked: &Asked<'_, R>,
+    view: &View<'_, R>,
+    asks: Vec<Ask<R>>,
+    pays: usize,
+) -> Vec<Ask<R>> {
+    let (_, asks) = sifted(asked, view, asks, pays);
+    if asks.is_empty() {
+        return asks;
+    }
+    let (columns, placed) = placed(asked, &asks);
+    let closure = view.closure(&columns);
+    let judged = Judged {
+        view,
+        closure: &closure,
+        columns: &columns,
+    };
+    let mut reached: BTreeMap<Subjected, Vec<bool>> = BTreeMap::new();
+    asks.into_iter()
+        .zip(placed)
+        .filter(|(ask, placed)| match placed {
+            Placed::Static(column) => reached
+                .entry(ask.subject)
+                .or_insert_with(|| judged.reached_by(&ask.members))
+                .get(*column)
+                .copied()
+                .unwrap_or(false),
+            Placed::Each(_) => {
+                let mut members = ask.members.iter().enumerate();
+                members.any(|(member, held)| judged.hit(held, placed.column(member)))
+            }
+        })
+        .map(|(ask, _)| ask)
+        .collect()
+}
+
+/// Returns `asks`, which follow `view`, less those that the unit graph
+/// shows kept, each of which is found to have no breach: where their
+/// closure on files would take more than `pays` words, and all of them
+/// where it would not.
+fn sifted<R: Role>(
+    asked: &Asked<'_, R>,
+    view: &View<'_, R>,
+    asks: Vec<Ask<R>>,
+    pays: usize,
+) -> units::Sifted<R> {
+    let files = view.graph().files().len();
+    let words = columns_asked(&asks).div_ceil(64).saturating_mul(files);
+    if words > pays {
+        units::sifted(asked, view, asks)
+    } else {
+        (Vec::new(), asks)
+    }
 }
 
 /// Returns the closure's columns that `asks` ask, a second set asked by
@@ -128,11 +187,12 @@ impl Placed {
 type Searched<'a, R> = BTreeMap<&'a [FileId<R>], Vec<Witness<R>>>;
 
 /// Returns how many columns `asks` ask of a closure, a second set asked
-/// by several counted for each: at least as many as the closure takes.
+/// by several once.
 fn columns_asked<R: Role>(asks: &[Ask<R>]) -> usize {
+    let mut statics: BTreeSet<usize> = BTreeSet::new();
     asks.iter()
         .map(|ask| match &ask.target {
-            Target::Static(_) => 1,
+            Target::Static(set) => usize::from(statics.insert(*set)),
             Target::PerMember(sets) => sets.len(),
             Target::Members => ask.members.len(),
         })
@@ -155,6 +215,21 @@ impl<R: Role> Judged<'_, '_, R> {
         held.files
             .iter()
             .any(|file| self.closure.reaches(*file, column))
+    }
+
+    /// Returns, for each column, whether a file of `members` reaches a node
+    /// of it: read once for the members of a subject, whatever rules ask
+    /// them.
+    fn reached_by(&self, members: &[Held<R>]) -> Vec<bool> {
+        let mut reached = vec![false; self.columns.len()];
+        for file in members.iter().flat_map(|held| &held.files) {
+            for column in self.closure.reached(*file) {
+                if let Some(slot) = reached.get_mut(column) {
+                    *slot = true;
+                }
+            }
+        }
+        reached
     }
 
     /// Returns the chains of each member of `hits`, by its files: one

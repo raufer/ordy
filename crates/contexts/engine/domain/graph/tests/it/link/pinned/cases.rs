@@ -4,8 +4,8 @@
 use std::num::NonZeroU32;
 
 use facts::{
-    Catches, Catching, Clause, Defined, Definition, Enclosure, Facts, Guard, Import, Imported,
-    Origin, Place, Within,
+    Anchor, Catches, Catching, Clause, Defined, Definition, Enclosure, Facts, Folded, Guard,
+    Import, Imported, Literal, Origin, Place, Pragma, Values, Within,
 };
 use model::recorded::Text;
 use ordy_graph::{LazyMode, StatedRoot, States};
@@ -337,13 +337,123 @@ fn of_pytest() -> Input {
     )
 }
 
+/// Returns the case written by hand of what strings and declarations
+/// load (2.69 to 2.76): a package `pkg` of plugins, a file that holds a
+/// literal, the open start of a folded string, a declaration of loads that
+/// lists a name of the package and one that names nothing, and one of
+/// another verb; and a folded string's known value after each anchor:
+/// `__name__` in a package's file, `__package__` in a module, and the
+/// names that `import lib.sub`, `import lib.sub as sub` and
+/// `from lib import sub` bind, each naming a file of `lib` of its own.
+fn of_strings() -> Input {
+    let none = || holding(&[], &[]);
+    let place = |line| Place {
+        line: NonZeroU32::new(line).unwrap_or(NonZeroU32::MIN),
+        column: NonZeroU32::MIN,
+    };
+    let aliased = Imported::Module {
+        module: "lib.sub".to_owned(),
+        alias: Some("sub".to_owned()),
+    };
+    let imports = [module("lib.sub"), aliased, from("lib", "sub")];
+    let mut app = holding(&imports, &[]);
+    let after = |anchor, value: &str, line| Folded {
+        start: Some(anchor),
+        value: Values::Known(vec![value.to_owned()]),
+        place: place(line),
+        within: None,
+    };
+    for (at, value) in (0..).zip([".c", ".d", ".e"]) {
+        app.folded.push(after(Anchor::Imported(at), value, 6 + at));
+    }
+    app.strings.push(Literal {
+        text: "pkg.plugins.a.Thing".to_owned(),
+        place: place(2),
+        within: None,
+    });
+    app.folded.push(Folded {
+        start: None,
+        value: Values::Open {
+            prefix: "pkg.plugins.".to_owned(),
+            suffix: String::new(),
+        },
+        place: place(3),
+        within: None,
+    });
+    let declare = |verb: &str, arguments: &[&str], line| Pragma {
+        tool: "ordy".to_owned(),
+        verb: verb.to_owned(),
+        arguments: arguments.iter().map(|one| (*one).to_owned()).collect(),
+        place: place(line),
+    };
+    app.pragmas
+        .push(declare("loads", &["pkg.plugins.b", "pkg.typo"], 4));
+    app.pragmas.push(declare("load", &["pkg.plugins.b"], 5));
+    let mut plugins = none();
+    plugins.folded.push(after(Anchor::Module, ".a", 1));
+    let mut module = none();
+    module.folded.push(after(Anchor::Package, ".f", 1));
+    case(
+        vec![
+            ("pkg/__init__.py", none()),
+            ("pkg/plugins/__init__.py", plugins),
+            ("pkg/plugins/a.py", none()),
+            ("pkg/plugins/b.py", none()),
+            ("lib/__init__.py", none()),
+            ("lib/c.py", none()),
+            ("lib/sub/__init__.py", none()),
+            ("lib/sub/d.py", none()),
+            ("lib/sub/e.py", none()),
+            ("lib/sub/f.py", none()),
+            ("lib/sub/m.py", module),
+            ("app.py", app),
+        ],
+        &["."],
+        Vec::new(),
+    )
+}
+
+/// Returns the case written by hand of what a statement imports through
+/// pytest's basedirs (2.77 to 2.81): under the root `src`, two folders of
+/// tests with no `__init__.py`, each with a conftest and a test module,
+/// the first with a helper that imports another by its bare name, and its
+/// test importing the helper, a conftest and a package's module of its
+/// basedir by their bare names, and `app` of the root.
+fn of_basedirs() -> Input {
+    let none = || holding(&[], &[]);
+    let test = [
+        module("helpers"),
+        module("conftest"),
+        module("pkg.data"),
+        module("app"),
+    ];
+    case(
+        vec![
+            ("src/app/__init__.py", none()),
+            ("a/tests/conftest.py", none()),
+            ("a/tests/helpers.py", holding(&[module("fakes")], &[])),
+            ("a/tests/fakes.py", none()),
+            ("a/tests/pkg/__init__.py", none()),
+            ("a/tests/pkg/data.py", none()),
+            ("a/tests/test_a.py", holding(&test, &[])),
+            ("b/tests/conftest.py", none()),
+            ("b/tests/test_b.py", none()),
+        ],
+        &["src"],
+        Vec::new(),
+    )
+}
+
 /// Returns the cases written by hand, of names, of roots, of how missing
-/// imports fail and of what pytest loads.
+/// imports fail, of what pytest loads, of what strings and declarations
+/// load and of what a statement imports through pytest's basedirs.
 pub(super) fn cases() -> Vec<Input> {
     let mut cases = of_names();
     cases.extend(of_roots());
     cases.push(of_failing());
     cases.push(of_installing());
     cases.push(of_pytest());
+    cases.push(of_strings());
+    cases.push(of_basedirs());
     cases
 }

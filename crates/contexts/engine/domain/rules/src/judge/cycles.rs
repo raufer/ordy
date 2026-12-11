@@ -77,6 +77,28 @@ fn of<R: Role>(
     found
 }
 
+/// Returns the proof of the breach that the files `first` and `second` are,
+/// of one component of `view` whose files are `component`: the chain there
+/// and the chain back, as [`found`] proves it, with one search for each.
+pub(crate) fn cycle<R: Role>(
+    view: &View<'_, R>,
+    component: &[FileId<R>],
+    (first, second): (FileId<R>, FileId<R>),
+) -> Option<Proof<R>> {
+    let within = view
+        .clone()
+        .within(&Set::of_files(component.iter().copied(), []));
+    let none = Set::of_files([], []);
+    let chain = |from, to| {
+        let (from, to) = (Set::of_files([from], []), Set::of_files([to], []));
+        within.chains(&from, &to, &none).into_iter().next()
+    };
+    Some(Proof::Cycle {
+        there: chain(first, second)?,
+        back: chain(second, first)?,
+    })
+}
+
 /// Puts into `found` each pair of `group`, members of the acyclic rule `id`
 /// with their files, which share one component, the one first in `group`
 /// first, proved by the chain from its file to the other's and the chain

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The files that a change adds or changes and that the head does not read whole, which refuse a check, and those that it does not touch, which refuse nothing (4.3 of `docs/spec/check.md`).
 
-use ports::{MemoryProjects, Reading, StatedRoot};
+use ports::{MemoryProjects, MemoryRevisions, Reading, StatedRoot};
 
-use super::{FOLDER, engine, history, judged};
+use super::{FOLDER, commit, engine, history, judged};
 use crate::check::Unjudged;
 use crate::spell::Refused;
 
@@ -235,4 +235,60 @@ fn an_unread_file_that_the_change_gives_a_module_name_counts_as_touched() {
         }
     );
     assert!(untouched.is_ok(), "{untouched:?}");
+}
+
+/// Over several merge bases, a file not read whole counts as touched where any base gives it another module name, each base read by its own graph.
+///
+/// Scenario: a criss-cross: `c2` and `c3`, children of `c1`, each merged into the other, as `HEAD`'s `c4` and the default branch's `c5`, so that both are merge bases. Both hold `my-scripts/job.py`, which the grammar refuses, with the same bytes; one adds a `pyproject.toml` that states the root `my-scripts`, giving the file a module name, and the other does not, so it gives it none. The head holds the stated root and changes `shop/a.py` alone. The check is asked with the base that states the root first, `c2`, and again with it second, `c3`.
+///
+/// Expected behavior:
+/// - each is refused as an unread change naming `my-scripts/job.py`: the base that states no root gives the file no module name, though the first base gives it the head's.
+#[test]
+fn over_several_bases_an_unread_file_counts_as_touched_where_any_base_names_it_otherwise() {
+    let job = "my-scripts/job.py";
+    let project = "[project]\n";
+    let plain = [("shop/__init__.py", ""), ("shop/a.py", "x = 1\n")];
+    let unrooted = [
+        ("shop/__init__.py", ""),
+        ("shop/a.py", "x = 1\n"),
+        (job, "def (\n"),
+    ];
+    let rooted = [
+        ("shop/__init__.py", ""),
+        ("shop/a.py", "x = 1\n"),
+        (job, "def (\n"),
+        ("pyproject.toml", project),
+    ];
+    let head = [
+        ("shop/__init__.py", ""),
+        ("shop/a.py", "x = 2\n"),
+        (job, "def (\n"),
+        ("pyproject.toml", project),
+    ];
+    let projects = MemoryProjects::new().with(
+        project.as_bytes(),
+        Reading::Roots(vec![StatedRoot::itself("my-scripts")]),
+    );
+    let asked = |first: &[(&str, &str)], second: &[(&str, &str)]| {
+        let history = MemoryRevisions::new()
+            .with("c1", commit("c1", &plain))
+            .with_parents("c2", commit("c2", first), &["c1"])
+            .with_parents("c3", commit("c3", second), &["c1"])
+            .with_parents("c4", commit("c4", &head), &["c2", "c3"])
+            .with_parents("c5", commit("c5", &head), &["c3", "c2"])
+            .named("HEAD", "c4")
+            .named("origin/main", "c5")
+            .with_default("origin/main");
+        judged(&engine(&head, history, projects.clone()))
+    };
+
+    let stated_first = asked(&rooted, &unrooted);
+    let stated_second = asked(&unrooted, &rooted);
+
+    let refused = Unjudged::UnreadChange {
+        folder: FOLDER.to_owned(),
+        files: vec![job.to_owned()],
+    };
+    assert_eq!(stated_first, Err(refused.clone()));
+    assert_eq!(stated_second, Err(refused));
 }

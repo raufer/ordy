@@ -81,6 +81,19 @@ pub struct Finding {
     pub fingerprint: Vec<String>,
     /// For a new breach of a run that compared its head with a base, the places in `chain`, from 0, of the hops whose edges no base holds, in order.
     pub cause: Option<Vec<u64>>,
+    /// For a possible breach of a missing name whose missing part's file would stand at a path that the repository's own ignore rules ignore: that path, and the rule that ignores it.
+    pub ignored_path: Option<IgnoredPath>,
+}
+
+/// Where the file of a missing import's missing part would stand, at a path that the repository's own ignore rules ignore, and the rule that ignores it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IgnoredPath {
+    /// The path at which the file would stand.
+    pub path: String,
+    /// The file that holds the rule: a folder's `.gitignore` by its path, or a file of rules outside the folders by its name.
+    pub file: String,
+    /// The rule's line in that file, from 1.
+    pub line: u64,
 }
 
 /// A place in a file: its path and a line of it.

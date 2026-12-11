@@ -4,8 +4,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use graph::{
-    Cut, Edge, External, ExternalId, FileId, Followed, Hop, IMPORT_STATEMENT, MissingAt, Point,
-    Role, View,
+    Certainty, Cut, Edge, External, ExternalId, FileId, Followed, Hop, IMPORT_STATEMENT, MissingAt,
+    Point, Role, View,
 };
 
 use super::Reading;
@@ -100,16 +100,22 @@ pub(super) fn found<R: Role>(
             });
     files
         .chain(packages)
-        .chain(missing(asked, rule, ask))
+        .chain(missing(asked, rule, reading, ask))
         .collect()
 }
 
 /// Returns the breaches of `rule`, as `ask` asks it, of missing names: each
 /// member and missing name of its second set that a file of the member
-/// writes up to the rule's point, proved by the missing import that
-/// [`written`] gives (1.37).
-fn missing<R: Role>(asked: &Asked<'_, R>, rule: &Rule, ask: &Ask<R>) -> Vec<(Identity, Proof<R>)> {
-    let written = written(asked, ask, rule.followed.point());
+/// writes up to the rule's point, by a missing import that `reading` reads
+/// at a positive place, proved by the missing import that [`written`]
+/// gives (1.37).
+fn missing<R: Role>(
+    asked: &Asked<'_, R>,
+    rule: &Rule,
+    reading: Reading,
+    ask: &Ask<R>,
+) -> Vec<(Identity, Proof<R>)> {
+    let written = written(asked, ask, rule.followed.point(), reading.positive());
     written
         .into_iter()
         .filter_map(|((member, name), at)| {
@@ -125,15 +131,17 @@ fn missing<R: Role>(asked: &Asked<'_, R>, rule: &Rule, ask: &Ask<R>) -> Vec<(Ide
 }
 
 /// Returns, for each member of `ask` and each missing name of its second
-/// set that a file of it writes at a hop word that `point` includes, the
-/// missing import by which it writes it: of the member's files, the first
-/// by its path, and of its missing imports of the name the first by its
-/// hop word (1.37). A missing name is reached by no edge, so no cut holds
-/// one; nothing is asked where no second set holds one.
+/// set that a file of it writes at a hop word that `point` includes, by a
+/// missing import that the graph of `certainty` holds, the missing import
+/// by which it writes it: a certain one first, then, of the member's
+/// files, the first by its path, and of its missing imports of the name
+/// the first by its hop word (1.37). A missing name is reached by no edge,
+/// so no cut holds one; nothing is asked where no second set holds one.
 fn written<'bytes, R: Role>(
     asked: &Asked<'bytes, R>,
     ask: &Ask<R>,
     point: Point,
+    certainty: Certainty,
 ) -> BTreeMap<(usize, &'bytes str), MissingAt<R>> {
     let graph = asked.graph();
     let names =
@@ -156,9 +164,11 @@ fn written<'bytes, R: Role>(
                 let Some(name) = graph.written(import) else {
                     continue;
                 };
-                if point.includes(import.loads) && wanted.contains(name) {
+                let held = import.certainty <= certainty;
+                if held && point.includes(import.loads) && wanted.contains(name) {
                     let first = written.entry((at, name)).or_insert(import);
-                    if (import.from, import.loads) < (first.from, first.loads) {
+                    let order = |at: &MissingAt<R>| (at.certainty, at.from, at.loads);
+                    if order(&import) < order(first) {
                         *first = import;
                     }
                 }

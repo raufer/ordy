@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a statement names through the basedirs that pytest puts on Python's path: the basedir of each file that pytest imports by its path, the files that stand in one, a name read through the file's own, and one read through another (2.68 to 2.72 of `docs/spec/graph.md`).
+//! What a statement names through the basedirs that pytest puts on Python's path: the basedir of each file that pytest imports by its path, the files that stand in one, a name read through the file's own, and one read through another (2.77 to 2.81 of `docs/spec/graph.md`).
 
 use std::num::NonZeroU32;
 

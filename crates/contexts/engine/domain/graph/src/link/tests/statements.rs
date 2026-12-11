@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What each form of statement names: a file, the files on the way, an external package or a missing import, and what statements name outside the codebase counted by statement (2.18, 2.21 to 2.23 and 2.25 to 2.27 of `docs/spec/graph.md`); `statements/fails.rs` how each missing import fails, and `statements/basedirs.rs` what a statement names through the basedirs that pytest puts on Python's path (2.68 to 2.72).
+//! What each form of statement names: a file, the files on the way, an external package or a missing import, and what statements name outside the codebase counted by statement (2.18, 2.21 to 2.23 and 2.25 to 2.27 of `docs/spec/graph.md`); `statements/fails.rs` how each missing import fails, and `statements/basedirs.rs` what a statement names through the basedirs that pytest puts on Python's path (2.77 to 2.81).
 
 use std::num::NonZeroU32;
 

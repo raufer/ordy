@@ -13,7 +13,7 @@
 //! allowed for a file; `lookup.rs` what a dotted name gives a file on each of
 //! them that counts, part by part and by what each part is there; `certainty.rs`
 //! whether an edge to a module that a package's file may make is certain;
-//! `borne.rs` the names that several files bear; `read.rs` the codebase as read, [`AsRead`]: the edges between files, the edges
+//! `borne.rs` the names that several files bear; `read.rs` the codebase as read, with `read/missing.rs` a missing import and how it fails, [`AsRead`]: the edges between files, the edges
 //! into external packages, and each file's missing imports, each with the line that it keeps. Nothing here reads a file's text: an
 //! import is given as written, with the hop word of where its statement
 //! stands and the line on which it starts.
@@ -42,7 +42,9 @@ pub use codebase::{Bound, Caught, Codebase, Import, Imported, Origin, Raised, TO
 pub use kind::kind;
 pub use lookup::{Given, Looked, look_up};
 pub use names::{KEYWORDS, module_name, package, writable};
-pub use read::{AsRead, Entering, Fails, Missing, PARENT_PACKAGE, Statement, Writing, read};
+pub use read::{
+    AsRead, Entering, Fails, Missing, PARENT_PACKAGE, Statement, Writing, read, read_ignoring,
+};
 pub use roots::{
     Dropped, Found, Passed, Project, Root, Rooted, Source, StatedRoot, States, Unfound, Why, roots,
 };

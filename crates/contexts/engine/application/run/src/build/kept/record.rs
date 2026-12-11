@@ -9,21 +9,25 @@
 //! linking read, with the content id of those bytes and the stamp that the
 //! tree gave the path before they were read, in the order of the paths;
 //! the statements counted at link; the files not admitted, the capped
-//! ones and those that install names; and each project's file, with its
-//! reading. Every number is
+//! ones and those that install names; each project's file, with its
+//! reading; and each missing import whose file would stand at an ignored
+//! path, with the rule that ignores it. Every number is
 //! little-endian, and every run of bytes follows its length. Bytes of
 //! another major, whose head does not hold its seal, or that end before
 //! or after their head does, are no record.
 
 use encoded::{Cursor, Writer};
 use facts::seal;
-use graph::Statements;
-use ports::{Reading, Stamp, StatedRoot};
+use std::num::NonZeroU32;
 
+use graph::{Loads, Statements};
+use ports::{Ignoring, Reading, Stamp, StatedRoot};
+
+use crate::build::link::IgnoredAt;
 use crate::build::read::Stated;
 
 /// The major of the records that this build writes and reads.
-const MAJOR: u32 = 2;
+const MAJOR: u32 = 3;
 
 /// Where the head starts: after the major, the seal and the head's length.
 const HEAD: usize = 4 + 8 + 8;
@@ -58,6 +62,8 @@ pub(crate) struct Record {
     pub(crate) installers: Vec<String>,
     /// Each project's file, with what it states of its roots, in the order of the paths.
     pub(crate) projects: Vec<Stated>,
+    /// Each missing import whose file would stand at an ignored path, with the rule that ignores it, in their order.
+    pub(crate) ignored: Vec<IgnoredAt>,
     /// The snapshot's bytes.
     pub(crate) snapshot: Vec<u8>,
 }
@@ -97,6 +103,25 @@ fn reading(writer: &mut Writer, reading: &Reading) {
 fn stamp(writer: &mut Writer, stamp: Option<&Stamp>) {
     if let Some(stamp) = writer.flag(stamp) {
         writer.extend(&stamp.encode());
+    }
+}
+
+/// Returns the byte that a record keeps the hop word `loads` in: 0 for at import, 1 for later, 2 for types only.
+const fn loads_byte(loads: Loads) -> u8 {
+    match loads {
+        Loads::AtImport => 0,
+        Loads::Later => 1,
+        Loads::ForTypes => 2,
+    }
+}
+
+/// Returns the hop word that a record keeps in `byte`, as [`loads_byte`] writes it; none for another byte.
+const fn loads_of(byte: u8) -> Option<Loads> {
+    match byte {
+        0 => Some(Loads::AtImport),
+        1 => Some(Loads::Later),
+        2 => Some(Loads::ForTypes),
+        _ => None,
     }
 }
 
@@ -151,6 +176,14 @@ impl Record {
             head.run(project.folder.as_bytes());
             head.run(project.file.as_bytes());
             reading(&mut head, &project.reading);
+        }
+        head.count(self.ignored.len());
+        for each in &self.ignored {
+            for text in [&each.file, &each.name, &each.at, &each.by.file] {
+                head.run(text.as_bytes());
+            }
+            head.byte(loads_byte(each.loads));
+            head.u32(each.by.line.get());
         }
         head.into_bytes()
     }
@@ -214,6 +247,26 @@ impl Record {
                 })
             })
             .collect::<Option<Vec<Stated>>>()?;
+        let ignored = (0..cursor.count()?)
+            .map(|_| {
+                let (file, name, at, by) = (
+                    cursor.text()?,
+                    cursor.text()?,
+                    cursor.text()?,
+                    cursor.text()?,
+                );
+                let loads = loads_of(*cursor.take(1)?.first()?)?;
+                let line = NonZeroU32::new(cursor.u32()?)?;
+                let by = Ignoring { file: by, line };
+                Some(IgnoredAt {
+                    file,
+                    name,
+                    loads,
+                    at,
+                    by,
+                })
+            })
+            .collect::<Option<Vec<IgnoredAt>>>()?;
         if !cursor.ended() {
             return None;
         }
@@ -227,6 +280,7 @@ impl Record {
             capped,
             installers,
             projects,
+            ignored,
             snapshot,
         })
     }

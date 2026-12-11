@@ -71,7 +71,9 @@ pub fn learnt(random: &mut Random, graph: &Graph) -> Graph {
 
 /// Returns a head made from the base `graph`: each edge dropped once in
 /// four, its certainty turned once in four, and an edge of [`edge`], of
-/// either certainty, added between two distinct files once in six.
+/// either certainty, added between two distinct files once in six; and
+/// the certainty of each missing import turned once in four, from a stream
+/// of its own, as `missing.rs` turns it.
 #[must_use]
 pub fn changed(random: &mut Random, graph: &Graph) -> Graph {
     let mut edges = Vec::new();
@@ -96,7 +98,7 @@ pub fn changed(random: &mut Random, graph: &Graph) -> Graph {
             }
         }
     }
-    graph.with_edges(edges)
+    super::missing::turned(graph.with_edges(edges))
 }
 
 /// Returns `graph` with its files, its edges, its units, each unit's files

@@ -33,7 +33,9 @@ pub enum Hop<R: Role> {
     /// by an import statement.
     External(External<R>),
     /// A missing import by which a file writes a missing name (1.16 of
-    /// `docs/spec/selector.md`), which is certain and goes to no node.
+    /// `docs/spec/selector.md`), which goes to no node: certain, or
+    /// possible where its file would stand at an ignored path (2.68 of
+    /// `docs/spec/graph.md`).
     Missing(MissingAt<R>),
 }
 
@@ -64,7 +66,8 @@ impl<R: Role> Hop<R> {
     pub const fn certainty(&self) -> Certainty {
         match self {
             Self::File(edge) => edge.certainty,
-            Self::External(_) | Self::Missing(_) => Certainty::Certain,
+            Self::Missing(missing) => missing.certainty,
+            Self::External(_) => Certainty::Certain,
         }
     }
 

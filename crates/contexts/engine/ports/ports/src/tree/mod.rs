@@ -13,6 +13,7 @@
 mod changes;
 mod entry;
 mod error;
+mod ignoring;
 mod memory;
 mod path;
 mod place;
@@ -26,6 +27,7 @@ mod tests;
 pub use changes::{Carried, Changes, Moved};
 pub use entry::{Entry, Stands, Token};
 pub use error::TreeError;
+pub use ignoring::Ignoring;
 pub use memory::{MemoryFolders, MemoryRevisions, MemoryTree};
 pub use path::TreePath;
 pub use place::{Place, SETTLED, Stamp, nanoseconds};

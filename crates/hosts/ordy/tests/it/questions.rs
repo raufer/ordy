@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The program's questions over a working tree: `ordy why`, `ordy reach` and `ordy dependents` of a repository that `git` made, asked from its top and from a folder below it, read by the engine that the program composes; and the reach of tests that import their helpers by bare names, held to what pytest ran.
+//! The program's questions over a working tree: `ordy why`, `ordy reach` and `ordy dependents` of a repository that `git` made, asked from its top and from a folder below it, read by the engine that the program composes, and following the edges by a string and by a declaration; and the reach of tests that import their helpers by bare names, held to what pytest ran.
 
 use std::path::Path;
 
@@ -155,6 +155,70 @@ fn the_program_answers_each_question_from_the_top_and_from_a_folder_below_it() {
     );
 }
 
+/// The files of a shop whose loads a string and a declaration alone give: `app.py` names `shop.plugins.a` in a string that it imports by `importlib`, and `shop/run.py` declares that a call of its loads `shop.cart`.
+const LOADED: [(&str, &str); 6] = [
+    ("pyproject.toml", "[project]\nname = \"shop\"\n"),
+    ("shop/__init__.py", ""),
+    ("shop/cart.py", ""),
+    ("shop/plugins/__init__.py", ""),
+    ("shop/plugins/a.py", ""),
+    (
+        "app.py",
+        "import importlib\n\nimportlib.import_module(\"shop.plugins.a\")\n",
+    ),
+];
+
+/// The questions follow the edges by a string and by a declaration, which the default rules and the compatible reading leave out.
+///
+/// Scenario: in a folder of its own, `git init` makes a repository that holds `LOADED` and `shop/run.py`, which imports `importlib` and calls it on line 4 with a name that it declares, `# ordy: loads(shop.cart)`. The program is asked `why app.py --to shop/plugins/a.py`, `reach app.py` and `dependents shop/cart.py`.
+///
+/// Expected behavior:
+/// - the chain from `app.py` to `shop/plugins/a.py` is possible, at import, by one hop from `app.py` line 3 by `string`;
+/// - the reach of `app.py` holds `shop/plugins/a.py`, possible, beside itself;
+/// - the dependents of `shop/cart.py` are itself and `shop/run.py`, each certain.
+#[test]
+fn the_questions_follow_the_edges_by_a_string_and_by_a_declaration() {
+    let (top, home) = fresh("questions-strings").unwrap();
+    for (path, text) in LOADED {
+        placed(&top, path, text).unwrap();
+    }
+    let run = "import importlib\n\n\nimportlib.import_module(NAME)  # ordy: loads(shop.cart)\n";
+    placed(&top, "shop/run.py", run).unwrap();
+    let made = ran(
+        "git",
+        &["init", "--quiet"],
+        &top,
+        &[("HOME", home.as_path())],
+    )
+    .unwrap();
+
+    let (chain, _) = asked(&["why", "app.py", "--to", "shop/plugins/a.py"], &top, &home).unwrap();
+    let (reach, _) = asked(&["reach", "app.py"], &top, &home).unwrap();
+    let (dependents, _) = asked(&["dependents", "shop/cart.py"], &top, &home).unwrap();
+
+    assert!(
+        made.status.success(),
+        "{}",
+        String::from_utf8_lossy(&made.stderr)
+    );
+    let (chain, reach, dependents) = (chain.unwrap(), reach.unwrap(), dependents.unwrap());
+    assert_eq!(
+        field(&chain, "chain").as_deref(),
+        Some(
+            r#"{"certainty":"possible","weakest":"at import","start":"app.py","end":"shop/plugins/a.py","hops":[{"file":"app.py","line":3,"imports":"shop/plugins/a.py","edge":"possible","when":"at import","mechanism":"string"}]}"#
+        )
+    );
+    let files = listed(&reach, "files", "path");
+    assert!(
+        files.contains(&"shop/plugins/a.py possible".to_owned()),
+        "{files:?}"
+    );
+    assert_eq!(
+        listed(&dependents, "files", "path"),
+        ["shop/cart.py certain", "shop/run.py certain"]
+    );
+}
+
 /// The files of a project whose tests import their helpers by bare names, each with its text: a package `app` at the top, a conftest at the top, the folder `tests` with no `__init__.py`, whose conftest, helpers and package of tests `pkg` stand beside its test, and the folder `other/tests` with no `__init__.py`, whose own `helpers.py` bears the same name as the first's.
 const BARE: [(&str, &str); 14] = [
     ("pyproject.toml", "[project]\nname = \"app\"\n"),
@@ -180,7 +244,7 @@ const BARE: [(&str, &str); 14] = [
 /// Expected behavior:
 /// - the repository is made;
 /// - the reach of each test holds as certain the test and each file that its run alone loaded, and nothing else;
-/// - it holds as possible the helper of the other folder of tests and what that helper reaches, its conftest, and for `other/tests/test_c.py` the helper of `tests`, which imports `tests/fakes.py`; each loaded in a run of every test in one order, under the name `helpers` (2.71 of `docs/spec/graph.md`).
+/// - it holds as possible the helper of the other folder of tests and what that helper reaches, its conftest, and for `other/tests/test_c.py` the helper of `tests`, which imports `tests/fakes.py`; each loaded in a run of every test in one order, under the name `helpers` (2.80 of `docs/spec/graph.md`).
 #[test]
 fn the_reach_of_a_test_that_imports_a_helper_by_its_bare_name_is_what_pytest_ran() {
     let (top, home) = fresh("questions-bare").unwrap();

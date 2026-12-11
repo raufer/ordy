@@ -7,7 +7,7 @@ use facts::Raised;
 
 use super::files::ids;
 use super::view::Graph;
-use crate::edge::Loads;
+use crate::edge::{Certainty, Loads};
 use crate::id::{ExternalId, FileId, Role};
 use crate::line;
 use crate::name::first_part;
@@ -47,15 +47,22 @@ pub struct MissingAt<R: Role> {
     pub from: FileId<R>,
     /// The hop word of where they stand.
     pub loads: Loads,
+    /// How sure it is that the name is missing: possible where the file of
+    /// its missing part would stand at a path that the repository's own
+    /// ignore rules ignore (2.68 of `docs/spec/graph.md`), and certain
+    /// otherwise.
+    pub certainty: Certainty,
     /// Its place among the graph's missing imports.
     place: usize,
 }
 
-/// How a missing import fails (2.60 to 2.62 of `docs/spec/graph.md`):
-/// whether it is caught, the class that it raises, and whether code may
-/// make it, a module that binds `__path__` or a file on its way that
-/// installs names.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+/// How a missing import fails (2.60 to 2.62 and 2.68 of `docs/spec/graph.md`):
+/// whether it is caught, the class that it raises, whether code may make
+/// it, a module that binds `__path__` or a file on its way that installs
+/// names, and how sure it is that it fails, possible where a build may
+/// write its file, at a path that the repository's own ignore rules
+/// ignore.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Fails {
     /// Whether every statement of its file that writes it at its hop word
     /// stands in a `try` clause whose statement catches the class that its
@@ -73,15 +80,36 @@ pub struct Fails {
     /// some order that counts, reaches at import a file that installs
     /// names (2.62): code that may make the module while it loads.
     pub installed: bool,
+    /// How sure it is that it fails: possible where the file of its
+    /// missing part would stand at a path that the repository's own ignore
+    /// rules ignore, on some order that counts (2.68), a file that a build
+    /// may write and no history holds; certain otherwise.
+    pub certainty: Certainty,
+}
+
+impl Default for Fails {
+    /// Returns how a missing import fails that is not caught, is looked up
+    /// in no module, raises `ModuleNotFoundError`, has no file on its way
+    /// that installs names, and surely fails.
+    fn default() -> Self {
+        Self {
+            caught: false,
+            in_a_module: false,
+            raised: Raised::default(),
+            installed: false,
+            certainty: Certainty::Certain,
+        }
+    }
 }
 
 impl Fails {
     /// Returns the byte that a snapshot keeps it as: 1 where it is not
     /// caught, plus 2 where it is looked up in a module, plus 4 where its
     /// failure raises a plain `ImportError`, plus 8 where a file on its way
-    /// reaches one that installs names. Two givings of one missing import
-    /// are kept as the two bytes joined by `|`: caught where both are, and
-    /// each of the others where either is.
+    /// reaches one that installs names, plus 16 where it is possible, its
+    /// file at an ignored path. Two givings of one missing import are kept
+    /// as the two bytes joined by `|`: caught where both are, possible where
+    /// either is, and each of the others where either is.
     #[must_use]
     pub const fn byte(self) -> u8 {
         let plain = matches!(self.raised, Raised::ImportError);
@@ -89,13 +117,14 @@ impl Fails {
             | ((self.in_a_module as u8) << 1)
             | ((plain as u8) << 2)
             | ((self.installed as u8) << 3)
+            | ((matches!(self.certainty, Certainty::Possible) as u8) << 4)
     }
 
     /// Returns what `byte` keeps, where it is one that [`Fails::byte`]
     /// gives.
     #[must_use]
     pub const fn of(byte: u8) -> Option<Self> {
-        if byte > 15 {
+        if byte > 31 {
             return None;
         }
         Some(Self {
@@ -107,6 +136,11 @@ impl Fails {
                 Raised::ImportError
             },
             installed: byte & 8 != 0,
+            certainty: if byte & 16 == 0 {
+                Certainty::Certain
+            } else {
+                Certainty::Possible
+            },
         })
     }
 }
@@ -251,7 +285,8 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
     /// word: those not caught, whose missing part is looked up in no module
     /// and on whose way no file reaches one that installs names (2.60 to
     /// 2.62 of `docs/spec/graph.md`), and none where the file has no module
-    /// name (1.10).
+    /// name (1.10); each possible where its file would stand at an ignored
+    /// path (2.68), and certain otherwise.
     pub fn writing_from(
         &self,
         file: FileId<R>,
@@ -269,6 +304,7 @@ impl<'bytes, R: Role> Graph<'bytes, R> {
             Some(MissingAt {
                 from: file,
                 loads: Loads::of(*loads.get(at)?)?,
+                certainty: fails.certainty,
                 place: at,
             })
         })

@@ -143,6 +143,23 @@ pub struct Finding {
     pub fix: String,
     /// With `code`, its identity.
     pub fingerprint: [String; 2],
+    /// Of a possible breach of a missing name, where the file of its
+    /// missing part would stand at a path that the repository's own ignore
+    /// rules ignore: that path, and the rule that ignores it.
+    pub ignored: Option<IgnoredPath>,
+}
+
+/// Where the file of a missing import's missing part would stand, at a
+/// path that the repository's own ignore rules ignore, and which rule
+/// ignores it (2.68 of `docs/spec/graph.md`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IgnoredPath {
+    /// The path at which the file would stand.
+    pub path: String,
+    /// The file of the rule that ignores it.
+    pub file: String,
+    /// The rule's line in that file, from 1.
+    pub line: u32,
 }
 
 /// A base's breach that the head pays, by its identity.

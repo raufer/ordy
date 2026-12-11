@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 
-use super::lookup::Stands;
+use super::lookup::{Path, Stands};
 use super::order::Group;
 use super::pytest::BASEDIR;
 use super::read::{IMPORT_STATEMENT, PARENT_PACKAGE};
@@ -35,6 +35,10 @@ pub(super) struct Folded {
     /// The files loaded on the way of each way on which the statement
     /// writes its missing import, each once (2.22, 2.62).
     pub(super) on_the_way: Vec<usize>,
+    /// The paths at which the file of its missing part would stand, on
+    /// each way on which the statement writes its missing import, each
+    /// once (2.68).
+    pub(super) would_be: Vec<String>,
 }
 
 /// A missing import of one statement, given to the builder once every
@@ -55,6 +59,8 @@ pub(super) struct Pending {
     pub(super) fails: Fails,
     /// The files loaded on its way.
     pub(super) on_the_way: Vec<usize>,
+    /// The paths at which the file of its missing part would stand.
+    pub(super) would_be: Vec<String>,
 }
 
 /// What a statement that fails writes on one way (2.26, 2.27).
@@ -83,6 +89,9 @@ pub(super) struct Asks<'asks> {
     /// Whether, on some order of a group, the first file makes the name
     /// at its top level without loading the second file (2.24, 2.52).
     pub(super) unsure: &'asks mut dyn FnMut(usize, &str, usize, Group) -> bool,
+    /// The paths at which the file of a missing part would stand in the
+    /// places of a path, where it is looked up (2.68).
+    pub(super) would_be: &'asks dyn Fn(&Path, &str) -> Vec<String>,
 }
 
 /// Returns what the import of `asked` names and writes on `way`, a way
@@ -169,6 +178,7 @@ pub(super) fn folded<'ways>(
     let mut in_a_module = false;
     let mut raised = Raised::ModuleNotFoundError;
     let mut on_the_way: BTreeSet<usize> = BTreeSet::new();
+    let mut would_be: BTreeSet<String> = BTreeSet::new();
     for (module, way) in ways {
         let gave = gave(way, module, asked, asks);
         // The file named is the file of one prefix, and of the others a
@@ -198,6 +208,10 @@ pub(super) fn folded<'ways>(
                 in_a_module |= matches!(way.part, Some(Stands::Module(_)));
                 raised = raised.max(raises(way, asked));
                 on_the_way.extend(every.iter().chain(way.some.iter()).copied());
+                if let Some(taken) = way.lacks {
+                    let part = asked.name.split('.').nth(taken).unwrap_or_default();
+                    would_be.extend((asks.would_be)(&way.path, part));
+                }
             }
             Some(Writes::External(package)) => {
                 external.insert(package);
@@ -223,6 +237,7 @@ pub(super) fn folded<'ways>(
         in_a_module: writes_missing && in_a_module,
         raised,
         on_the_way: on_the_way.into_iter().filter(|_| writes_missing).collect(),
+        would_be: would_be.into_iter().filter(|_| writes_missing).collect(),
     }
 }
 
@@ -251,11 +266,11 @@ pub(super) type Edges = BTreeMap<(usize, Loads, &'static str), Kept>;
 
 /// How an edge is kept while its file is read: how sure, and the line of
 /// the first statement that gives it so.
-type Kept = (Certainty, Option<NonZeroU32>);
+pub(super) type Kept = (Certainty, Option<NonZeroU32>);
 
 impl Folded {
     /// Makes this what a statement gives through its file's own basedir
-    /// (2.70): each edge by [`BASEDIR`], with its certainty, and no
+    /// (2.79): each edge by [`BASEDIR`], with its certainty, and no
     /// external package and no missing import.
     pub(super) fn through_a_basedir(&mut self) {
         for edge in &mut self.edges {
@@ -267,7 +282,7 @@ impl Folded {
 
     /// Whether this names a file for the whole name that its statement
     /// asks, with no external package and no missing import: where
-    /// Python's import of it finds every part (2.71).
+    /// Python's import of it finds every part (2.80).
     pub(super) fn names_a_file(&self) -> bool {
         let named = self.edges.iter().any(|edge| edge.1 == IMPORT_STATEMENT);
         named && self.external.is_empty() && self.missing.is_empty()
@@ -275,7 +290,7 @@ impl Folded {
 
     /// Takes in each edge that `also`, a reading through a basedir that
     /// does not decide, gives, by [`BASEDIR`] and possible, to a file that
-    /// this reading gives no edge to already (2.71); its external packages
+    /// this reading gives no edge to already (2.80); its external packages
     /// and missing imports are not taken.
     pub(super) fn possibly(&mut self, also: Self) {
         let reached: BTreeSet<usize> = self.edges.iter().map(|edge| edge.0).collect();
@@ -317,6 +332,7 @@ impl Folded {
             in_a_module: self.in_a_module,
             raised: self.raised,
             installed: false,
+            certainty: Certainty::Certain,
         };
         for name in &self.missing {
             pending.push(Pending {
@@ -326,22 +342,27 @@ impl Folded {
                 line,
                 fails,
                 on_the_way: self.on_the_way.clone(),
+                would_be: self.would_be.clone(),
             });
             builder.statement_missing(path, statement.at);
         }
         for (target, mechanism, certainty) in self.edges.iter().filter(|edge| edge.0 != place) {
-            let given = (*certainty, line);
-            let kept = edges
-                .entry((*target, statement.loads, *mechanism))
-                .or_insert(given);
-            // A certain giving stands before a possible one, and of one
-            // certainty the least line, a line before none.
-            let rank =
-                |(certainty, line): Kept| (certainty, crate::line::rank(crate::line::word(line)));
-            if rank(given) < rank(*kept) {
-                *kept = given;
-            }
+            let key = (*target, statement.loads, *mechanism);
+            keep(edges, key, (*certainty, line));
         }
+    }
+}
+
+/// Keeps among `edges` the edge `key`, given as `given`: an edge given
+/// twice is one edge, kept as certain where it is given as certain, with
+/// the least line of the givings so kept (2.3, 2.32).
+pub(super) fn keep(edges: &mut Edges, key: (usize, Loads, &'static str), given: Kept) {
+    let kept = edges.entry(key).or_insert(given);
+    // A certain giving stands before a possible one, and of one
+    // certainty the least line, a line before none.
+    let rank = |(certainty, line): Kept| (certainty, crate::line::rank(crate::line::word(line)));
+    if rank(given) < rank(*kept) {
+        *kept = given;
     }
 }
 

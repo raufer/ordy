@@ -3,9 +3,12 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use ports::{Changes, Entry, Moved, Place, Revision, Stamp, Token, Tree, TreeError, TreePath};
+use encoded::Writer;
+use ports::{
+    Changes, Entry, Ignoring, Moved, Place, Revision, Stamp, Token, Tree, TreeError, TreePath,
+};
 
 use super::disk::{Disk, Links, looked, stamped};
 use super::failure::unreadable;
@@ -82,6 +85,13 @@ pub struct GitTree {
     /// The exclude rules that stand outside the working tree's folders,
     /// as they stood when the tree was made.
     rules: gix::ignore::Search,
+    /// The bytes of the rules outside the folders, each after its name
+    /// and its length, with which [`Tree::rules_read`] starts.
+    outside: Vec<u8>,
+    /// The bytes of the rules that the last listing read, as
+    /// [`Tree::rules_read`] gives them: none where no listing was asked,
+    /// and as [`material`] gives them otherwise.
+    read: Mutex<Vec<u8>>,
     /// Which spellings of a name the repository holds to be one.
     fold: Fold,
     /// Where the tree stands.
@@ -110,7 +120,7 @@ impl GitTree {
         links: Links,
     ) -> Result<Self, TreeError> {
         let index = index::judged(repository)?;
-        let rules = rules::outside(repository, &top, stated)?;
+        let (rules, outside) = rules::outside(repository, &top, stated)?;
         let written =
             |folder: &Path| std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
         let place = Place {
@@ -129,9 +139,38 @@ impl GitTree {
             ),
             index,
             rules,
+            outside,
+            read: Mutex::default(),
             fold,
             disk,
         })
+    }
+
+    /// Returns what `asked` gives with the rules of one listing, those
+    /// outside the folders to start with, and the disk.
+    ///
+    /// The rules of a folder that a sparse checkout left off the disk are
+    /// read when a folder is entered, and of no other folder; the index
+    /// says which, and the objects are opened for the first of them, on
+    /// this thread, so that a listing with none opens no object.
+    fn with_rules<T>(
+        &self,
+        asked: impl FnOnce(&mut Excludes<'_>, &mut Disk) -> Result<T, TreeError>,
+    ) -> Result<T, TreeError> {
+        let objects = std::cell::OnceCell::new();
+        let left_off = |file: &[u8]| {
+            rules::read_left_off(&self.index, file, &objects, || {
+                let (folder, replaced) = &self.objects;
+                gix::odb::at_opts(
+                    folder.clone(),
+                    self.hash,
+                    replaced.iter().copied(),
+                    gix::odb::store::init::Options::default(),
+                )
+            })
+        };
+        let mut rules = Excludes::over(&left_off, &self.rules, self.fold);
+        asked(&mut rules, &mut *self.disk()?)
     }
 
     /// Returns the tree's memory of the disk, for one request, once the
@@ -152,29 +191,30 @@ impl Tree for GitTree {
     }
 
     fn entries(&self) -> Result<Vec<Entry>, TreeError> {
-        // The rules of a folder that a sparse checkout left off the disk are
-        // read when the listing enters it, and of no other folder; the
-        // index says which, and the objects are opened for the first of
-        // them, on this thread, so that a listing with none opens no object.
-        let objects = std::cell::OnceCell::new();
-        let left_off = |file: &[u8]| {
-            rules::read_left_off(&self.index, file, &objects, || {
-                let (folder, replaced) = &self.objects;
-                gix::odb::at_opts(
-                    folder.clone(),
-                    self.hash,
-                    replaced.iter().copied(),
-                    gix::odb::store::init::Options::default(),
-                )
-            })
-        };
-        let mut rules = Excludes::over(&left_off, &self.rules, self.fold);
         let mut stamps = BTreeMap::new();
-        let entries = working::entries(&self.index, &mut rules, &mut *self.disk()?, &mut stamps)?;
+        let (entries, stated) = self.with_rules(|rules, disk| {
+            let entries = working::entries(&self.index, rules, disk, &mut stamps)?;
+            Ok((entries, rules.take_read()))
+        })?;
+        let read = material(self.hash, &self.outside, &stated)?;
         if let Ok(mut kept) = self.stamps.lock() {
             *kept = stamps;
         }
+        if let Ok(mut kept) = self.read.lock() {
+            *kept = read;
+        }
         Ok(entries)
+    }
+
+    fn ignored(&self, path: &TreePath) -> Result<Option<Ignoring>, TreeError> {
+        self.with_rules(|rules, disk| working::ignored(rules, disk, path))
+    }
+
+    fn rules_read(&self) -> Vec<u8> {
+        self.read
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     fn tokens(&self, paths: &[TreePath]) -> Result<Vec<Token>, TreeError> {
@@ -234,4 +274,31 @@ impl Tree for GitTree {
     fn moved_since<B: Tree>(&self, base: &B) -> Result<Vec<Moved>, TreeError> {
         crate::changed::moved(base, self)
     }
+}
+
+/// Returns the bytes of the rules that a listing read, as
+/// [`Tree::rules_read`] gives them: `outside`, the rules outside the
+/// folders, then how many folders' own files of rules `stated` holds, and
+/// each one's path and token, the id that git gives its bytes by the
+/// object hash `hash`, in the order of their paths.
+///
+/// # Errors
+///
+/// [`TreeError::Unreadable`], where the git library gives no id of a
+/// file's bytes.
+fn material(
+    hash: gix::hash::Kind,
+    outside: &[u8],
+    stated: &[(Vec<u8>, Vec<u8>)],
+) -> Result<Vec<u8>, TreeError> {
+    let mut material = Writer::default();
+    material.run(outside);
+    material.count(stated.len());
+    for (path, bytes) in stated {
+        let token = gix::objs::compute_hash(hash, gix::objs::Kind::Blob, bytes)
+            .map_err(|error| unreadable("A folder's exclude rules", &error))?;
+        material.run(path);
+        material.run(token.as_bytes());
+    }
+    Ok(material.into_bytes())
 }

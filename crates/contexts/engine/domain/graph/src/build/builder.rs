@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 
+use super::ignored::Ignored;
 use super::intern::Interner;
 use super::sets::Sets;
 use crate::edge::{Certainty, Loads};
@@ -165,9 +166,16 @@ pub struct Builder {
     /// Each statement that writes a missing import: its path and where it
     /// starts. It is counted, and not frozen.
     pub(super) missed: Vec<Statement>,
+    /// Each missing import whose file would stand at an ignored path, as
+    /// given, with that path. It is kept beside the content, and not
+    /// frozen.
+    pub(super) ignoring: Vec<Ignored>,
     /// Each dotted name that was said to be a namespace package's. It is
     /// kept beside the content, and not frozen.
     pub(super) namespaces: BTreeSet<Box<str>>,
+    /// What the declarations given write that gives no edge. It is kept
+    /// beside the content, and not frozen.
+    pub(super) declared: super::declared::Kept,
     /// Whether more texts were given than a number of 4 bytes counts.
     pub(super) full: bool,
 }

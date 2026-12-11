@@ -28,9 +28,11 @@ fn snapshot() -> Snapshot {
         in_a_module,
         raised: Raised::ModuleNotFoundError,
         installed: false,
+        certainty: Certainty::Certain,
     };
     let installed = Fails {
         installed: true,
+        certainty: Certainty::Certain,
         ..fails(false, false)
     };
     for (path, name, loads, how) in [

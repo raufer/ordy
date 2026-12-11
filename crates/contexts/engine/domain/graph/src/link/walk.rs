@@ -21,7 +21,7 @@ use way::{Every, merged};
 /// where the projects stand in any order; on the orders of a group; its
 /// ways kept as one or apart; and with the basedir, by its folder's
 /// number, that a run's path holds before the roots, where there is one
-/// (2.70).
+/// (2.79).
 type Start = (Option<u32>, Group, Kept, Option<u32>);
 
 /// How the ways of a prefix are kept.
@@ -130,7 +130,7 @@ impl<'index, 'given> Lookups<'index, 'given> {
 
     /// Returns the name of no part, started as `start` says: one way,
     /// which looks the first part up in the roots, or in the basedir that
-    /// the start names and then the roots (2.70).
+    /// the start names and then the roots (2.79).
     fn start(&mut self, start: Start) -> usize {
         let fresh = self.states.len();
         let state = *self.starts.entry(start).or_insert(fresh);
@@ -244,8 +244,9 @@ impl<'index, 'given> Lookups<'index, 'given> {
             return vec![way.clone()];
         }
         match self.part_in(&way.path, part) {
+            // The way keeps the places in which the part was looked up,
+            // where its file would stand (2.68).
             Taken::Nothing => vec![Way {
-                path: Path::nowhere(),
                 lacks: Some(parts),
                 ..way.clone()
             }],

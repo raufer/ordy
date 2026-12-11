@@ -3,7 +3,7 @@
 
 use super::given::{edge, labelled};
 use crate::build::intern::Interner;
-use crate::{BuildError, Builder, Graph, Head, Kind, Loads, Snapshot};
+use crate::{BuildError, Builder, Certainty, Graph, Head, Kind, Loads, Snapshot};
 use crate::{Fails, Raised};
 
 /// How a missing import fails where nothing catches it and it is looked up
@@ -13,6 +13,7 @@ const NONE: Fails = Fails {
     in_a_module: false,
     raised: Raised::ModuleNotFoundError,
     installed: false,
+    certainty: Certainty::Certain,
 };
 
 /// A content that makes no graph: what gives it to a builder, and the

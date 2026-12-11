@@ -2,6 +2,7 @@
 //! What a codebase holds in each folder, and what one part of a dotted name is in the places where it is looked up, as far as their order is known: the one holder that decides on every order, or each holder that some order may take first (2.19, 2.20, 2.37 and 2.38 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Bound;
 use std::rc::Rc;
 
 use facts::{Defined, Facts, Guard, Within};
@@ -14,7 +15,7 @@ use super::order::{Orders, Place, Searched, searched};
 const PATH: &str = "__path__";
 
 /// The root that a basedir's places stand under: none, since a basedir
-/// is a folder that pytest puts on a run's path and no root (2.70).
+/// is a folder that pytest puts on a run's path and no root (2.79).
 const UNROOTED: u32 = u32::MAX;
 
 /// What a folder holds under one name: the three things that a part may
@@ -90,7 +91,7 @@ impl Path {
     }
 
     /// Returns the path that holds no place: where a part is looked up in
-    /// a module, or after one that gave nothing.
+    /// a module.
     pub(super) fn nowhere() -> Self {
         Self::of(Vec::new(), Vec::new())
     }
@@ -138,6 +139,8 @@ pub(super) struct Lookup<'given> {
     folders: Vec<BTreeMap<&'given str, Held>>,
     /// Whether each folder, by its number, holds an `__init__.py`.
     inits: Vec<bool>,
+    /// Each folder's path, by its number: the top's is empty.
+    paths: Vec<&'given str>,
     /// Whether each file, by its place, binds `__path__` at its top level
     /// by an assignment (2.37).
     extends: Vec<bool>,
@@ -248,7 +251,17 @@ impl<'given> Lookup<'given> {
             orders,
         } = searched(codebase, &number);
         let found = codebase.found.roots().into_iter();
+        let mut paths = vec![""; folders.held.len()];
+        for (path, number) in &folders.numbers {
+            if let Some(slot) = usize::try_from(*number)
+                .ok()
+                .and_then(|at| paths.get_mut(at))
+            {
+                *slot = path;
+            }
+        }
         let index = Self {
+            paths,
             files,
             extends: codebase
                 .files
@@ -286,7 +299,7 @@ impl<'given> Lookup<'given> {
     /// Returns the number of the folder at `path` from the top, the top's
     /// being the empty path, where a file of the codebase stands under
     /// it; and none where that folder is a root, which a basedir that is
-    /// one adds nothing to (2.70).
+    /// one adds nothing to (2.79).
     pub(super) fn basedir(&self, path: &str) -> Option<u32> {
         let number = self.numbers.get(path).copied()?;
         let root = self.places.iter().any(|place| place.folder == number);
@@ -294,7 +307,7 @@ impl<'given> Lookup<'given> {
     }
 
     /// Returns the path in which a first part is looked up where a run's
-    /// path holds the basedir numbered `folder` before the roots (2.70):
+    /// path holds the basedir numbered `folder` before the roots (2.79):
     /// that folder, known to stand first, and then the roots that hold a
     /// file, as Python takes them.
     pub(super) fn before_the_roots(&self, folder: u32) -> Path {
@@ -334,11 +347,67 @@ impl<'given> Lookup<'given> {
         self.folders.get(usize::try_from(place.folder).ok()?)
     }
 
+    /// Returns the paths at which the file of the missing part `part` would
+    /// stand in the places of `path`, where it is looked up (2.68): in each
+    /// place's folder, the module `part.py` and the package
+    /// `part/__init__.py`. None for a part that is empty, the first of a
+    /// relative name that goes beyond the top of its package.
+    pub(super) fn would_be(&self, path: &Path, part: &str) -> Vec<String> {
+        if part.is_empty() {
+            return Vec::new();
+        }
+        let folders = path.places().filter_map(|place| {
+            let at = usize::try_from(place.folder).ok()?;
+            self.paths.get(at).copied()
+        });
+        let under = |folder: &str, name: &str| {
+            if folder.is_empty() {
+                name.to_owned()
+            } else {
+                format!("{folder}/{name}")
+            }
+        };
+        folders
+            .flat_map(|folder| {
+                [
+                    under(folder, &format!("{part}.py")),
+                    under(folder, &format!("{part}/__init__.py")),
+                ]
+            })
+            .collect()
+    }
+
     /// Returns the names that the folders of `path` hold, each once, in
     /// order: every part that may be something in one of them.
     pub(super) fn held_in(&self, path: &Path) -> BTreeSet<&'given str> {
         let folders = path.places().filter_map(|place| self.folder(*place));
         folders.flat_map(BTreeMap::keys).copied().collect()
+    }
+
+    /// Returns every file that stands under a folder of `path`, at any
+    /// depth, by its place in the codebase's list, each once and rising:
+    /// the files of the package whose folders they are, those of each of
+    /// its portions among them (2.38). None for the top, which holds no
+    /// package, and none for a module, which has no folder.
+    pub(super) fn under(&self, path: &Path) -> Vec<usize> {
+        let mut files = Vec::new();
+        for place in path.places() {
+            let at = usize::try_from(place.folder).ok();
+            let Some(folder) = at
+                .and_then(|at| self.paths.get(at))
+                .filter(|it| !it.is_empty())
+            else {
+                continue;
+            };
+            let prefix = format!("{folder}/");
+            let from = (Bound::Included(prefix.as_str()), Bound::Unbounded);
+            let beneath = self.files.range::<str, _>(from);
+            let beneath = beneath.take_while(|(file, _)| file.starts_with(&prefix));
+            files.extend(beneath.map(|(_, place)| *place));
+        }
+        files.sort_unstable();
+        files.dedup();
+        files
     }
 
     /// Returns how many places of `path` hold an `__init__.py` in their

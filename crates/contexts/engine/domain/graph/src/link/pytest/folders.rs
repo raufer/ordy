@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The folders of a codebase that pytest's loading reads, what each file loads by them, and the basedirs that pytest puts on Python's path (2.64, 2.65 and 2.68 of `docs/spec/graph.md`).
+//! The folders of a codebase that pytest's loading reads, what each file loads by them, and the basedirs that pytest puts on Python's path (2.64, 2.65 and 2.77 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -41,7 +41,7 @@ impl<'given> Folders<'given> {
         let mut packages = BTreeMap::new();
         for path in paths {
             let (folder, name) = split(path);
-            if name == kind::CONFTEST {
+            if name == kind::CONFTEST_FILE {
                 conftests.insert(folder, *path);
             } else if name == INIT {
                 packages.insert(folder, *path);
@@ -63,7 +63,7 @@ impl<'given> Folders<'given> {
 
     /// Returns the folder that pytest's default import mode puts first on
     /// Python's path before it imports the file at `path` by its path
-    /// (2.68): the first folder, from the file's own upward, that holds no
+    /// (2.77): the first folder, from the file's own upward, that holds no
     /// `__init__.py` or whose name is no identifier as 1.9 reads one, a
     /// keyword among them, the top always being one.
     pub(super) fn basedir(&self, path: &'given str) -> &'given str {
@@ -75,7 +75,7 @@ impl<'given> Folders<'given> {
         folders.find(|folder| !package(folder)).unwrap_or_default()
     }
 
-    /// Returns the basedirs of the files at `paths` (2.68): the folder
+    /// Returns the basedirs of the files at `paths` (2.77): the folder
     /// that pytest puts on Python's path for each file that it imports by
     /// its path, a test module, a conftest, and the `__init__.py` of each
     /// package above a test module, which pytest imports as it sets up
@@ -84,7 +84,7 @@ impl<'given> Folders<'given> {
         let mut imported = BTreeSet::new();
         for path in paths {
             let name = split(path).1;
-            if name == kind::CONFTEST
+            if name == kind::CONFTEST_FILE
                 || name.starts_with(kind::PREFIX)
                 || name.ends_with(kind::SUFFIX)
             {
@@ -110,7 +110,7 @@ impl<'given> Folders<'given> {
     pub(super) fn packages(&self, path: &str) -> Vec<&'given str> {
         let (folder, name) = split(path);
         let held = |folder| self.packages.get(folder).copied();
-        if name == kind::CONFTEST {
+        if name == kind::CONFTEST_FILE {
             let named = |folder: &&str| facts::identifier(split(folder).1);
             upward(folder).take_while(named).map_while(held).collect()
         } else if name.starts_with(kind::PREFIX) || name.ends_with(kind::SUFFIX) {

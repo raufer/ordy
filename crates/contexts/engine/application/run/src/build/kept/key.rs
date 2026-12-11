@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The key that a run keeps its graph under: the context, every input of linking that is not the tree, and what the tree holds, every entry and the content id of each file whose bytes linking reads.
+//! The key that a run keeps its graph under: the context, every input of linking that is not the tree, and what the tree holds, every entry, the content id of each file whose bytes linking reads, and the ignore rules that the tree read.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
@@ -92,11 +92,12 @@ pub(crate) fn context(extractor: Extractor, reader: u32, given: &[String]) -> Gr
     Context::now(extractor, reader, given).key()
 }
 
-/// Returns the key of a graph kept under `context` for a tree that lists `entries`, in their order, and whose files that linking reads hold the bytes of the content ids `contents`, in the order of their paths: the digest of the context, of each entry's path and what stands there, a link with its target, and of each path with its content id.
+/// Returns the key of a graph kept under `context` for a tree that lists `entries`, in their order, whose files that linking reads hold the bytes of the content ids `contents`, in the order of their paths, and whose ignore rules are `rules`, as the tree's [`Tree::rules_read`] gives them: the digest of the context, of each entry's path and what stands there, a link with its target, of each path with its content id, and of the rules.
 pub(crate) fn key(
     context: &GraphKey,
     entries: &[Entry],
     contents: &[(&TreePath, [u8; 32])],
+    rules: &[u8],
 ) -> [u8; 32] {
     let mut material = Writer::with_capacity(entries.len() * 64 + contents.len() * 96);
     material.extend(context.context.bytes());
@@ -117,6 +118,7 @@ pub(crate) fn key(
         material.run(path.as_bytes());
         material.extend(content);
     }
+    material.run(rules);
     *ContentId::of(material.bytes()).bytes()
 }
 

@@ -94,7 +94,7 @@ impl Lookups<'_, '_> {
     /// orders of `group` take it with the project `first` first, or the
     /// projects in any order where there is none, on a path that holds
     /// the basedir numbered `basedir` before the roots, where one is
-    /// given (2.70).
+    /// given (2.79).
     pub(in crate::link) fn imported(
         &mut self,
         (first, group): (Option<u32>, Group),
@@ -117,7 +117,7 @@ impl Lookups<'_, '_> {
     /// package of which several roots hold an `__init__.py`, so that it
     /// is read with the projects in any order (2.59); on a path that
     /// holds the basedir numbered `basedir` before the roots, where one is
-    /// given (2.70).
+    /// given (2.79).
     pub(in crate::link) fn imported_own_first(
         &mut self,
         (first, group): (u32, Group),

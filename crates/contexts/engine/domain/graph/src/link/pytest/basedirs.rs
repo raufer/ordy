@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The basedirs that a file's statements are read through: the one that the file stands in, where it holds a package or a module of a name's first part, and each other that holds one, or the file's own where it holds only a folder of that name; and what a statement gives through them (2.68 to 2.72 of `docs/spec/graph.md`).
+//! The basedirs that a file's statements are read through: the one that the file stands in, where it holds a package or a module of a name's first part, and each other that holds one, or the file's own where it holds only a folder of that name; and what a statement gives through them (2.77 to 2.81 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -10,35 +10,35 @@ use crate::link::lookup::Lookup;
 
 /// The mechanism of an edge that a statement gives through a basedir,
 /// which pytest's path finds, and not Python's look-up on the roots alone
-/// (2.7, 2.70).
+/// (2.7, 2.79).
 pub const BASEDIR: &str = "basedir";
 
 /// The basedirs of a codebase as its statements are read, each by its
-/// folder's number, those that are roots left out (2.70): the one that
+/// folder's number, those that are roots left out (2.79): the one that
 /// each file stands in, and those that hold a package or a module of
 /// each name.
 pub(in crate::link) struct Basedirs<'given> {
     /// For each file, by its place in the codebase's list, the basedir
-    /// that it stands in (2.69).
+    /// that it stands in (2.78).
     own: Vec<Option<u32>>,
     /// For each name, the basedirs that hold a package or a module of it,
     /// in the order of their numbers.
     holding: BTreeMap<&'given str, Vec<u32>>,
 }
 
-/// The basedirs that one statement is read through (2.70, 2.71).
+/// The basedirs that one statement is read through (2.79, 2.80).
 pub(in crate::link) struct Through {
     /// The basedir that the file stands in, where it holds a package or
     /// a module of the name's first part: its edges are read with their
-    /// own certainty (2.70).
+    /// own certainty (2.79).
     own: Option<u32>,
     /// The basedir that the file stands in, where it holds only a folder
     /// with no `__init__.py` of that first part: each edge read through
-    /// it alone is possible (2.71).
+    /// it alone is possible (2.80).
     portion: Option<u32>,
     /// Each other basedir that holds a package or a module of that first
     /// part: each edge read through one alone is possible, where that
-    /// reading names a file for the whole name (2.71).
+    /// reading names a file for the whole name (2.80).
     others: Vec<u32>,
 }
 
@@ -47,10 +47,10 @@ impl Through {
     /// giving what it gives through one, and with none on the roots alone:
     /// through the file's own, each edge by [`BASEDIR`] with its
     /// certainty, and no external package and no missing import, where it
-    /// decides (2.70), and else on the roots alone; and each edge that a
+    /// decides (2.79), and else on the roots alone; and each edge that a
     /// reading through the folder of the file's own or through another
     /// gives as possible, through another only where it names a file for
-    /// the whole name, since Python's import fails there otherwise (2.71).
+    /// the whole name, since Python's import fails there otherwise (2.80).
     pub(in crate::link) fn read(self, mut reading: impl FnMut(Option<u32>) -> Folded) -> Folded {
         let mut gives = reading(self.own);
         if self.own.is_some() {
@@ -97,7 +97,7 @@ impl<'given> Basedirs<'given> {
     }
 
     /// Returns the basedirs that a statement of the file at `file`, which
-    /// asks the dotted `name`, is read through (2.70, 2.71): none for a
+    /// asks the dotted `name`, is read through (2.79, 2.80): none for a
     /// file that stands in no basedir, and none for a name that no
     /// basedir holds.
     pub(in crate::link) fn through(&self, file: usize, name: &str, lookup: &Lookup<'_>) -> Through {

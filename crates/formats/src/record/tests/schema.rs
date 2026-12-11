@@ -122,6 +122,7 @@ const TABLES: [(&str, &[&str], &[&str]); 6] = [
             "why",
             "fix",
             "fingerprint",
+            "ignored_path",
         ],
         &[
             "code",
@@ -150,7 +151,7 @@ const TABLES: [(&str, &[&str], &[&str]); 6] = [
 /// - a record's fields are those of section 2, all required but `working`, `base`, `configuration`, `owed`, `paid` and `profile`;
 /// - a rule's record holds the fields of section 3, `id`, `mode` and `verdict` required;
 /// - a base holds `asked`, `from`, `commits` and `shallow`, all required;
-/// - a finding's fields are those of section 4, all required but `cause`, `why` and `fix`;
+/// - a finding's fields are those of section 4, all required but `cause`, `why`, `fix` and `ignored_path`;
 /// - a span holds `file` and `line`, and a hop `file`, `line`, `imports`, `edge`, `when` and `mechanism`, all required;
 /// - the line of a span and of a hop is a whole number from 1.
 #[test]

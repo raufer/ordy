@@ -13,6 +13,11 @@ pub const NO_CYCLE_AT_IMPORT: &str = "ordy/no-cycle-at-import";
 /// (11.3).
 pub const NO_MISSING_IMPORT: &str = "ordy/no-missing-import";
 
+/// What to do with a possible breach of [`NO_MISSING_IMPORT`] whose missing
+/// part's file would stand at a path that the repository's own ignore rules
+/// ignore, as a file that a build writes (11.4).
+pub const AT_AN_IGNORED_PATH: &str = "Commit the file that the name names, which the repository's ignore rules leave out of its history, or import a module that exists.";
+
 /// A rule that the program declares itself, with why it holds and what to
 /// do with a breach, as its author, the program, says them (11.4).
 #[derive(Clone, Debug, PartialEq, Eq)]

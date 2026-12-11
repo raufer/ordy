@@ -1,5 +1,0 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-kind = "fixed"
-breaks = false
-surfaces = ["ordy check", "record.v0"]
-text = "A missing import whose module would stand at a path that the repository's own ignore rules ignore, as a module that a build writes there, is a possible breach of `ordy/no-missing-import` and no longer a certain one, so that it fails no check. Its finding names the path, and the file and line of the rule that ignores it, in the new field `ignored_path`, and says to commit the file or to import a module that exists."

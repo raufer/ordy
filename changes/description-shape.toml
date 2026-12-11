@@ -1,5 +1,0 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-kind = "added"
-breaks = false
-surfaces = ["description.v1"]
-text = "What `ordy describe` returns, of the format `description.v1`, is one object whose one key names what it describes: `tree` or `leaf`."

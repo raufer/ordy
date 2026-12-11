@@ -1,5 +1,0 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-kind = "added"
-breaks = false
-surfaces = ["registry.v1"]
-text = "The registry holds five reasons that the questions give: `invalid_option_use` and `missing_option` under the code `usage`, and `invalid_point`, `invalid_selector` and `names_nothing` under `invalid_input`; a set of a question that names nothing of the graph, to start or end at, to avoid, to keep or to drop, is refused, with the same question asked of the nearest names as next actions, so that a mistyped path never reads as no route."

@@ -1,5 +1,0 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-kind = "changed"
-breaks = false
-surfaces = ["profile.v0", "ordy profile"]
-text = "The description of `roots` in the profile's schema, and in what `ordy describe` gives for the leaf `profile`, says that the roots stand in the order given, or else each project's own roots together, the top's first and then each project's in the order of the projects' paths, where it said the order in which Python searches them, and no field and no list's order changes."

@@ -26,6 +26,7 @@ mod whole;
 mod tests;
 
 pub(crate) use asked::{Asked, universe_files};
+pub(crate) use cycles::cycle;
 pub(crate) use reading::Reading;
 pub use units::{OnUnits, on_units};
 pub use whole::{judge, judge_all, judge_all_without};

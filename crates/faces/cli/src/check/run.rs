@@ -19,18 +19,9 @@ pub(crate) fn failing(result: &Value) -> bool {
     counted("broken") + counted("not_judged") > 0 || twice
 }
 
-/// Returns whether a check's record says that a rule in the mode `hold` has a new certain breach, or was not judged (5.1 of `docs/spec/check.md`): a new possible breach, which the record still names, refuses nothing.
+/// Returns whether a check's record says that the run refuses the change (2 of `docs/spec/record.md`).
 pub(crate) fn refusing(result: &Value) -> bool {
-    let rules = result.get("rules").and_then(Value::as_array);
-    rules.into_iter().flatten().any(|rule| {
-        let held = rule.get("mode").and_then(Value::as_str) == Some("hold");
-        let unjudged = rule.get("verdict").and_then(Value::as_str) == Some("not_judged");
-        let certain = rule["new"]
-            .get("certain")
-            .and_then(Value::as_u64)
-            .unwrap_or(0);
-        held && (unjudged || certain > 0)
-    })
+    result.get("refuses").and_then(Value::as_bool) == Some(true)
 }
 
 /// Returns the class that a check's result exits with, given the line's `args`: none with `--exit-zero`, whatever the result holds; `generic`, import-linter's `1`, where the compatible reading fails; `refused` where the native reading refuses the change; and none otherwise (section 5 of `docs/spec/check.md`).

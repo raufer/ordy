@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The parts of a record that a check writes beside its rules and its findings: the base and where it came from, the configuration read, each rule's counts and the missing imports that it left undecided, the owed and paid breaches bounded, and the head's profile in a few lines.
+//! The parts of a record that a check writes beside its rules and its findings: the base and where it came from, the configuration read, each rule's counts and the missing imports that it left undecided, the shape of a bounded part, and the head's profile in a few lines.
 
 use crate::{Bounded, Cycles, Files, Listed, Missing, UsedRoot};
 
-/// How many owed findings, paid breaches and installers a record names at most: it counts the rest.
+/// How many items [`Shown::of`] names at most: it counts the rest. A reader holds no part to it, since how many a record names is its producer's choice.
 pub const SHOWN: usize = 20;
 
 /// The base that a run compared its head with: the name asked, where it came from, each merge base and whether the history is cut (section 2 of `docs/spec/record.md`).
@@ -111,7 +111,7 @@ pub struct Paid {
     pub fingerprint: Vec<String>,
 }
 
-/// How many items a part of a record counts, and the first of them, [`SHOWN`] at most, in the part's order.
+/// A bounded part of a record: how many items there are, and those that it names, in the part's order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Shown<T> {
     total: u64,
@@ -129,11 +129,26 @@ impl<T> Shown<T> {
         }
     }
 
-    /// Returns the part as a record carried it, or `None` where it does not name exactly its first `count` items, the lesser of `total` and [`SHOWN`].
+    /// Returns the part that counts `total` items and names `items`, some of them in the part's order: a part never counts fewer than it names.
+    #[must_use]
+    pub fn naming(total: u64, items: Vec<T>) -> Self {
+        let named = u64::try_from(items.len()).unwrap_or(u64::MAX);
+        Self {
+            total: total.max(named),
+            items,
+        }
+    }
+
+    /// Returns the part as a record carried it, or `None` where it names another number of items than `count`, or more than `total`.
     pub(crate) fn read(count: u64, total: u64, items: Vec<T>) -> Option<Self> {
         let named = u64::try_from(items.len()).ok()?;
-        let bound = u64::try_from(SHOWN).ok()?;
-        (named == count && count == total.min(bound)).then_some(Self { total, items })
+        (named == count && count <= total).then_some(Self { total, items })
+    }
+
+    /// Returns the part with its items in the order of what `key` gives of each.
+    pub(crate) fn ordered<K: Ord>(mut self, key: impl Fn(&T) -> K) -> Self {
+        self.items.sort_by_key(key);
+        self
     }
 
     /// Returns how many items the part counts in all.

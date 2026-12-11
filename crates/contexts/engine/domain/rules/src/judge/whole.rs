@@ -39,10 +39,11 @@ pub fn judge_all<R: Role>(
 /// are read as they are without it (1.35). A rule past the end of `cuts`
 /// has none.
 ///
-/// A rule judged with a cut is first judged without it, with the others:
-/// one that it finds kept is kept with it, since a rule kept on a graph is
-/// kept on the graph without some of its edges (1.36); only the others are
-/// judged again, each alone, on its view without its cut.
+/// A rule with a cut is first judged without it, with the others: one that
+/// it finds kept is kept with it, since a cut adds no breach (1.36); a
+/// forbid on reaching is asked so of the closure alone, and proved by no
+/// chain. Only the others are judged again, each alone, on its view without
+/// its cut.
 #[must_use]
 pub fn judge_all_without<R: Role>(
     graph: &Graph<'_, R>,
@@ -76,23 +77,7 @@ pub(super) fn judged<R: Role>(
 ) -> Vec<Result<Judgment<R>, Unbound>> {
     let mut asked = asked::Asked::new(graph);
     let every = vec![true; rules.len()];
-    let mut strict = plan::found(&mut asked, rules, Reading::Strict, (&every, &[]), pays);
-    let cut: Vec<bool> = strict
-        .iter()
-        .zip(rules.iter().enumerate())
-        .map(|(found, (at, _))| {
-            let broken = found.as_ref().is_ok_and(|found| !found.is_empty());
-            broken && cuts.get(at).is_some_and(|cut| !cut.is_empty())
-        })
-        .collect();
-    if cut.contains(&true) {
-        let again = plan::found(&mut asked, rules, Reading::Strict, (&cut, cuts), pays);
-        for ((slot, again), cut) in strict.iter_mut().zip(again).zip(&cut) {
-            if *cut {
-                *slot = again;
-            }
-        }
-    }
+    let strict = plan::found(&mut asked, rules, Reading::Strict, (&every, cuts), pays);
     let broken: Vec<bool> = strict
         .iter()
         .map(|found| found.as_ref().is_ok_and(|found| !found.is_empty()))

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A `forbidden` contract read into forbids: one from its source modules to its forbidden modules, or one for each pair of them where some pair overlaps, as import-linter skips such a pair (4.2 of `docs/spec/compat.md`).
+//! A `forbidden` contract read into forbids: one for each pair of a source module and a forbidden module, avoiding the forbidden module's files, as import-linter searches each pair by itself and skips one that overlaps; or, of direct imports alone, one from its source modules to its forbidden modules where no pair overlaps (4.2 of `docs/spec/compat.md`).
 
 use graph::Role;
 use rules::Forbids;
@@ -75,6 +75,27 @@ pub(super) fn rules<R: Role>(
         .iter()
         .filter_map(|name| Some((name.clone(), modules.text(name, scope)?)))
         .collect();
+    paired(session, id, (&from, &present), form)
+}
+
+/// Returns the forbids of the contract `id` from the source modules `from`
+/// to the forbidden modules `present`, each by its name and its selector's
+/// text, as `form` reads them: of direct imports alone where no pair
+/// overlaps, one from them all to them all; else one for each pair that
+/// does not overlap, avoiding the forbidden module's files, so that a route
+/// that goes on through them is no breach, as a layer's forbid avoids the
+/// layers above it (5.1).
+///
+/// # Errors
+///
+/// Why a selector is refused.
+fn paired(
+    session: &Session,
+    id: &str,
+    (from, present): (&[Named], &[Named]),
+    form: &Forbidden,
+) -> Result<Vec<Paired>, String> {
+    let scope = form.scope;
     let forbids = if form.indirect {
         Forbids::Naming
     } else {
@@ -95,7 +116,7 @@ pub(super) fn rules<R: Role>(
                 .collect(),
         )
     };
-    if !overlapping {
+    if form.indirect && !overlapping {
         let froms: Vec<&Named> = from.iter().collect();
         let tos: Vec<&Named> = present.iter().collect();
         let texts = |held: &[&Named]| {
@@ -124,7 +145,7 @@ pub(super) fn rules<R: Role>(
         let rule = forbid(
             session,
             format!("{id}/{}/{}", source.0, target.0),
-            (&source.1, &target.1, None),
+            (&source.1, &target.1, Some(target.1.as_str())),
             forbids,
         )?;
         rules.push(Paired {

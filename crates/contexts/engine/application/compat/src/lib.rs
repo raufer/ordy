@@ -10,8 +10,9 @@
 //! `translate/` reads each contract into rules, and finds an exhaustive
 //! contract's undeclared modules; `nominate.rs` ports grimp's
 //! nomination of the imports that break cycles; `check.rs` judges them all,
-//! and `report.rs` holds the answer.
+//! `chains.rs` lists each pair's chains, and `report.rs` holds the answer.
 
+mod chains;
 mod check;
 mod contract;
 mod fields;

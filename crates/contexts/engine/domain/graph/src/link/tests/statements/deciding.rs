@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Which basedir decides a name's first part and what stands beside it: the file's own, else a conftest's above it; the roots' reading beside it as possible; a missing import where nothing gives the whole name; no name of the standard library; and a test module named by the suffix `_test.py` (2.77, 2.79 and 2.80 of `docs/spec/graph.md`).
+//! Which basedir decides a name's first part and what stands beside it: the file's own, else the nearest conftest's above it; the roots' reading beside it as possible; a missing import where nothing gives the whole name; no name of the standard library; and a test module named by the suffix `_test.py` (2.77, 2.79 and 2.80 of `docs/spec/graph.md`).
 
 use super::super::super::{BASEDIR, IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::super::{lacks, linked, may, outside, sure};
@@ -49,6 +49,37 @@ fn a_conftest_s_basedir_above_a_test_decides_after_the_test_s_own() {
             may("tests/helpers.py", BASEDIR),
             may("tests/integ/helpers.py", BASEDIR),
             sure("tests/unit/near/helpers.py", BASEDIR),
+        ]
+    );
+    assert_eq!(outside(&graph), [""; 0]);
+}
+
+/// Of the conftests' basedirs above a test, the nearest decides a name that the test's own does not hold, as pytest's path holds them nearest first; a farther one that holds the name gives it as possible.
+///
+/// Scenario: under the top as the one root, given, the top holds the package `app`; the folder `a`, with no `__init__.py`, holds `conftest.py` and `helpers.py`; the folder `a/b`, with no `__init__.py`, holds `conftest.py` and `helpers.py`; the folder `a/b/c`, with no `__init__.py`, holds `test_x.py`, which holds `import helpers`. pytest imports `a/conftest.py`, then `a/b/conftest.py`, then the test, with Python's path `a/b/c`, `a/b`, `a`.
+///
+/// Expected behavior:
+/// - `a/b/c/test_x.py` has a certain edge by `basedir` to `a/b/helpers.py`, through its nearer conftest's basedir, and a possible one to `a/helpers.py`;
+/// - no external package `helpers` is named.
+#[test]
+fn the_nearest_conftest_s_basedir_above_a_test_decides_before_a_farther_one() {
+    let files = [
+        ("app/__init__.py", importing(&[])),
+        ("a/conftest.py", importing(&[])),
+        ("a/helpers.py", importing(&[])),
+        ("a/b/conftest.py", importing(&[])),
+        ("a/b/helpers.py", importing(&[])),
+        ("a/b/c/test_x.py", importing(&["helpers"])),
+    ];
+
+    let snapshot = linked(&files, &["."]);
+
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    assert_eq!(
+        named(&graph, "a/b/c/test_x.py"),
+        [
+            sure("a/b/helpers.py", BASEDIR),
+            may("a/helpers.py", BASEDIR),
         ]
     );
     assert_eq!(outside(&graph), [""; 0]);

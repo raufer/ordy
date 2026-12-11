@@ -3,7 +3,7 @@
 
 use ports::{MemoryProjects, Reading, StatedRoot};
 
-use super::{SHOP, asked, hops, owed, these, with};
+use super::{SHOP, asked, hops, owed, these, with, without};
 use crate::check::tests::{FOLDER, engine, history};
 use crate::engine::{Asked, Engine};
 use crate::impact::Sought;
@@ -363,4 +363,88 @@ fn a_nested_project_s_package_file_that_now_makes_a_name_is_where_a_chain_goes_o
             ("app/use.py", "a/__init__.py")
         ]
     );
+}
+
+/// Where the lookup that moved does not read the `__init__.py` of its file's folder, as where the change moves a root and the start loads that package by another statement, the chain ends at the start, though the change edits the `__init__.py`.
+///
+/// Scenario: `a/pyproject.toml` states the root `a`, so that the second line of `app/use.py`, `import x`, loads `a/x.py`; its first line, `import a`, loads `a/__init__.py`. The change removes `a/pyproject.toml`, so that the top no longer gives `x`, and adds a comment to `a/__init__.py`. The test's chain is asked.
+///
+/// Expected behavior:
+/// - the test is owed one certain hop from `app/use.py`, which the change leaves alone and whose edges it moves: `a/__init__.py` is no end;
+/// - the chain is the one hop from the test to `app/use.py`.
+#[test]
+fn a_folder_s_package_file_that_another_statement_loads_is_no_end() {
+    let project = "[a]\n";
+    let base = [
+        ("a/__init__.py", ""),
+        ("a/pyproject.toml", project),
+        ("a/x.py", "X = 1\n"),
+        ("app/__init__.py", ""),
+        ("app/use.py", "import a\nimport x\n"),
+        ("tests/test_use.py", "import app.use\n"),
+    ];
+    let edited = with(
+        &without(&base, "a/pyproject.toml"),
+        "a/__init__.py",
+        "# note\n",
+    );
+    let projects = MemoryProjects::new().with(
+        project.as_bytes(),
+        Reading::Roots(vec![StatedRoot::itself("a")]),
+    );
+    let engine = engine(&edited, history(&base, &edited), projects);
+
+    let impacted = engine
+        .impact(&Asked::at(FOLDER), None, Some("tests/test_use.py"))
+        .unwrap();
+
+    assert_eq!(
+        owed(&impacted),
+        these(&[("tests/test_use.py", "1 moved app/use.py")])
+    );
+    assert_eq!(impacted.causes[0].start, "app/use.py");
+    assert_eq!(
+        hops(&impacted),
+        [(
+            "tests/test_use.py",
+            Some(1),
+            "app/use.py",
+            "import statement"
+        )]
+    );
+}
+
+/// A test module whose edge to its folder's `__init__.py` is pytest's, which no statement gives, ends at itself where the change moves its lookup and edits that `__init__.py`.
+///
+/// Scenario: `a/pyproject.toml` states the root `a`, so that the test module `a/test_x.py`'s `import x` loads `a/x.py`, and pytest loads `a/__init__.py` before it. The change removes `a/pyproject.toml` and adds a comment to `a/__init__.py`.
+///
+/// Expected behavior:
+/// - the test is owed at no hop, its chain ending at itself, which the change leaves alone and whose edges it moves; it pulls itself.
+#[test]
+fn a_test_module_s_own_package_file_is_no_end_of_a_lookup_that_does_not_read_it() {
+    let project = "[a]\n";
+    let base = [
+        ("a/__init__.py", ""),
+        ("a/pyproject.toml", project),
+        ("a/test_x.py", "import x\n"),
+        ("a/x.py", "X = 1\n"),
+    ];
+    let edited = with(
+        &without(&base, "a/pyproject.toml"),
+        "a/__init__.py",
+        "# note\n",
+    );
+    let projects = MemoryProjects::new().with(
+        project.as_bytes(),
+        Reading::Roots(vec![StatedRoot::itself("a")]),
+    );
+    let engine = engine(&edited, history(&base, &edited), projects);
+
+    let impacted = engine.impact(&Asked::at(FOLDER), None, None).unwrap();
+
+    assert_eq!(
+        owed(&impacted),
+        these(&[("a/test_x.py", "0 moved a/test_x.py")])
+    );
+    assert_eq!(impacted.causes[0].start, "a/test_x.py");
 }

@@ -2,6 +2,7 @@
 //! One change as the graph sees it, against one base: the two graphs aligned, the files that it touches, its starts, and the hop that joins a start that it leaves alone to a file that it touches.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::num::NonZeroU32;
 
 use graph::{Alignment, Base, Certainty, FileId, Graph, Head, Loads, Role};
 
@@ -21,7 +22,8 @@ pub struct Change<'a, 'base, 'head> {
     /// between the two graphs, each with the hop that joins it to a file
     /// that the change touches, where one does: an edge of it that differs,
     /// or else its edge to a touched file that the lookup of such an edge
-    /// reads.
+    /// reads, the edge of the same statement where the file is the
+    /// `__init__.py` of a folder.
     pub(crate) differing: BTreeMap<FileId<Base>, Option<Step>>,
 }
 
@@ -35,13 +37,13 @@ enum Holds {
 }
 
 /// A file that an edge that differs goes to, on the graph that holds the
-/// edge.
+/// edge, with the line of the statement that gives the edge, where one does.
 #[derive(Clone, Copy, Debug)]
 enum Target {
     /// A file of the head, which the head's edge goes to.
-    Head(FileId<Head>),
+    Head(FileId<Head>, Option<NonZeroU32>),
     /// A file of the base, which the base's edge goes to.
-    Base(FileId<Base>),
+    Base(FileId<Base>, Option<NonZeroU32>),
 }
 
 /// What an edge that differs is chosen by, the least first: a certain one,
@@ -101,7 +103,8 @@ impl<'a, 'base, 'head> Change<'a, 'base, 'head> {
 /// between the two, each with the hop that joins it to a file of `touched`,
 /// where one does: the edge that differs and goes to one, the least as
 /// [`Rank`] orders them; or else, where none does, its edge to the file of
-/// `touched` that [`asked`] gives.
+/// `touched` that [`asked`] gives, of the same statement where [`read`]
+/// asks one.
 fn differing(
     aligned: &Alignment<'_, '_>,
     touched: &BTreeSet<&str>,
@@ -116,7 +119,7 @@ fn differing(
         (
             aligned.base_file(edge.from),
             further,
-            Some(Target::Head(edge.to)),
+            Some(Target::Head(edge.to, head.line(*edge))),
         )
     });
     let removed = difference.removed.iter().map(|edge| {
@@ -124,7 +127,8 @@ fn differing(
         let to = base.path(edge.to).filter(|path| touched.contains(path));
         let rank = to.map(|to| (edge.certainty, Holds::Base, to, edge.loads, label));
         let further = rank.map(|rank| (rank, Step::Base(*edge)));
-        (Some(edge.from), further, Some(Target::Base(edge.to)))
+        let target = Target::Base(edge.to, base.line(*edge));
+        (Some(edge.from), further, Some(target))
     });
     let added_outside = difference.added_externals.iter();
     let added_outside = added_outside.map(|edge| (aligned.base_file(edge.from), None, None));
@@ -165,10 +169,11 @@ fn differing(
 /// Returns the hop from `file`, a file that the change leaves alone, to a
 /// file of `touched` that the lookup of an edge of `file` that differs
 /// reads, where one does: for each of `targets`, the files that the edges
-/// that differ go to, what [`read`] gives on the graph that holds the edge.
-/// The hop is an edge of the base's graph: an edge of `file` to a file of
-/// `touched` that the head alone held would differ, and [`differing`] takes
-/// such an edge before it asks this. Of several, a certain one first, then
+/// that differ go to, what [`read`] gives on the graph that holds the edge,
+/// over an edge of the same statement where it names one. The hop is an
+/// edge of the base's graph: an edge of `file` to a file of `touched` that
+/// the head alone held would differ, and [`differing`] takes such an edge
+/// before it asks this. Of several, a certain one first, then
 /// the first by the path of the file that it goes to, its hop word and its
 /// mechanism's label.
 fn asked(
@@ -178,16 +183,20 @@ fn asked(
     targets: &[Target],
 ) -> Option<Step> {
     let (base, head) = (aligned.base(), aligned.head());
-    let files: BTreeSet<&str> = targets
+    let files: BTreeSet<(&str, Option<NonZeroU32>)> = targets
         .iter()
-        .flat_map(|target| match target {
-            Target::Head(to) => read(&head, *to, touched),
-            Target::Base(to) => read(&base, *to, touched),
+        .flat_map(|target| match *target {
+            Target::Head(to, line) => read(&head, to, line, touched),
+            Target::Base(to, line) => read(&base, to, line, touched),
         })
         .collect();
     base.edges_from(file)
         .filter_map(|edge| {
-            let to = base.path(edge.to).filter(|to| files.contains(to))?;
+            let to = base.path(edge.to)?;
+            let line = base.line(edge);
+            if !files.contains(&(to, None)) && !files.contains(&(to, line)) {
+                return None;
+            }
             let label = base.label(edge.mechanism).unwrap_or_default();
             Some(((edge.certainty, to, edge.loads, label), edge))
         })
@@ -196,24 +205,30 @@ fn asked(
 }
 
 /// Returns the path of each file of `touched` that a lookup of `file` on
-/// `graph` reads: the package file of 2.52 of `docs/spec/graph.md`, each
-/// file that the name of the package of `file` gives, the name of its module
-/// without its last part, as an `__init__.py` that now makes the name or no
-/// longer does (2.24 there); or, where that name gives none, the
-/// `__init__.py` of `file`'s folder, where the graph holds it.
+/// `graph`, by the statement on `line`, reads, each with the line of the
+/// statement whose edge alone may go to it, or none where any may: the
+/// package file of 2.52 of `docs/spec/graph.md`, each file that the name of
+/// the package of `file` gives, the name of its module without its last
+/// part, as an `__init__.py` that now makes the name or no longer does (2.24
+/// there), by any statement; or, where that name gives none, the
+/// `__init__.py` of `file`'s folder, where the graph holds it, by the same
+/// statement alone: not by a statement on another line, nor by an edge that
+/// no statement gives, as a test module's to its folder's `__init__.py`.
 fn read<'g, R: Role>(
     graph: &Graph<'g, R>,
     file: FileId<R>,
+    line: Option<NonZeroU32>,
     touched: &BTreeSet<&str>,
-) -> Vec<&'g str> {
+) -> Vec<(&'g str, Option<NonZeroU32>)> {
     let package = graph
         .module(file)
         .and_then(|module| module.rsplit_once('.'))
         .map_or_else(Vec::new, |(name, _)| graph.files_of(graph.gives(name)));
-    let named: Vec<&str> = package
+    let named: Vec<(&str, Option<NonZeroU32>)> = package
         .into_iter()
         .filter_map(|file| graph.path(file))
         .filter(|path| touched.contains(path))
+        .map(|path| (path, None))
         .collect();
     if !named.is_empty() {
         return named;
@@ -222,10 +237,13 @@ fn read<'g, R: Role>(
         Some((folder, _)) => format!("{folder}/__init__.py"),
         None => "__init__.py".to_owned(),
     });
-    folder
+    let folder = folder
         .and_then(|init| graph.file(&init))
         .and_then(|init| graph.path(init))
-        .filter(|path| touched.contains(path))
+        .filter(|path| touched.contains(path));
+    folder
+        .zip(line)
+        .map(|(path, line)| (path, Some(line)))
         .into_iter()
         .collect()
 }

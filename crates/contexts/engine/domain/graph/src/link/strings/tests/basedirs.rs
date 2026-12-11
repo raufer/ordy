@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a test's strings and declarations load through pytest's basedirs: a bare name read through the test's own basedir and through another, the open start of a folded string read through its own, and no package on the way to the test's own name there (2.82 of `docs/spec/graph.md`).
+//! What a test's strings and declarations load through pytest's basedirs: a bare name read through the test's own basedir and through another, the open start of a folded string read through its own and on the roots beside it, and no package on the way to the test's own name there (2.82 of `docs/spec/graph.md`).
 
-use super::{Owned, built_of, edge, edges_in, folded, literal, nothing, open, pragma};
+use super::{
+    Owned, built_of, built_under, edge, edges_in, folded, literal, nothing, open, pragma, read,
+};
 use crate::{Certainty, Loads};
+use crate::{Graph, Head};
 
 /// The files of two folders of tests with no `__init__.py`, each a
 /// basedir with a conftest and a helper `helpers.py`, the first with a
@@ -109,6 +112,81 @@ fn a_test_s_string_of_its_own_name_through_its_basedir_gives_no_edge_to_its_pack
         edge(
             "my-tests/pkg/__init__.py",
             "parent package",
+            Certainty::Certain,
+            Loads::AtImport,
+            0,
+        ),
+    ];
+    expected.sort_unstable();
+    assert_eq!(edges, expected);
+}
+
+/// A test that stands in the codebase's top, a basedir that is no root, reads its own name from there, so that its string of that name gives no edge to its package.
+///
+/// Scenario: under the root `src`, given, the package `pkg` at the top holds `test_x.py`, whose basedir is the top, which is no root, so that it has no module name; `test_x.py` holds the literal `pkg.test_x.Case` on line 3. Its edges are read.
+///
+/// Expected behavior:
+/// - it has no edge by `string`, to itself or to `pkg/__init__.py`, which pytest imports as `pkg` before it;
+/// - its one edge is by `parent package` to `pkg/__init__.py`, of pytest's loading.
+#[test]
+fn a_test_at_a_top_that_is_a_basedir_reads_its_own_name_there() {
+    let paths = ["src/lib.py", "pkg/__init__.py", "pkg/test_x.py"];
+    let mut test = nothing();
+    test.strings = vec![literal("pkg.test_x.Case", 3, None)];
+    let says = [("pkg/test_x.py", &test)];
+
+    let snapshot = built_under(&["src"], &paths, &nothing(), &says)
+        .freeze()
+        .unwrap();
+
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+    assert_eq!(
+        read(&graph, "pkg/test_x.py"),
+        [(
+            "pkg/__init__.py",
+            "parent package",
+            Certainty::Certain,
+            Loads::AtImport,
+            0
+        )]
+    );
+}
+
+/// The files of a package `plugins` at the top and of one of the same
+/// name in a folder of tests, a basedir, beside a test there.
+const BESIDE: [&str; 6] = [
+    "plugins/__init__.py",
+    "plugins/y.py",
+    "tests/conftest.py",
+    "tests/plugins/__init__.py",
+    "tests/plugins/x.py",
+    "tests/test_a.py",
+];
+
+/// The open start of a test's folded string, whose first part its own basedir decides and the roots give too, is read through both, the roots' reading standing beside, as a statement's does.
+///
+/// Scenario: under the top as the one root, given, the folder `tests`, with no `__init__.py`, holds `conftest.py`, the package `plugins` with `x.py`, and `test_a.py`, which holds on line 6 a folded string whose open start is `plugins.`; the top holds the package `plugins` with `y.py`. The edges from `tests/test_a.py` are read.
+///
+/// Expected behavior:
+/// - it has a possible edge by `string` on line 6 to `tests/plugins/__init__.py` and to `tests/plugins/x.py`, beneath the package that its own basedir gives, and to `plugins/__init__.py` and to `plugins/y.py`, beneath the roots' package, which a whole run may have loaded first;
+/// - beside them, only its edge by `conftest` to `tests/conftest.py`.
+#[test]
+fn an_open_start_that_a_basedir_decides_is_read_on_the_roots_too() {
+    let mut test = nothing();
+    test.folded = vec![folded(None, open("plugins."), 6)];
+    let says = [("tests/test_a.py", &test)];
+
+    let edges = edges_in(&BESIDE, &nothing(), &says, "tests/test_a.py");
+
+    let string = |to| edge(to, "string", Certainty::Possible, Loads::AtImport, 6);
+    let mut expected: Vec<Owned> = vec![
+        string("plugins/__init__.py"),
+        string("plugins/y.py"),
+        string("tests/plugins/__init__.py"),
+        string("tests/plugins/x.py"),
+        edge(
+            "tests/conftest.py",
+            "conftest",
             Certainty::Certain,
             Loads::AtImport,
             0,

@@ -357,30 +357,26 @@ impl<'index, 'given> Linking<'index, 'given> {
     }
 
     /// Returns what the import of `asked`, a statement of the file at
-    /// `file`, gives: read through the basedir that the file stands in,
-    /// where it holds a package or a module of the name's first part, and
-    /// else on the roots alone (2.79); with what a reading through each
-    /// other basedir gives where it names a file for the whole name (2.80).
-    /// A string and a declaration of the file are read so too (2.82).
+    /// `file`, gives: read through the basedir that decides the name's
+    /// first part, the file's own or that of a conftest above it, with the
+    /// roots beside it, and else on the roots alone (2.79); with what a
+    /// reading through each other basedir gives where it names a file for
+    /// the whole name (2.80). A string and a declaration of the file are
+    /// read so too (2.82).
     pub(super) fn read_through(&mut self, file: usize, asked: &Asked<'_>) -> Folded {
-        let through = self
-            .basedirs
-            .through(file, &asked.name, self.lookups.index());
+        let through = self.basedirs.through(file, &asked.name);
         through.read(|basedir| {
             let outcomes = self.outcomes(file, asked, basedir);
             self.gives(&outcomes, asked)
         })
     }
 
-    /// Returns the ways of `asked`, a name of the file at `file`, on the
-    /// orders that count: through the basedir that the file stands in
-    /// where it decides the name's first part (2.79), and else on the
-    /// roots alone, as the open start of a string is read (2.82).
-    pub(super) fn deciding(&mut self, file: usize, asked: &Asked<'_>) -> Outcomes {
-        let through = self
-            .basedirs
-            .through(file, &asked.name, self.lookups.index());
-        self.outcomes(file, asked, through.own())
+    /// Returns the basedir that decides the first part of `asked`, a name
+    /// of the file at `file` (2.79), through which the open start of a
+    /// string is read beside the roots (2.82); none where the roots alone
+    /// read it.
+    pub(super) fn deciding(&self, file: usize, asked: &Asked<'_>) -> Option<u32> {
+        self.basedirs.through(file, &asked.name).deciding()
     }
 
     /// Returns what the import of `asked` gives over `outcomes`, its

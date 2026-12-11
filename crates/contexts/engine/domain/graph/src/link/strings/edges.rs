@@ -12,6 +12,7 @@ use crate::link::fold::{Edges, keep, put_edges};
 use crate::link::names::Named;
 use crate::link::read::Linking;
 use crate::link::statement::Asked;
+use crate::link::walk::Outcomes;
 
 /// The label of an edge to a file that a string of its file may name:
 /// a literal, a folded string's known value or the start of its open
@@ -147,10 +148,15 @@ impl Read<'_, '_> {
         if ask.by != By::Open {
             return;
         }
-        let outcomes = linking.deciding(self.file, &asked);
+        let deciding = linking.deciding(self.file, &asked);
+        let mut readings = vec![linking.outcomes(self.file, &asked, deciding)];
+        if deciding.is_some() {
+            readings.push(linking.outcomes(self.file, &asked, None));
+        }
         let index = linking.lookups.index();
         let mut beneath: BTreeSet<usize> = BTreeSet::new();
-        for (_, way) in outcomes.ways().filter(|(_, way)| way.lacks.is_none()) {
+        let ways = readings.iter().flat_map(Outcomes::ways);
+        for (_, way) in ways.filter(|(_, way)| way.lacks.is_none()) {
             let folders: Vec<u32> = way.path.places().map(|place| place.folder).collect();
             let files = self
                 .under

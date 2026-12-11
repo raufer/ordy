@@ -120,8 +120,14 @@ fn built(app: &Facts, says: &[(&str, &Facts)]) -> Builder {
 /// Returns the content of the codebase of `paths` and of `app.py`, as
 /// [`built`] gives that of `FILES`.
 fn built_of(paths: &[&str], app: &Facts, says: &[(&str, &Facts)]) -> Builder {
+    built_under(&[TOP], paths, app, says)
+}
+
+/// Returns the content of the codebase of `paths` and of `app.py` under
+/// the roots `roots`, as [`built_of`] gives it under the top.
+fn built_under(roots: &[&str], paths: &[&str], app: &Facts, says: &[(&str, &Facts)]) -> Builder {
     let empty = nothing();
-    let found = Found::Given(vec![TOP.to_owned()]);
+    let found = Found::Given(roots.iter().map(|root| (*root).to_owned()).collect());
     let facts_of = |path: &str| {
         says.iter()
             .find(|(at, _)| *at == path)

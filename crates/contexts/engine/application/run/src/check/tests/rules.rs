@@ -254,7 +254,7 @@ fn a_route_that_pytest_s_loading_alone_closes_is_no_breach_of_the_default_rules(
     assert_eq!(judged.profile.cycles().len(), 0);
 }
 
-/// The default rules follow no edge read through a basedir: two source files beside a conftest that import each other by their bare names close no cycle that they judge, and a bare name of a module there that asks for a module below it writes no missing import.
+/// The default rules follow no edge read through a basedir: two source files beside a conftest that import each other by their bare names close no cycle that they judge, and a bare name of a module there that asks for a module below it, whose first part the roots do not give, writes no missing import.
 ///
 /// Scenario: the base, `c1`, holds `README.md` alone; the head holds the folder `testing`, with no `__init__.py`, whose conftest makes it a basedir (2.77 of `docs/spec/graph.md`), and the source files `testing/a.py`, which imports `b`, `testing/b.py`, which imports `a`, and `testing/c.py`, which imports `a.nothing`. Each edge that the three statements give is by the mechanism `basedir` (2.79), and the default rules follow the edges by an import statement alone. The check is asked.
 ///
@@ -292,6 +292,55 @@ fn the_default_rules_follow_no_edge_read_through_a_basedir() {
     assert!(judged.new.is_empty() && judged.owed.is_empty() && judged.paid.is_empty());
     assert_eq!(judged.profile.cycles().len(), 0);
 }
+
+/// Beside a basedir that decides a bare name, the roots' reading of it closes a possible cycle, which the cycle rule reports and fails on nothing; and a name that the basedir decides and does not give whole, whose first part the roots give, is a certain missing import, which a run of the file raises.
+///
+/// Scenario: the base, `c1`, holds `README.md` alone; the head holds the package `a` and the module `y.py` at the top, `y.py` importing `testing.x`; and the folder `testing`, with no `__init__.py`, whose conftest makes it a basedir (2.77 of `docs/spec/graph.md`), with the module `a.py`, `c.py`, which imports `a.nothing`, `x.py`, which imports `y`, and its own `y.py`. `testing/x.py`'s `y` is `testing/y.py` through its basedir and, possibly, the top's `y.py` on the roots (2.79). The check is asked.
+///
+/// Expected behavior:
+/// - the cycle rule is possibly broken, by one new possible cycle of `y.py` and `testing/x.py`, and no certain one;
+/// - the missing rule is broken by `testing/c.py`'s `a.nothing`, new and certain.
+#[test]
+fn the_roots_beside_a_basedir_close_a_possible_cycle_and_a_name_it_lacks_is_missing() {
+    let head = [
+        ("a/__init__.py", ""),
+        ("y.py", "import testing.x\n"),
+        ("testing/conftest.py", ""),
+        ("testing/a.py", ""),
+        ("testing/c.py", "import a.nothing\n"),
+        ("testing/x.py", "import y\n"),
+        ("testing/y.py", ""),
+    ];
+    let engine = engine(
+        &head,
+        history(&[("README.md", "# shop\n")], &head),
+        MemoryProjects::new(),
+    );
+
+    let judged = judged(&engine).unwrap();
+
+    let verdicts: Vec<(&str, Option<Verdict>, usize, usize)> = judged
+        .rules
+        .iter()
+        .map(|rule| {
+            let new = (rule.new.certain, rule.new.possible);
+            (rule.id.as_str(), rule.verdict, new.0, new.1)
+        })
+        .collect();
+    assert_eq!(
+        verdicts,
+        [
+            (
+                "ordy/no-cycle-at-import",
+                Some(Verdict::PossiblyBroken),
+                0,
+                1
+            ),
+            ("ordy/no-missing-import", Some(Verdict::Broken), 1, 0),
+        ]
+    );
+}
+
 /// A cycle that a string or a declaration alone closes is no breach of the default rules, which follow the edges by an import statement alone.
 ///
 /// Scenario: the base holds `README.md` alone; the head holds a package `shop` whose `a.py` imports `shop.b`, while `b.py` names `shop.a` in a string that it imports by `importlib`, and whose `c.py` imports `shop.d`, while `d.py` declares that a call loads `shop.c`; so each pair loads each other at import only through an edge by `string` or by `declared`, the second certain. The check is asked.

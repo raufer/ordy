@@ -19,7 +19,8 @@
 //! each edge with its statement's line; `strings/` what a file's strings
 //! and declarations load besides what its statements load (2.69 to 2.76);
 //! and `pytest/` what pytest loads for a file besides what its statements
-//! load (2.63 to 2.67).
+//! load, and the basedirs that it puts on Python's path, through which a
+//! file's statements are read (2.63 to 2.67, 2.77 to 2.81).
 //! Nothing here reads a file or a
 //! clock: the one setting of a run, its lazy mode, is given with the
 //! codebase, and which paths the repository's own ignore rules ignore is

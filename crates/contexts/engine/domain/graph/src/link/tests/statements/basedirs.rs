@@ -13,7 +13,7 @@ use crate::{Certainty, Graph, Head, Loads};
 
 /// Returns the facts of a file whose statements are `import` of each of
 /// `modules`, at the top level.
-fn importing(modules: &[&str]) -> Facts {
+pub(super) fn importing(modules: &[&str]) -> Facts {
     says(
         modules.iter().map(|name| module(name)).collect(),
         Vec::new(),
@@ -23,7 +23,7 @@ fn importing(modules: &[&str]) -> Facts {
 /// Returns the edges that a statement gives from the file at `path` in
 /// `graph`, those that keep a line, in the order of `loaded`: the edges
 /// of pytest's loading that no statement gives left out (2.66).
-fn named<'bytes>(graph: &Graph<'bytes, Head>, path: &str) -> Vec<Loaded<'bytes>> {
+pub(super) fn named<'bytes>(graph: &Graph<'bytes, Head>, path: &str) -> Vec<Loaded<'bytes>> {
     let file = graph.file(path).unwrap();
     let mut given: Vec<Loaded<'bytes>> = graph
         .edges_from(file)
@@ -128,7 +128,7 @@ fn a_test_and_its_helpers_import_a_helper_of_their_basedir_by_its_bare_name() {
 /// Scenario: under the roots `lib` and then the top, given, `lib` holds `utils.py`, `helpers.py` and the package `lib/app` with `core.py`; the top holds `helpers.py` and `test_top.py`; the folder `tests`, with no `__init__.py`, holds `utils.py`, `test_a.py` and the folder `tests/app` with no `__init__.py`, which holds `extra.py`, and the folder `tests/solo` with no `__init__.py`, which holds `x.py` and the package `tests/solo/pkg`. `tests/test_a.py` holds `import utils`, `import app.core`, `import solo.x` and `import solo.pkg.nothing`; `test_top.py`, whose basedir is the top, a root, holds `import helpers`.
 ///
 /// Expected behavior:
-/// - `tests/test_a.py` has a certain edge by `basedir` to `tests/utils.py`, and none to `lib/utils.py`;
+/// - `tests/test_a.py` has a certain edge by `basedir` to `tests/utils.py`, and a possible one by an import statement to `lib/utils.py`, the roots' reading beside it, which a whole run may have loaded first;
 /// - it has a certain edge to `lib/app/core.py` by an import statement and to `lib/app/__init__.py` by a parent package, the root's regular package deciding before the basedir's folder;
 /// - it has a possible edge by `basedir` to `tests/solo/x.py`, a portion of a namespace package that Python takes where no other folder holds `solo`, and to `tests/solo/pkg/__init__.py`, on the way to a name that gives nothing, as its own basedir is read whole; and names the external package `solo`, as the roots read it, and no missing import;
 /// - `test_top.py` has a certain edge to `lib/helpers.py`, the first root's, and none to the top's `helpers.py`.
@@ -159,6 +159,7 @@ fn a_basedir_decides_before_the_roots_and_one_that_is_a_root_reads_as_that_root(
         [
             sure("lib/app/__init__.py", PARENT_PACKAGE),
             sure("lib/app/core.py", IMPORT_STATEMENT),
+            may("lib/utils.py", IMPORT_STATEMENT),
             may("tests/solo/pkg/__init__.py", BASEDIR),
             may("tests/solo/x.py", BASEDIR),
             sure("tests/utils.py", BASEDIR),
@@ -232,11 +233,11 @@ fn a_basedir_is_the_first_folder_upward_that_is_no_package_of_an_identifier() {
 
 /// A name that several basedirs hold is read through the file's own with its certainty and through each other as possible where that one names a file for the whole name, a reading through another names no external package, and a file that stands in no basedir reads none.
 ///
-/// Scenario: under the root `src`, given, the folders `a/tests`, `b/tests` and `c/tests`, none of which holds an `__init__.py`, each hold a `conftest.py` and a test module, and `b/tests` holds `shared.py`, `c/tests` a folder `shared` with no `__init__.py`, which holds `x.py`. `b/tests` and `c/tests` each hold a package `kit`, and only `c/tests/kit` holds `part.py`. `a/tests/test_a.py` holds `import conftest`, `import shared` and `import kit.part`; `src/app.py` holds `import conftest`.
+/// Scenario: under the root `src`, given, the folders `a/tests`, `b/tests` and `c/tests`, none of which holds an `__init__.py`, each hold a `conftest.py` and a test module, and `b/tests` holds `shared.py`, `c/tests` a folder `shared` with no `__init__.py`, which holds `x.py`. `b/tests` and `c/tests` each hold a package `kit`, and only `c/tests/kit` holds `part.py`. `a/tests/test_a.py` holds `import conftest`, `import shared`, `import shared.x` and `import kit.part`; `src/app.py` holds `import conftest`.
 ///
 /// Expected behavior:
 /// - `a/tests/test_a.py` has a certain edge by `basedir` to `a/tests/conftest.py`, and a possible one to `b/tests/conftest.py` and to `c/tests/conftest.py`;
-/// - it has a possible edge to `b/tests/shared.py`, and none into `c/tests/shared`, a folder;
+/// - it has a possible edge to `b/tests/shared.py`, none into `c/tests/shared`, a folder, for `shared`, and a possible one to `c/tests/shared/x.py` for `shared.x`, through the portion of a namespace package that a whole run makes there, `b/tests/shared.py` being a module that lacks `x`;
 /// - it has a possible edge to `c/tests/kit/part.py` and to `c/tests/kit/__init__.py`, and none to `b/tests/kit/__init__.py`, whose package lacks `part`, so that an import there fails;
 /// - `shared` and `kit`, which the file's own basedir does not hold, name the external packages `shared` and `kit` as the roots read them, and `conftest` names none;
 /// - `src/app.py` has no edge, and names the external package `conftest`.
@@ -247,7 +248,7 @@ fn a_name_that_several_basedirs_hold_is_possible_through_each_other_one() {
         ("a/tests/conftest.py", importing(&[])),
         (
             "a/tests/test_a.py",
-            importing(&["conftest", "shared", "kit.part"]),
+            importing(&["conftest", "shared", "shared.x", "kit.part"]),
         ),
         ("b/tests/conftest.py", importing(&[])),
         ("b/tests/test_b.py", importing(&[])),
@@ -272,6 +273,7 @@ fn a_name_that_several_basedirs_hold_is_possible_through_each_other_one() {
             may("c/tests/conftest.py", BASEDIR),
             may("c/tests/kit/__init__.py", BASEDIR),
             may("c/tests/kit/part.py", BASEDIR),
+            may("c/tests/shared/x.py", BASEDIR),
         ]
     );
     assert_eq!(named(&graph, "src/app.py"), []);

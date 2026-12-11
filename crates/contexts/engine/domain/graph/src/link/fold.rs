@@ -269,15 +269,38 @@ pub(super) type Edges = BTreeMap<(usize, Loads, &'static str), Kept>;
 pub(super) type Kept = (Certainty, Option<NonZeroU32>);
 
 impl Folded {
-    /// Makes this what a statement gives through its file's own basedir
+    /// Makes this what a statement gives through the basedir that decides
+    /// its first part, `roots` being what it gives on the roots alone
     /// (2.79): each edge by [`BASEDIR`], with its certainty, and no
-    /// external package and no missing import.
-    pub(super) fn through_a_basedir(&mut self) {
+    /// external package; the roots' edges beside them, each by its own
+    /// mechanism and possible, since a whole run may have loaded the
+    /// roots' module first; and, where this gives no file for the whole
+    /// name and no other basedir does, whose readings that give one are
+    /// `others`, the missing import that the roots write, as they write
+    /// it, a missing import being named from the roots (2.27), and else
+    /// none: roots that give a file for the whole name write none.
+    pub(super) fn through_a_basedir(&mut self, roots: Self, others: &[Self]) {
         for edge in &mut self.edges {
             edge.1 = BASEDIR;
         }
         self.external.clear();
-        self.missing.clear();
+        let fails = !self.missing.is_empty() && others.is_empty();
+        let reached: BTreeSet<usize> = self.edges.iter().map(|edge| edge.0).collect();
+        let beside = roots
+            .edges
+            .into_iter()
+            .filter(|edge| !reached.contains(&edge.0));
+        let beside = beside.map(|(file, label, _)| (file, label, Certainty::Possible));
+        self.edges.extend(beside);
+        if fails {
+            self.missing = roots.missing;
+            self.in_a_module = roots.in_a_module;
+            self.raised = roots.raised;
+            self.on_the_way = roots.on_the_way;
+            self.would_be = roots.would_be;
+        } else {
+            self.missing.clear();
+        }
     }
 
     /// Whether this names a file for the whole name that its statement

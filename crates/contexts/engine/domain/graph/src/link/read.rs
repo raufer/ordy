@@ -242,7 +242,7 @@ pub(super) struct Linking<'index, 'given> {
     /// What each file makes at its top level whatever the order (2.24).
     makes: Vec<Makes<'given>>,
     /// The basedirs that each file's statements are read through (2.79).
-    basedirs: pytest::Basedirs<'given>,
+    pub(super) basedirs: pytest::Basedirs<'given>,
     /// Which file loads which, as asked so far (2.24).
     sure: Sure,
 }

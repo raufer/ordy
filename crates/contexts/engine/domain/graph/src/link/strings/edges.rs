@@ -7,7 +7,9 @@ use std::rc::Rc;
 use super::asked::{Ask, By, asks, dotted};
 use crate::build::Builder;
 use crate::edge::Certainty;
+use crate::link::codebase::TOP;
 use crate::link::fold::{Edges, keep, put_edges};
+use crate::link::names::Named;
 use crate::link::read::Linking;
 use crate::link::statement::Asked;
 
@@ -28,8 +30,8 @@ type Under = BTreeMap<Vec<u32>, Rc<[usize]>>;
 /// what its declarations write that gives no edge (2.69 to 2.76): to each
 /// file that a name gives, as the name of an import is looked up, through
 /// the basedir that the file stands in and others too (2.82), at the
-/// end and on the way, save the file itself and the packages on the way
-/// to its own module name; and to every file under a package that the
+/// end and on the way, save the file itself and the files that it loads
+/// before itself; and to every file under a package that the
 /// start of an open folded string names. An edge of a string is possible,
 /// and one of a declaration as sure as its import would be. A path given
 /// twice is read once.
@@ -48,16 +50,7 @@ pub(crate) fn give(linking: &mut Linking<'_, '_>, builder: &mut Builder) {
         if asks.names.is_empty() {
             continue;
         }
-        let mut own = named.map_or_else(BTreeSet::new, |named| {
-            let asked = Asked {
-                name: named.module(),
-                from: None,
-            };
-            let outcomes = linking.outcomes(file, &asked, None);
-            let gives = linking.gives(&outcomes, &asked).edges;
-            gives.into_iter().map(|(target, ..)| target).collect()
-        });
-        own.insert(file);
+        let own = own(linking, file, written.path, named.as_ref());
         let mut edges = Edges::new();
         for ask in &asks.names {
             let read = Read {
@@ -69,6 +62,35 @@ pub(crate) fn give(linking: &mut Linking<'_, '_>, builder: &mut Builder) {
         }
         put_edges(builder, written.path, edges, &|target| linking.path(target));
     }
+}
+
+/// Returns the files that the file at `file`, whose path is `path` and
+/// whose module name is `named`, loads before itself, to which none of
+/// its strings and declarations gives an edge (2.72): itself and the
+/// packages on the way to its module name, and, where it stands in a
+/// basedir, to the name by which that basedir gives it, as pytest
+/// imports it (2.82).
+fn own(
+    linking: &mut Linking<'_, '_>,
+    file: usize,
+    path: &str,
+    named: Option<&Named<'_>>,
+) -> BTreeSet<usize> {
+    let mut readings: Vec<(String, Option<u32>)> = Vec::new();
+    readings.extend(named.map(|named| (named.module(), None)));
+    if let Some((basedir, folder)) = linking.basedirs.stands_in(file) {
+        let folder = if folder.is_empty() { TOP } else { folder };
+        let under = Named::under(path, &[folder.to_owned()]);
+        readings.extend(under.iter().map(|named| (named.module(), Some(basedir))));
+    }
+    let mut own = BTreeSet::from([file]);
+    for (name, basedir) in readings {
+        let asked = Asked { name, from: None };
+        let outcomes = linking.outcomes(file, &asked, basedir);
+        let gives = linking.gives(&outcomes, &asked).edges;
+        own.extend(gives.into_iter().map(|(target, ..)| target));
+    }
+    own
 }
 
 /// One file while its names are read: its place, the files that its own

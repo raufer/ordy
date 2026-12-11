@@ -19,8 +19,8 @@ pub const BASEDIR: &str = "basedir";
 /// each name.
 pub(in crate::link) struct Basedirs<'given> {
     /// For each file, by its place in the codebase's list, the basedir
-    /// that it stands in (2.78).
-    own: Vec<Option<u32>>,
+    /// that it stands in (2.78), by its number and its folder's path.
+    own: Vec<Option<(u32, &'given str)>>,
     /// For each name, the basedirs that hold a package or a module of it,
     /// in the order of their numbers.
     holding: BTreeMap<&'given str, Vec<u32>>,
@@ -82,8 +82,10 @@ impl<'given> Basedirs<'given> {
         let folders = Folders::of(&paths);
         let basedirs = folders.basedirs(&paths);
         let number = |folder: &str| basedirs.contains(folder).then(|| lookup.basedir(folder));
-        let own = codebase.files.iter();
-        let own = own.map(|file| number(folders.basedir(file.path)).flatten());
+        let own = codebase.files.iter().map(|file| {
+            let folder = folders.basedir(file.path);
+            number(folder).flatten().map(|number| (number, folder))
+        });
         let mut holding: BTreeMap<&str, Vec<u32>> = BTreeMap::new();
         for folder in basedirs.iter().filter_map(|folder| lookup.basedir(folder)) {
             for name in lookup.names_in(folder) {
@@ -102,12 +104,19 @@ impl<'given> Basedirs<'given> {
         }
     }
 
+    /// Returns the basedir that the file at `file` stands in (2.78), by
+    /// its number and its folder's path, the top's being the empty path;
+    /// none for a file that stands in no basedir.
+    pub(in crate::link) fn stands_in(&self, file: usize) -> Option<(u32, &'given str)> {
+        self.own.get(file).copied().flatten()
+    }
+
     /// Returns the basedirs that a statement of the file at `file`, which
     /// asks the dotted `name`, is read through (2.79, 2.80): none for a
     /// file that stands in no basedir, and none for a name that no
     /// basedir holds.
     pub(in crate::link) fn through(&self, file: usize, name: &str, lookup: &Lookup<'_>) -> Through {
-        let Some(own) = self.own.get(file).copied().flatten() else {
+        let Some((own, _)) = self.stands_in(file) else {
             return Through {
                 own: None,
                 portion: None,

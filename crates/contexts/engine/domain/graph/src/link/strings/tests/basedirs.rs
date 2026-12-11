@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a test's strings and declarations load through pytest's basedirs: a bare name read through the test's own basedir and through another, and the open start of a folded string read through its own (2.82 of `docs/spec/graph.md`).
+//! What a test's strings and declarations load through pytest's basedirs: a bare name read through the test's own basedir and through another, the open start of a folded string read through its own, and no package on the way to the test's own name there (2.82 of `docs/spec/graph.md`).
 
 use super::{Owned, built_of, edge, edges_in, folded, literal, nothing, open, pragma};
 use crate::{Certainty, Loads};
 
 /// The files of two folders of tests with no `__init__.py`, each a
 /// basedir with a conftest and a helper `helpers.py`, the first with a
-/// test and a package of plugins.
-const PATHS: [&str; 7] = [
+/// test and a package of plugins, the second with a package `shared`.
+const PATHS: [&str; 9] = [
     "tests/conftest.py",
     "tests/helpers.py",
     "tests/plugins/__init__.py",
@@ -15,30 +15,32 @@ const PATHS: [&str; 7] = [
     "tests/test_a.py",
     "other/tests/conftest.py",
     "other/tests/helpers.py",
+    "other/tests/shared/__init__.py",
+    "other/tests/shared/data.py",
 ];
 
-/// A test's literal and declaration of a bare name are read through its own basedir and through another, keeping their mechanisms, and the open start of a folded string through its own; a file that stands in no basedir reads the same name on the roots alone.
+/// A test's literals and its declaration of a bare name are read through its own basedir and through another, keeping their mechanisms, and the open start of a folded string through its own; a file that stands in no basedir reads the same name on the roots alone.
 ///
-/// Scenario: under the top as the one root, given, `tests/test_a.py` holds the literal `helpers.make` on line 3 and `helpers` on line 4, `# ordy: loads(helpers, helpers.nothing)` on line 5, and on line 6 a folded string whose open start is `plugins.`; `app.py`, at the top, holds the literal `helpers` on line 1. The edges from both files, and the missing names of the declarations, are read.
+/// Scenario: under the top as the one root, given, `tests/test_a.py` holds the literal `helpers.make` on line 3 and `shared.data` on line 4, `# ordy: loads(helpers, helpers.nothing)` on line 5, and on line 6 a folded string whose open start is `plugins.`; `app.py`, at the top, holds the literal `helpers.make` on line 1. The edges from both files, and the missing names of the declarations, are read.
 ///
 /// Expected behavior:
-/// - `tests/test_a.py` has a possible edge by `string` to `tests/helpers.py` on line 3, the least of the lines whose literals name it, and on line 4 to `other/tests/helpers.py`, whose basedir gives a file for `helpers` and not for `helpers.make`;
+/// - `tests/test_a.py` has a possible edge by `string` to `tests/helpers.py` on line 3, which its own basedir gives on the way to `helpers.make`, and none to `other/tests/helpers.py`, whose basedir gives no file for the whole name; and on line 4 to `other/tests/shared/__init__.py` and `other/tests/shared/data.py`, which another basedir alone gives for `shared.data`;
 /// - it has an edge by `declared` to `tests/helpers.py`, certain, and to `other/tests/helpers.py`, possible, each on line 5;
 /// - it has a possible edge by `string` on line 6 to `tests/plugins/__init__.py` and to `tests/plugins/x.py`, the files beneath the package that its own basedir gives for the open start;
 /// - no declared name is missing: `helpers.nothing`, read through the test's own basedir, is no missing name;
 /// - beside these, it has only its edge by `conftest` to `tests/conftest.py`, of pytest's loading;
-/// - `app.py`, which stands in no basedir, has no edge, the roots giving nothing for `helpers`.
+/// - `app.py`, which stands in no basedir, has no edge, the roots giving nothing for `helpers.make`.
 #[test]
 fn a_test_s_strings_and_declarations_are_read_through_the_basedirs() {
     let mut test = nothing();
     test.strings = vec![
         literal("helpers.make", 3, None),
-        literal("helpers", 4, None),
+        literal("shared.data", 4, None),
     ];
     test.pragmas = vec![pragma("ordy", "loads", &["helpers", "helpers.nothing"], 5)];
     test.folded = vec![folded(None, open("plugins."), 6)];
     let mut app = nothing();
-    app.strings = vec![literal("helpers", 1, None)];
+    app.strings = vec![literal("helpers.make", 1, None)];
     let says = [("tests/test_a.py", &test)];
 
     let builder = built_of(&PATHS, &app, &says);
@@ -48,7 +50,8 @@ fn a_test_s_strings_and_declarations_are_read_through_the_basedirs() {
     let declared = |to, certainty| edge(to, "declared", certainty, Loads::AtImport, 5);
     let mut expected: Vec<Owned> = vec![
         string("tests/helpers.py", 3),
-        string("other/tests/helpers.py", 4),
+        string("other/tests/shared/__init__.py", 4),
+        string("other/tests/shared/data.py", 4),
         declared("tests/helpers.py", Certainty::Certain),
         declared("other/tests/helpers.py", Certainty::Possible),
         string("tests/plugins/__init__.py", 6),
@@ -65,4 +68,52 @@ fn a_test_s_strings_and_declarations_are_read_through_the_basedirs() {
     assert_eq!(edges, expected);
     assert_eq!(builder.declarations().missing, []);
     assert_eq!(edges_in(&PATHS, &app, &says, "app.py"), []);
+}
+
+/// The files of a package of tests in a folder whose name is no
+/// identifier, the basedir that its files stand in, which gives them no
+/// module name.
+const OWN_NAME: [&str; 3] = [
+    "my-tests/pkg/__init__.py",
+    "my-tests/pkg/helpers.py",
+    "my-tests/pkg/test_x.py",
+];
+
+/// A test's string that names the test itself through its basedir gives no edge to the packages on the way, which a run loads before the test, as it gives none to those of a module name.
+///
+/// Scenario: under the top as the one root, given, `my-tests/pkg/test_x.py`, which has no module name, holds the literal `pkg.test_x.Case` on line 3, as a logger's or a class's name is written, and `pkg.helpers` on line 4. Its edges are read.
+///
+/// Expected behavior:
+/// - it has a possible edge by `string` to `my-tests/pkg/helpers.py` on line 4, read through its basedir;
+/// - it has none by a string to itself or to `my-tests/pkg/__init__.py`, which pytest imports as `pkg` before it imports the test as `pkg.test_x`;
+/// - beside it, only its edge by `parent package` to `my-tests/pkg/__init__.py`, of pytest's loading.
+#[test]
+fn a_test_s_string_of_its_own_name_through_its_basedir_gives_no_edge_to_its_packages() {
+    let mut test = nothing();
+    test.strings = vec![
+        literal("pkg.test_x.Case", 3, None),
+        literal("pkg.helpers", 4, None),
+    ];
+    let says = [("my-tests/pkg/test_x.py", &test)];
+
+    let edges = edges_in(&OWN_NAME, &nothing(), &says, "my-tests/pkg/test_x.py");
+
+    let mut expected: Vec<Owned> = vec![
+        edge(
+            "my-tests/pkg/helpers.py",
+            "string",
+            Certainty::Possible,
+            Loads::AtImport,
+            4,
+        ),
+        edge(
+            "my-tests/pkg/__init__.py",
+            "parent package",
+            Certainty::Certain,
+            Loads::AtImport,
+            0,
+        ),
+    ];
+    expected.sort_unstable();
+    assert_eq!(edges, expected);
 }

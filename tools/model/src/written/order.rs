@@ -131,16 +131,6 @@ impl Allowed {
         }
     }
 
-    /// Returns whether the project that stands first on every allowed
-    /// order gives the root at the place `root` among [`Allowed::roots`];
-    /// true for each root where no project stands first.
-    pub(super) fn first_gives(&self, root: usize) -> bool {
-        self.first.is_none_or(|first| {
-            let root = self.roots.get(root);
-            root.is_some_and(|root| root.givers.iter().any(|(project, _)| *project == first))
-        })
-    }
-
     /// Returns the same roots with their projects in any order.
     pub(super) fn in_any_order(&self) -> Self {
         Self {

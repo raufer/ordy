@@ -173,8 +173,9 @@ pub(crate) fn hops(graph: &Graph, certainty: Certainty, followed: &Followed) -> 
 
 /// Returns the hop from `before` to `after` on the graph read at
 /// `certainty`: of the followed edges that join them, the first by hop
-/// word, then a certain one before a possible one, then by the mechanism's
-/// label (3.11), every edge of the certain graph being certain; into a
+/// word, then a certain one before a possible one, then one by an import
+/// statement before any other, then by the mechanism's label (3.11), every
+/// edge of the certain graph being certain; into a
 /// package, the edge of the first hop word, certain and by an import
 /// statement (3.17).
 #[must_use]
@@ -192,8 +193,12 @@ pub fn shown(
             .filter(|edge| edge.from == *before && edge.to == *file)
             .filter(|edge| certainty == Certainty::Possible || edge.certainty == Certainty::Certain)
             .filter(|edge| followed.follows(edge))
-            .map(|edge| (edge.loads, edge.certainty, edge.mechanism.clone()))
-            .min(),
+            .map(|edge| {
+                let other = edge.mechanism != IMPORT_STATEMENT;
+                (edge.loads, edge.certainty, other, edge.mechanism.clone())
+            })
+            .min()
+            .map(|(loads, certainty, _, mechanism)| (loads, certainty, mechanism)),
         Node::External(package) => graph
             .externals()
             .iter()

@@ -80,11 +80,6 @@ struct Gave {
     writes: Option<Writes>,
 }
 
-/// Gives the paths at which the file of a missing part would stand, where
-/// the part, and whether it is the name's first, is looked up in the
-/// places of a path (2.68).
-pub(super) type WouldBe<'asks> = dyn Fn(&Path, (&str, bool)) -> Vec<String> + 'asks;
-
 /// What the files of a codebase are asked while an import is folded.
 pub(super) struct Asks<'asks> {
     /// Whether a file may make a name at its top level, where no module
@@ -93,10 +88,9 @@ pub(super) struct Asks<'asks> {
     /// Whether, on some order of a group, the first file makes the name
     /// at its top level without loading the second file (2.24, 2.52).
     pub(super) unsure: &'asks mut dyn FnMut(usize, &str, usize, Group) -> bool,
-    /// The paths at which a file of a part, the first that gives nothing,
-    /// would stand in the places of a path where it is looked up, with
-    /// whether it is the name's first part (2.68).
-    pub(super) would_be: &'asks WouldBe<'asks>,
+    /// The paths at which the file of a missing part would stand in the
+    /// places of a path, where it is looked up (2.68).
+    pub(super) would_be: &'asks dyn Fn(&Path, &str) -> Vec<String>,
 }
 
 /// Returns what the import of `asked` names and writes on `way`, a way
@@ -215,7 +209,7 @@ pub(super) fn folded<'ways>(
                 on_the_way.extend(every.iter().chain(way.some.iter()).copied());
                 if let Some(taken) = way.lacks {
                     let part = asked.name.split('.').nth(taken).unwrap_or_default();
-                    would_be.extend((asks.would_be)(&way.path, (part, taken == 0)));
+                    would_be.extend((asks.would_be)(&way.path, part));
                 }
             }
             Some(Writes::External(package)) => {
@@ -271,7 +265,7 @@ pub(super) type Edges = BTreeMap<(usize, Loads, &'static str), Kept>;
 
 /// How an edge is kept while its file is read: how sure, and the line of
 /// the first statement that gives it so.
-type Kept = (Certainty, Option<NonZeroU32>);
+pub(super) type Kept = (Certainty, Option<NonZeroU32>);
 
 impl Folded {
     /// Gives `builder` what `statement`, written in the file `from`, was
@@ -319,18 +313,22 @@ impl Folded {
             builder.statement_missing(path, statement.at);
         }
         for (target, mechanism, certainty) in self.edges.iter().filter(|edge| edge.0 != place) {
-            let given = (*certainty, line);
-            let kept = edges
-                .entry((*target, statement.loads, *mechanism))
-                .or_insert(given);
-            // A certain giving stands before a possible one, and of one
-            // certainty the least line, a line before none.
-            let rank =
-                |(certainty, line): Kept| (certainty, crate::line::rank(crate::line::word(line)));
-            if rank(given) < rank(*kept) {
-                *kept = given;
-            }
+            let key = (*target, statement.loads, *mechanism);
+            keep(edges, key, (*certainty, line));
         }
+    }
+}
+
+/// Keeps among `edges` the edge `key`, given as `given`: an edge given
+/// twice is one edge, kept as certain where it is given as certain, with
+/// the least line of the givings so kept (2.3, 2.32).
+pub(super) fn keep(edges: &mut Edges, key: (usize, Loads, &'static str), given: Kept) {
+    let kept = edges.entry(key).or_insert(given);
+    // A certain giving stands before a possible one, and of one
+    // certainty the least line, a line before none.
+    let rank = |(certainty, line): Kept| (certainty, crate::line::rank(crate::line::word(line)));
+    if rank(given) < rank(*kept) {
+        *kept = given;
     }
 }
 

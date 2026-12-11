@@ -2,6 +2,7 @@
 //! What a check reads of a change, each rule's breaches counted and a breach built only where it is asked for, held equal to the whole comparison of the head with each graph of its base, which lists and builds every breach and which the laws hold to the reference model (section 7 of `docs/spec/rules.md`, 7.13 for several graphs).
 
 use std::collections::BTreeMap;
+use std::ops::Range;
 
 use graph::{Alignment, Base, Certainty, Graph, Head, Hop, Unbound};
 use model::laws::{self, Case, Mix, Outcome, Random, check};
@@ -170,17 +171,9 @@ fn differs(changes: &Changes<'_>, at: usize, whole: &Whole) -> Option<String> {
     (built != leading || !new).then(|| format!("the leads {built:?} are not {leading:?}"))
 }
 
-/// Each rule's breaches counted are those that the whole comparison lists, and each breach built of them is the one that it builds, with its proof and its cause, against one graph of the base and against two, across moves and not.
-///
-/// Scenario: over the seeds 0 to 1499, a base is drawn by `laws::graph`, or, once in three, by `tangled`, with large components; once in two it has a second graph, changed from the first; the head is changed from the first, and once in two its files moved. The rules are one that `laws::rule` draws and the engine judges, an acyclic rule of `acyclic` and the two default rules, judged together.
-///
-/// Expected behavior:
-/// - a rule is judged on no graph exactly where the whole comparison judges it on none;
-/// - each rule's standing, its owed breaches in their order, the first two of them alone, its paid ones, the first of them alone, and the new ones that stand for the others are those of the whole comparison;
-/// - the property holds on enough cases able to fail, those whose rules have two breaches or more.
-#[test]
-fn what_is_counted_and_built_of_a_change_is_what_the_whole_comparison_lists() {
-    let outcome = check(0..1500, |random: &mut Random| {
+/// Returns the outcome of the property that what is counted and built of each change drawn from `seeds` is what the whole comparison lists, as [`what_is_counted_and_built_of_a_change_is_what_the_whole_comparison_lists`] states. The 1,500 seeds run in ten tests of 150, so that each takes a second or two.
+fn holds_over(seeds: Range<u64>) -> Outcome {
+    check(seeds, |random: &mut Random| {
         let base = if random.one_in(3) {
             tangled(random).map_err(|malformed| format!("{malformed:?}"))?
         } else {
@@ -226,7 +219,137 @@ fn what_is_counted_and_built_of_a_change_is_what_the_whole_comparison_lists() {
             could_fail |= breaches > 1;
         }
         Ok(Case { met, could_fail })
-    });
+    })
+}
+
+/// Each rule's breaches counted are those that the whole comparison lists, and each breach built of them is the one that it builds, with its proof and its cause, against one graph of the base and against two, across moves and not.
+///
+/// Scenario: over the seeds 0 to 149, and in each of the nine tests below over the next 150, so 1,500 in all, a base is drawn by `laws::graph`, or, once in three, by `tangled`, with large components; once in two it has a second graph, changed from the first; the head is changed from the first, and once in two its files moved. The rules are one that `laws::rule` draws and the engine judges, an acyclic rule of `acyclic` and the two default rules, judged together.
+///
+/// Expected behavior:
+/// - a rule is judged on no graph exactly where the whole comparison judges it on none;
+/// - each rule's standing, its owed breaches in their order, the first two of them alone, its paid ones, the first of them alone, and the new ones that stand for the others are those of the whole comparison;
+/// - the property holds on enough cases able to fail, those whose rules have two breaches or more.
+#[test]
+fn what_is_counted_and_built_of_a_change_is_what_the_whole_comparison_lists() {
+    let outcome = holds_over(0..150);
+
+    assert!(matches!(outcome, Outcome::Held { .. }), "{outcome:?}");
+}
+
+/// What is counted and built of a change is what the whole comparison lists, on the next 150 seeds.
+///
+/// Scenario: as in [`what_is_counted_and_built_of_a_change_is_what_the_whole_comparison_lists`], over the seeds 150 to 299.
+///
+/// Expected behavior:
+/// - the property holds there, on enough cases able to fail.
+#[test]
+fn what_is_counted_and_built_is_what_the_whole_comparison_lists_on_the_seeds_from_150() {
+    let outcome = holds_over(150..300);
+
+    assert!(matches!(outcome, Outcome::Held { .. }), "{outcome:?}");
+}
+
+/// What is counted and built of a change is what the whole comparison lists, on the next 150 seeds.
+///
+/// Scenario: as in [`what_is_counted_and_built_of_a_change_is_what_the_whole_comparison_lists`], over the seeds 300 to 449.
+///
+/// Expected behavior:
+/// - the property holds there, on enough cases able to fail.
+#[test]
+fn what_is_counted_and_built_is_what_the_whole_comparison_lists_on_the_seeds_from_300() {
+    let outcome = holds_over(300..450);
+
+    assert!(matches!(outcome, Outcome::Held { .. }), "{outcome:?}");
+}
+
+/// What is counted and built of a change is what the whole comparison lists, on the next 150 seeds.
+///
+/// Scenario: as in [`what_is_counted_and_built_of_a_change_is_what_the_whole_comparison_lists`], over the seeds 450 to 599.
+///
+/// Expected behavior:
+/// - the property holds there, on enough cases able to fail.
+#[test]
+fn what_is_counted_and_built_is_what_the_whole_comparison_lists_on_the_seeds_from_450() {
+    let outcome = holds_over(450..600);
+
+    assert!(matches!(outcome, Outcome::Held { .. }), "{outcome:?}");
+}
+
+/// What is counted and built of a change is what the whole comparison lists, on the next 150 seeds.
+///
+/// Scenario: as in [`what_is_counted_and_built_of_a_change_is_what_the_whole_comparison_lists`], over the seeds 600 to 749.
+///
+/// Expected behavior:
+/// - the property holds there, on enough cases able to fail.
+#[test]
+fn what_is_counted_and_built_is_what_the_whole_comparison_lists_on_the_seeds_from_600() {
+    let outcome = holds_over(600..750);
+
+    assert!(matches!(outcome, Outcome::Held { .. }), "{outcome:?}");
+}
+
+/// What is counted and built of a change is what the whole comparison lists, on the next 150 seeds.
+///
+/// Scenario: as in [`what_is_counted_and_built_of_a_change_is_what_the_whole_comparison_lists`], over the seeds 750 to 899.
+///
+/// Expected behavior:
+/// - the property holds there, on enough cases able to fail.
+#[test]
+fn what_is_counted_and_built_is_what_the_whole_comparison_lists_on_the_seeds_from_750() {
+    let outcome = holds_over(750..900);
+
+    assert!(matches!(outcome, Outcome::Held { .. }), "{outcome:?}");
+}
+
+/// What is counted and built of a change is what the whole comparison lists, on the next 150 seeds.
+///
+/// Scenario: as in [`what_is_counted_and_built_of_a_change_is_what_the_whole_comparison_lists`], over the seeds 900 to 1049.
+///
+/// Expected behavior:
+/// - the property holds there, on enough cases able to fail.
+#[test]
+fn what_is_counted_and_built_is_what_the_whole_comparison_lists_on_the_seeds_from_900() {
+    let outcome = holds_over(900..1050);
+
+    assert!(matches!(outcome, Outcome::Held { .. }), "{outcome:?}");
+}
+
+/// What is counted and built of a change is what the whole comparison lists, on the next 150 seeds.
+///
+/// Scenario: as in [`what_is_counted_and_built_of_a_change_is_what_the_whole_comparison_lists`], over the seeds 1050 to 1199.
+///
+/// Expected behavior:
+/// - the property holds there, on enough cases able to fail.
+#[test]
+fn what_is_counted_and_built_is_what_the_whole_comparison_lists_on_the_seeds_from_1050() {
+    let outcome = holds_over(1050..1200);
+
+    assert!(matches!(outcome, Outcome::Held { .. }), "{outcome:?}");
+}
+
+/// What is counted and built of a change is what the whole comparison lists, on the next 150 seeds.
+///
+/// Scenario: as in [`what_is_counted_and_built_of_a_change_is_what_the_whole_comparison_lists`], over the seeds 1200 to 1349.
+///
+/// Expected behavior:
+/// - the property holds there, on enough cases able to fail.
+#[test]
+fn what_is_counted_and_built_is_what_the_whole_comparison_lists_on_the_seeds_from_1200() {
+    let outcome = holds_over(1200..1350);
+
+    assert!(matches!(outcome, Outcome::Held { .. }), "{outcome:?}");
+}
+
+/// What is counted and built of a change is what the whole comparison lists, on the next 150 seeds.
+///
+/// Scenario: as in [`what_is_counted_and_built_of_a_change_is_what_the_whole_comparison_lists`], over the seeds 1350 to 1499.
+///
+/// Expected behavior:
+/// - the property holds there, on enough cases able to fail.
+#[test]
+fn what_is_counted_and_built_is_what_the_whole_comparison_lists_on_the_seeds_from_1350() {
+    let outcome = holds_over(1350..1500);
 
     assert!(matches!(outcome, Outcome::Held { .. }), "{outcome:?}");
 }

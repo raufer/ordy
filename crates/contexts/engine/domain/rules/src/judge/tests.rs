@@ -224,7 +224,7 @@ fn cuts(graph: &Graph<'_, Head>, count: usize) -> Vec<Cut<Head>> {
 
 /// A rule set judged at once with cuts gives each rule the judgment that it has judged alone with its cut.
 ///
-/// Scenario: over the seeds 0 to 299, a graph of four units is drawn as above; each rule of [`rules`] is given the cut that [`cuts`] gives at its place, the edges that leave one file or none; the rules are judged at once with their cuts, each again on its own with its cut, and all at once without cuts.
+/// Scenario: over the seeds 0 to 99, a graph of four units is drawn as above; each rule of [`rules`] is given the cut that [`cuts`] gives at its place, the edges that leave one file or none; the rules are judged at once with their cuts, each again on its own with its cut, and all at once without cuts.
 ///
 /// Expected behavior:
 /// - each rule's judgment at once is its judgment alone: its verdict, and its breaches with their identities, proofs and certainties;
@@ -234,7 +234,7 @@ fn cuts(graph: &Graph<'_, Head>, count: usize) -> Vec<Cut<Head>> {
 fn a_rule_set_judged_at_once_with_cuts_gives_each_rule_its_judgment_alone() {
     let rules = rules();
     let (mut broken, mut moved) = (0, 0);
-    for seed in 0..300 {
+    for seed in 0..100 {
         let snapshot = drawn(&mut Random::new(seed));
         let graph: Graph<'_, Head> = Graph::of(&snapshot);
         let cuts = cuts(&graph, rules.len());

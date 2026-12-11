@@ -15,7 +15,7 @@ use model::rules::{
 use model::{Selector as Drawn, Unbound};
 use ordy_rules as engine;
 
-use self::frozen::frozen;
+pub(crate) use self::frozen::frozen;
 
 mod frozen;
 

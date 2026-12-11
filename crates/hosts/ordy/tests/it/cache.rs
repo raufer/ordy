@@ -254,10 +254,12 @@ fn checked(top: &Path, home: &Path, cache: &Path) -> Result<Record, String> {
 fn missing(record: &Record) -> (Option<Verdict>, Vec<(String, String, u64)>) {
     let rule = record
         .rules
+        .items()
         .iter()
         .find(|rule| rule.id == "ordy/no-missing-import");
     let ignored = record
         .findings
+        .items()
         .iter()
         .filter_map(|finding| finding.ignored_path.clone())
         .map(|ignored| (ignored.path, ignored.file, ignored.line))

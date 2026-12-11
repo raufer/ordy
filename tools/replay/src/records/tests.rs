@@ -6,13 +6,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use formats::Verdict;
 
 use super::Roots;
+use crate::written::whole;
 use crate::{Answer, Answers, Commit, Judged, Proof, Unread};
 
 mod roots;
 
-/// Reads `text` as the reader does for a codebase whose one root is its top.
+/// Reads `text`, records whose rules and findings are written as lists, as the reader does for a codebase whose one root is its top.
 fn read(text: &str) -> Result<Answers, Unread> {
-    super::read(text, &Roots::top())
+    super::read(&whole(text), &Roots::top())
 }
 
 /// Returns the module that `name` names in a codebase whose one root is its top.
@@ -119,6 +120,41 @@ fn a_line_that_is_no_record_and_a_second_record_of_a_commit_are_refused_at_their
             "The record does not hold statement 6.2 of `docs/spec/record.md`, at `elsewhere`. Give the reader a record that holds together."
         ))
     );
+}
+
+/// A record that counts a breach or a rule that it does not name is refused at its line, and one whose owed part names fewer than it counts is read.
+///
+/// Scenario: the made-up file's record of `c2`, with its findings counted 3, of which it names two; then with its rules counted 3, of which it names two; then a record of a check whose one rule owes 2 breaches, of which its `owed` names none.
+///
+/// Expected behavior:
+/// - the first is refused at line 3 for breaches that it does not name, and the second there for rules;
+/// - the third is read: a comparison reads no owed breach.
+#[test]
+fn a_record_that_counts_more_than_it_names_is_refused_at_its_line() {
+    let counting = |part: &str| {
+        let written = whole(RECORDS);
+        let named = format!(r#""{part}":{{"count":2,"total":2,"truncated":false"#);
+        assert!(written.contains(&named), "{written}");
+        let more = format!(r#""{part}":{{"count":2,"total":3,"truncated":true"#);
+        super::read(&written.replace(&named, &more), &Roots::top())
+    };
+    let owing = concat!(
+        r#"{"format_version":0,"producer":"ordy 0.1.0","commit":"c1","refuses":false,"base":{"asked":"c0","from":"option","commits":["c0"],"shallow":false},"#,
+        r#""rules":{"count":1,"total":1,"truncated":false,"rules":[{"id":"no-client","mode":"hold","verdict":"broken","new":{"certain":0,"possible":0},"owed":{"certain":2,"possible":0},"paid":{"certain":0,"possible":0}}]},"#,
+        r#""findings":{"count":0,"total":0,"truncated":false,"findings":[]},"owed":{"count":0,"total":2,"truncated":true,"findings":[]},"paid":{"count":0,"total":0,"truncated":false,"paid":[]}}"#,
+    );
+
+    let (breaches, rules) = (counting("findings"), counting("rules"));
+
+    let refused = |what: &str| {
+        let why =
+            format!("The record counts {what} that it does not name, so it cannot be compared.");
+        Err(Unread::at(3, why))
+    };
+    assert_eq!(breaches, refused("breaches"));
+    assert_eq!(rules, refused("rules"));
+    let read = super::read(owing, &Roots::top());
+    assert!(read.is_ok_and(|answers| answers.len() == 1));
 }
 
 /// Each name of a fingerprint is read as the module that it names, as 4.4 of the record page states.

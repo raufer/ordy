@@ -6,13 +6,13 @@ use graph::{
     View,
 };
 
-use crate::breach::{Breach, Proof};
+use crate::breach::Breach;
 use crate::judge::Asked;
 use crate::rule::{Forbids, Form, Rule};
 
 /// What the causes of one comparison read of the base: its universes, each
 /// asked once, and the two graphs' files and packages paired.
-pub(super) struct Causes<'a> {
+pub(crate) struct Causes<'a> {
     /// The base's universes asked.
     asked: Asked<'a, Base>,
     /// The two graphs aligned.
@@ -21,10 +21,22 @@ pub(super) struct Causes<'a> {
     packages: &'a Packages,
 }
 
+/// What the base holds of the breaches of one rule at one certainty.
+pub(crate) struct Read<'a> {
+    /// The number of the rule's universe among those asked of the base.
+    universe: usize,
+    /// The base, within that universe, as the rule follows it.
+    view: View<'a, Base>,
+    /// The point up to which the rule follows the edges.
+    point: Point,
+    /// The certainty of the breaches.
+    certainty: Certainty,
+}
+
 impl<'a> Causes<'a> {
     /// Returns what the causes read of the base of `aligned`, whose
     /// packages `packages` pairs, nothing asked yet.
-    pub(super) fn new(aligned: &'a Alignment<'a, 'a>, packages: &'a Packages) -> Self {
+    pub(crate) fn new(aligned: &'a Alignment<'a, 'a>, packages: &'a Packages) -> Self {
         Self {
             asked: Asked::new(&aligned.base()),
             aligned,
@@ -32,15 +44,13 @@ impl<'a> Causes<'a> {
         }
     }
 
-    /// Returns the cause of `breach`, a new breach of `rule` on the head:
-    /// each hop of its proof that the base does not hold, in the proof's
-    /// order, on the view of the base within the rule's universe, read at
-    /// the breach's certainty, which is the positive places' certainty of
-    /// the reading that found it, and following what the rule follows, or
-    /// for a forbid with `direct = true` the edges by an import statement
-    /// up to its point, and a hop into a missing name held where the base
-    /// writes it too (7.8, 1.13, 1.37).
-    pub(super) fn of(&mut self, rule: &Rule, breach: &Breach<Head>) -> Vec<Hop<Head>> {
+    /// Returns what the base holds of a breach of `rule` of `certainty`:
+    /// the view of the base within the rule's universe, read at that
+    /// certainty, which is the positive places' certainty of the reading
+    /// that found the breach, and following what the rule follows, or for a
+    /// forbid with `direct = true` the edges by an import statement up to
+    /// its point (7.8, 1.13).
+    pub(crate) fn read(&mut self, rule: &Rule, certainty: Certainty) -> Read<'a> {
         let universe = self.asked.universe(&rule.universe);
         let naming = matches!(
             rule.form,
@@ -54,18 +64,36 @@ impl<'a> Causes<'a> {
         } else {
             rule.followed.clone()
         };
-        let view = self.asked.view(universe, breach.certainty, &followed);
-        let point = rule.followed.point();
-        let hops: Vec<Hop<Head>> = match &breach.proof {
-            Proof::Chain(witness) => witness.hops.clone(),
-            Proof::Hop(hop) => vec![*hop],
-            Proof::Cycle { there, back } => there.hops.iter().chain(&back.hops).copied().collect(),
-        };
-        hops.into_iter()
-            .filter(|hop| match hop {
-                Hop::Missing(missing) => !self.writes(universe, point, breach.certainty, *missing),
-                Hop::File(_) | Hop::External(_) => !self.holds(&view, hop),
-            })
+        Read {
+            universe,
+            view: self.asked.view(universe, certainty, &followed),
+            point: rule.followed.point(),
+            certainty,
+        }
+    }
+
+    /// Returns whether the head adds `hop`: the base holds no edge of it,
+    /// as `read` reads the base, or, for a hop into a missing name, does
+    /// not write it (7.8, 1.37).
+    pub(crate) fn adds(&self, read: &Read<'a>, hop: &Hop<Head>) -> bool {
+        match hop {
+            Hop::Missing(missing) => {
+                !self.writes(read.universe, read.point, read.certainty, *missing)
+            }
+            Hop::File(_) | Hop::External(_) => !self.holds(&read.view, hop),
+        }
+    }
+
+    /// Returns the cause of `breach`, a new breach of `rule` on the head:
+    /// each hop of its proof that the head adds, in the proof's order
+    /// (7.8).
+    pub(crate) fn of(&mut self, rule: &Rule, breach: &Breach<Head>) -> Vec<Hop<Head>> {
+        let read = self.read(rule, breach.certainty);
+        breach
+            .proof
+            .hops()
+            .filter(|hop| self.adds(&read, hop))
+            .copied()
             .collect()
     }
 

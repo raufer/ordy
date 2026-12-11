@@ -22,12 +22,18 @@ fn unheld(statement: &'static str, name: &str) -> RecordError {
 
 /// Returns what sets the key `key` of the rule at `at` of a record to `to`.
 fn rule(at: usize, key: &'static str, to: Value) -> impl Fn(&mut Value) {
-    move |value: &mut Value| value["rules"][at][key] = to.clone()
+    move |value: &mut Value| value["rules"]["rules"][at][key] = to.clone()
 }
 
 /// Returns what sets the key `key` of a record's first finding to `to`.
 fn finding(key: &'static str, to: Value) -> impl Fn(&mut Value) {
-    move |value: &mut Value| value["findings"][0][key] = to.clone()
+    move |value: &mut Value| value["findings"]["findings"][0][key] = to.clone()
+}
+
+/// Takes the cause of a record's first finding away.
+fn uncaused(value: &mut Value) {
+    let finding = value["findings"]["findings"][0].as_object_mut();
+    finding.unwrap().remove("cause");
 }
 
 /// Returns what the reader gives for each of `faults`, beside the refusal that it states.
@@ -49,8 +55,12 @@ fn read(faults: Vec<(String, RecordError)>) -> Vec<(Result<Record, RecordError>,
 fn a_record_whose_rules_and_findings_do_not_hold_together_is_refused() {
     let twice = |list: &'static str| {
         move |value: &mut Value| {
-            let first = value[list][0].clone();
-            value[list].as_array_mut().unwrap().push(first);
+            let part = &mut value[list];
+            let first = part[list][0].clone();
+            part[list].as_array_mut().unwrap().push(first);
+            for count in ["count", "total"] {
+                part[count] = json!(part[count].as_u64().unwrap() + 1);
+            }
         }
     };
 
@@ -112,7 +122,7 @@ fn a_record_whose_parts_against_its_base_do_not_hold_together_is_refused() {
         (
             planted(|value| {
                 removed("base")(value);
-                value["findings"][0]["state"] = json!("owed");
+                value["findings"]["findings"][0]["state"] = json!("owed");
             }),
             unheld("6.5", LEDGER),
         ),
@@ -124,49 +134,44 @@ fn a_record_whose_parts_against_its_base_do_not_hold_together_is_refused() {
         (
             planted(|value| {
                 for key in ["new", "owed", "paid"] {
-                    value["rules"][1].as_object_mut().unwrap().remove(key);
+                    value["rules"]["rules"][1]
+                        .as_object_mut()
+                        .unwrap()
+                        .remove(key);
                 }
             }),
             unheld("6.5", CYCLES),
         ),
         (
             planted(|value| {
-                let mut finding = value["findings"][0].clone();
+                let mut finding = value["findings"]["findings"][0].clone();
                 finding["fingerprint"] = json!(["billing/ledger", "billing/old.py"]);
                 value["owed"] =
                     json!({ "count": 1, "total": 1, "truncated": false, "findings": [finding] });
-                value["rules"][0]["owed"]["certain"] = json!(1);
+                value["rules"]["rules"][0]["owed"]["certain"] = json!(1);
             }),
             unheld("6.5", LEDGER),
         ),
-        (
-            planted(|value| {
-                value["findings"][0]
-                    .as_object_mut()
-                    .unwrap()
-                    .remove("cause");
-            }),
-            unheld("6.6", LEDGER),
-        ),
+        (planted(uncaused), unheld("6.6", LEDGER)),
         caused(json!([1])),
         (
             planted(|value| {
-                let hop = value["findings"][0]["chain"][0].clone();
-                value["findings"][0]["chain"]
+                let hop = value["findings"]["findings"][0]["chain"][0].clone();
+                value["findings"]["findings"][0]["chain"]
                     .as_array_mut()
                     .unwrap()
                     .push(hop);
-                value["findings"][0]["cause"] = json!([1, 0]);
+                value["findings"]["findings"][0]["cause"] = json!([1, 0]);
             }),
             unheld("6.6", LEDGER),
         ),
         caused(json!([0, 0])),
         (
-            planted(|value| value["rules"][0]["new"]["certain"] = json!(0)),
+            planted(|value| value["rules"]["rules"][0]["new"]["certain"] = json!(0)),
             unheld("6.7", LEDGER),
         ),
         (
-            planted(|value| value["rules"][0]["paid"]["certain"] = json!(0)),
+            planted(|value| value["rules"]["rules"][0]["paid"]["certain"] = json!(0)),
             unheld("6.7", "paid"),
         ),
         (

@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What a head changes of a rule set's breaches against its base, counted before any breach is built (section 7 of `docs/spec/rules.md`).
+//!
+//! `whole.rs` holds [`Changes`]: each rule judged on the head and on each
+//! graph of the base, its breaches counted new, owed and paid, and each
+//! breach that is asked for built with its proof and its cause.
+//! `tangled.rs` counts the breaches of an acyclic rule at the grain of
+//! files by the components that its members share, in both readings, which
+//! `groups.rs` finds, so that a cycle of many files costs its files and not
+//! its pairs;
+//! `listed.rs` counts those of every other rule, each listed as the
+//! judgment finds it.
+
+mod groups;
+mod listed;
+mod tangled;
+mod whole;
+
+pub use whole::{Built, Changes, Counted, Handle, Standing};

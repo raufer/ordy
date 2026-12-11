@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::example::example;
+use super::example::{edited, example};
 use crate::{
     Bounded, Configuration, Cycles, Files, Finding, IgnoredPath, Lines, Listed, Missing, Possible,
     RECORD_SCHEMA, Record, RecordError, RootSource, Shown, Split, State, Undecided, UsedRoot,
@@ -19,7 +19,7 @@ fn checked() -> Record {
     });
     let owed: Vec<Finding> = (0..21)
         .map(|place| {
-            let mut finding = record.findings[0].clone();
+            let mut finding = record.findings.items()[0].clone();
             finding.state = State::Owed;
             finding.cause = None;
             finding.fingerprint[1] = format!("billing/old{place:02}.py");
@@ -27,19 +27,23 @@ fn checked() -> Record {
         })
         .collect();
     record.owed = Some(Shown::of(owed));
-    if let Some(counts) = record.rules[0].counts.as_mut() {
-        counts.owed = Split {
-            certain: 21,
-            possible: 0,
-        };
-    }
-    record.rules[1].undecided = Some(Undecided {
-        total: 3,
-        installed: 2,
-        caught: 1,
-        in_a_module: 0,
-        no_module_name: 1,
-        installers: Shown::of(vec!["billing/__init__.py".to_owned()]),
+    edited(&mut record.rules, 0, |rule| {
+        if let Some(counts) = rule.counts.as_mut() {
+            counts.owed = Split {
+                certain: 21,
+                possible: 0,
+            };
+        }
+    });
+    edited(&mut record.rules, 1, |rule| {
+        rule.undecided = Some(Undecided {
+            total: 3,
+            installed: 2,
+            caught: 1,
+            in_a_module: 0,
+            no_module_name: 1,
+            installers: Shown::of(vec!["billing/__init__.py".to_owned()]),
+        });
     });
     record.profile = Some(Lines {
         files: Files {
@@ -108,7 +112,7 @@ type Plant<'a> = &'a dyn Fn(&mut Value);
 
 /// A part of a check that does not hold its form is refused by its path.
 ///
-/// Scenario: the line of the check's record is read with one fault at a time: an owed part that names 19 of its 21 breaches; a base with no `asked`, with `from` `guessed`, with no commit, and with `shallow` a text; a rule that counts its new and owed breaches and not its paid ones; a profile with no `cycles`; and `working` written `false`.
+/// Scenario: the line of the check's record is read with one fault at a time: an owed part that names 19 of its 21 breaches and says that it names 20; a base with no `asked`, with `from` `guessed`, with no commit, and with `shallow` a text; a rule that counts its new and owed breaches and not its paid ones; a profile with no `cycles`; and `working` written `false`.
 ///
 /// Expected behavior:
 /// - each of the eight is refused at its field, with what the reader expected there.
@@ -131,7 +135,6 @@ fn a_part_of_a_check_that_does_not_hold_its_form_is_refused_by_its_path() {
         (
             &|value| {
                 value["owed"]["findings"].as_array_mut().unwrap().pop();
-                value["owed"]["count"] = json!(19);
             },
             "owed",
         ),
@@ -155,7 +158,10 @@ fn a_part_of_a_check_that_does_not_hold_its_form_is_refused_by_its_path() {
         ),
         (
             &|value| {
-                value["rules"][0].as_object_mut().unwrap().remove("paid");
+                value["rules"]["rules"][0]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("paid");
             },
             "rules.new",
         ),
@@ -184,10 +190,12 @@ fn a_part_of_a_check_that_does_not_hold_its_form_is_refused_by_its_path() {
 #[test]
 fn a_finding_s_ignored_path_is_written_read_back_and_refused_where_its_line_is_no_line() {
     let mut record = example();
-    record.findings[0].ignored_path = Some(IgnoredPath {
-        path: "billing/version.py".to_owned(),
-        file: "billing/.gitignore".to_owned(),
-        line: 2,
+    edited(&mut record.findings, 0, |finding| {
+        finding.ignored_path = Some(IgnoredPath {
+            path: "billing/version.py".to_owned(),
+            file: "billing/.gitignore".to_owned(),
+            line: 2,
+        });
     });
 
     let line = record.value().to_string();
@@ -195,12 +203,12 @@ fn a_finding_s_ignored_path_is_written_read_back_and_refused_where_its_line_is_n
     let mut value: Value = serde_json::from_str(&line).unwrap();
     assert_eq!(Record::read(&line), Ok(record));
     assert_eq!(
-        value["findings"][0]["ignored_path"],
+        value["findings"]["findings"][0]["ignored_path"],
         json!({ "path": "billing/version.py", "file": "billing/.gitignore", "line": 2 })
     );
     let schema: Value = serde_json::from_str(RECORD_SCHEMA).unwrap();
     assert!(jsonschema::validator_for(&schema).unwrap().is_valid(&value));
-    value["findings"][0]["ignored_path"]["line"] = json!(0);
+    value["findings"]["findings"][0]["ignored_path"]["line"] = json!(0);
     assert!(matches!(
         Record::read(&value.to_string()),
         Err(RecordError::Field { field, .. }) if field == "findings.ignored_path.line"

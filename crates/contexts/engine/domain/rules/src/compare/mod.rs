@@ -11,4 +11,6 @@ mod states;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use cause::Causes;
+pub(crate) use states::{Across, Certainties, certainties};
 pub use states::{Compared, State, Stated, compare};

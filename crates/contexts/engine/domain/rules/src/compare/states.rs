@@ -104,26 +104,25 @@ pub fn compare<'j>(
 ) -> Vec<Result<Compared<'j>, Unbound>> {
     let packages = aligned.packages();
     let mut causes = Causes::new(aligned, &packages);
+    let across = Across {
+        aligned,
+        packages: &packages,
+    };
     rules
         .iter()
         .zip(base.iter().zip(head))
         .map(|(rule, judged)| match judged {
-            (Ok(base), Ok(head)) => Ok(compared(
-                rule,
-                (base, head),
-                (aligned, &packages),
-                &mut causes,
-            )),
+            (Ok(base), Ok(head)) => Ok(compared(rule, (base, head), across, &mut causes)),
             (Err(Unbound), _) | (_, Err(Unbound)) => Err(Unbound),
         })
         .collect()
 }
 
 /// Each breach of one judgment by its identity, with its certainty.
-type Certainties<'j> = BTreeMap<&'j Identity, Certainty>;
+pub(crate) type Certainties<'j> = BTreeMap<&'j Identity, Certainty>;
 
 /// Returns each breach of `judgment` by its identity, with its certainty.
-fn certainties<R: Role>(judgment: &Judgment<R>) -> Certainties<'_> {
+pub(crate) fn certainties<R: Role>(judgment: &Judgment<R>) -> Certainties<'_> {
     judgment
         .breaches
         .iter()
@@ -209,57 +208,84 @@ fn through(identity: &Identity, names: impl Fn(&str) -> Vec<String>) -> Vec<Iden
         .collect()
 }
 
+/// How the breaches of one graph are found in the other: the files paired
+/// by an alignment, and the external packages.
+#[derive(Clone, Copy)]
+pub(crate) struct Across<'a> {
+    /// The two graphs aligned.
+    pub(crate) aligned: &'a Alignment<'a, 'a>,
+    /// Their external packages paired.
+    pub(crate) packages: &'a Packages,
+}
+
+impl Across<'_> {
+    /// Returns whether the base, whose breaches are `on_base`, owes
+    /// `breach`, a breach of the head (7.2 to 7.4, 7.12).
+    pub(crate) fn owes(self, on_base: &Certainties<'_>, breach: &Breach<Head>) -> bool {
+        let (old, new) = (self.aligned.base(), self.aligned.head());
+        let bases = |name: &str| -> Vec<String> {
+            new.external(name).map_or_else(Vec::new, |package| {
+                self.packages
+                    .bases(package)
+                    .filter_map(|paired| old.external_name(paired).map(str::to_owned))
+                    .collect()
+            })
+        };
+        let to_base = |path: &str| {
+            let file = self.aligned.base_file(new.file(path)?)?;
+            old.path(file).map(str::to_owned)
+        };
+        let as_base = if self.aligned.holds_moves() {
+            named(&breach.identity, to_base)
+        } else {
+            Some(breach.identity.clone())
+        };
+        as_base.is_some_and(|identity| held(on_base, &through(&identity, bases), breach.certainty))
+    }
+
+    /// Returns whether the head, whose breaches are `on_head`, pays
+    /// `breach`, a breach of the base (7.6, 7.12).
+    pub(crate) fn pays(self, on_head: &Certainties<'_>, breach: &Breach<Base>) -> bool {
+        let (old, new) = (self.aligned.base(), self.aligned.head());
+        let heads = |name: &str| -> Vec<String> {
+            old.external(name).map_or_else(Vec::new, |package| {
+                self.packages
+                    .heads(package)
+                    .filter_map(|paired| new.external_name(paired).map(str::to_owned))
+                    .collect()
+            })
+        };
+        let to_head = |path: &str| {
+            let file = self.aligned.head_file(old.file(path)?)?;
+            new.path(file).map(str::to_owned)
+        };
+        let as_head = if self.aligned.holds_moves() {
+            named(&breach.identity, to_head)
+        } else {
+            Some(breach.identity.clone())
+        };
+        !as_head.is_some_and(|identity| held(on_head, &through(&identity, heads), breach.certainty))
+    }
+}
+
 /// Returns the judgments of `rule` on the base and the head compared, the
-/// graphs that `aligned` aligns and their packages paired as `packages`.
+/// graphs that `across` pairs.
 fn compared<'j>(
     rule: &Rule,
     (base, head): (&'j Judgment<Base>, &'j Judgment<Head>),
-    (aligned, packages): (&Alignment<'_, '_>, &Packages),
+    across: Across<'_>,
     causes: &mut Causes<'_>,
 ) -> Compared<'j> {
     let (on_base, on_head) = (certainties(base), certainties(head));
-    let (old, new) = (aligned.base(), aligned.head());
-    let bases = |name: &str| -> Vec<String> {
-        new.external(name).map_or_else(Vec::new, |package| {
-            packages
-                .bases(package)
-                .filter_map(|paired| old.external_name(paired).map(str::to_owned))
-                .collect()
-        })
-    };
-    let heads = |name: &str| -> Vec<String> {
-        old.external(name).map_or_else(Vec::new, |package| {
-            packages
-                .heads(package)
-                .filter_map(|paired| new.external_name(paired).map(str::to_owned))
-                .collect()
-        })
-    };
-    let to_base = |path: &str| {
-        let file = aligned.base_file(new.file(path)?)?;
-        old.path(file).map(str::to_owned)
-    };
-    let to_head = |path: &str| {
-        let file = aligned.head_file(old.file(path)?)?;
-        new.path(file).map(str::to_owned)
-    };
-    let moved = aligned.holds_moves();
     let head_stated = head
         .breaches
         .iter()
         .map(|breach| {
-            let as_base = if moved {
-                named(&breach.identity, to_base)
+            let owed = across.owes(&on_base, breach);
+            let (state, cause) = if owed {
+                (State::Owed, Vec::new())
             } else {
-                Some(breach.identity.clone())
-            };
-            let owed = as_base.is_some_and(|identity| {
-                held(&on_base, &through(&identity, bases), breach.certainty)
-            });
-            let state = if owed { State::Owed } else { State::New };
-            let cause = match state {
-                State::New => causes.of(rule, breach),
-                State::Owed => Vec::new(),
+                (State::New, causes.of(rule, breach))
             };
             Stated {
                 breach,
@@ -271,16 +297,7 @@ fn compared<'j>(
     let paid = base
         .breaches
         .iter()
-        .filter(|breach| {
-            let as_head = if moved {
-                named(&breach.identity, to_head)
-            } else {
-                Some(breach.identity.clone())
-            };
-            !as_head.is_some_and(|identity| {
-                held(&on_head, &through(&identity, heads), breach.certainty)
-            })
-        })
+        .filter(|breach| across.pays(&on_head, breach))
         .collect();
     Compared {
         head: head_stated,

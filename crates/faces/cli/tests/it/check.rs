@@ -7,7 +7,8 @@ use std::sync::Arc;
 use ordy_cli::{Form, Stream, Tree, answer, tree};
 use run::compat::{Checked as Contract, Nominated, Pair, Report, Verdict};
 use run::judged::{
-    BaseAsked, Finding, Judged, Judgement, Side, Split, Undecided, Unjudged, Verdict as Judging,
+    BaseAsked, Finding, Judged, Judgement, Side, Split, Totals, Undecided, Unjudged,
+    Verdict as Judging,
 };
 use run::{
     Checked, Cycle, Files, Hop, HopWord, InMemory, Profile, Root, Roots, Source, Sure, Unanswered,
@@ -176,6 +177,13 @@ fn example() -> Judged {
             shallow: false,
         },
         configuration: None,
+        refuses: true,
+        totals: Totals {
+            rules: 2,
+            new: 1,
+            owed: 0,
+            paid: 0,
+        },
         rules: vec![
             rule(cycle.0, Judging::Broken, 1, None),
             rule(missing.0, Judging::Kept, 0, Some(Undecided::default())),
@@ -219,6 +227,8 @@ fn owing() -> Judged {
     owed.cause = None;
     owed.message = owed.message.replace(" now", "");
     kept.owed.push(owed);
+    kept.refuses = false;
+    (kept.totals.new, kept.totals.owed) = (0, 1);
     kept.contracts = true;
     "HEAD~1".clone_into(&mut kept.base.asked);
     kept.base.default = false;

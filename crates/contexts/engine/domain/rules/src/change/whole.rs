@@ -1,0 +1,319 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Every rule of a set judged on a head and on each graph of its base: what it counts of each, the breaches that stand for the new ones, and a breach built where it is asked for.
+
+use graph::{Alignment, Certainty, Graph, Head, Hop, Packages, Unbound};
+
+use super::groups::Walked;
+use super::listed::Listed;
+use super::tangled::{Tangled, tangled};
+use crate::breach::{Breach, Identity};
+use crate::compare::{Across, Causes, State};
+use crate::rule::Rule;
+use crate::verdict::Verdict;
+
+/// How many breaches of one standing a rule has.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Counted {
+    /// The certain ones.
+    pub certain: usize,
+    /// The possible ones.
+    pub possible: usize,
+}
+
+impl Counted {
+    /// Adds `many` breaches of `certainty`.
+    pub(super) const fn add(&mut self, certainty: Certainty, many: usize) {
+        let counted = match certainty {
+            Certainty::Certain => &mut self.certain,
+            Certainty::Possible => &mut self.possible,
+        };
+        *counted = counted.saturating_add(many);
+    }
+
+    /// Returns how many there are.
+    #[must_use]
+    pub const fn total(self) -> usize {
+        self.certain.saturating_add(self.possible)
+    }
+}
+
+/// What a rule counts of a change: its verdict on the head, and its
+/// breaches by their standing against every graph of the base (7.2, 7.6,
+/// 7.13).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Standing {
+    /// Its verdict on the head.
+    pub verdict: Verdict,
+    /// The head's breaches that no graph of the base owes.
+    pub new: Counted,
+    /// The head's breaches that some graph of the base owes.
+    pub owed: Counted,
+    /// The base's breaches that the head pays, each counted once, as
+    /// certain where some graph of the base holds it as certain.
+    pub paid: Counted,
+}
+
+impl Standing {
+    /// Returns the head's breaches of `state`.
+    pub(super) const fn of(&mut self, state: State) -> &mut Counted {
+        match state {
+            State::New => &mut self.new,
+            State::Owed => &mut self.owed,
+        }
+    }
+}
+
+/// One breach of the head, counted and not built.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Handle {
+    /// The place of its rule among those judged.
+    pub(super) rule: usize,
+    /// Which of the rule's breaches it is.
+    pub(super) breach: Which,
+    /// How surely it holds.
+    pub certainty: Certainty,
+    /// Whether it is new or owed.
+    pub state: State,
+}
+
+/// Which breach of its rule a handle is of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Which {
+    /// The two members of an acyclic rule, by the places of their files on
+    /// the head, the one first by its path first.
+    Pair(graph::FileId<Head>, graph::FileId<Head>),
+    /// The breach at a place of the rule's judgment.
+    At(usize),
+}
+
+/// A breach of the head, built: with its proof and, where it is new, what
+/// the change adds to it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Built {
+    /// The breach.
+    pub breach: Breach<Head>,
+    /// Its cause: each hop of its proof that no graph of the base holds,
+    /// in the proof's order (7.8, 7.13); none of an owed breach.
+    pub cause: Vec<Hop<Head>>,
+    /// The import that the change adds between the breach's own two ends,
+    /// the first of its cause that is one, where there is one: the breach
+    /// stands for what that import causes.
+    pub import: Option<Hop<Head>>,
+}
+
+/// One rule judged, or its set that names the member in hand where none
+/// is.
+enum Of {
+    /// An acyclic rule at the grain of files.
+    Tangled(Tangled),
+    /// A rule of another form or grain.
+    Listed(Listed),
+}
+
+/// A rule set judged on a head and on each graph of its base, its breaches
+/// counted and none of them built.
+///
+/// # Examples
+///
+/// ```
+/// use graph::{Alignment, Base, Builder, Certainty, Graph, Head, Kind, Loads};
+/// use ordy_rules::{Changes, defaults};
+///
+/// let frozen = |edges: &[(&str, &str)]| {
+///     let mut builder = Builder::default();
+///     for path in ["a.py", "b.py", "c.py"] {
+///         builder.file(path, Kind::Source);
+///     }
+///     for (from, to) in edges {
+///         builder.edge(from, to, Certainty::Certain, Loads::AtImport, "import statement", None);
+///     }
+///     builder.freeze()
+/// };
+/// let old = frozen(&[("a.py", "b.py"), ("b.py", "c.py")])?;
+/// let new = frozen(&[("a.py", "b.py"), ("b.py", "c.py"), ("c.py", "a.py")])?;
+/// let (base, head): (Graph<'_, Base>, Graph<'_, Head>) = (Graph::of(&old), Graph::of(&new));
+/// let rules: Vec<_> = defaults().into_iter().map(|default| default.rule).collect();
+/// let aligned = [Alignment::of(base, head)];
+///
+/// let changes = Changes::of(&head, &aligned, &rules);
+///
+/// let cycles = changes.standing(0).ok_or("the rule is judged")?;
+/// assert_eq!((cycles.new.certain, changes.leads(0).len()), (3, 1));
+/// let built = changes.built(changes.leads(0));
+/// assert_eq!(built[0].breach.identity.fingerprint(), ["a.py", "c.py"]);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub struct Changes<'a> {
+    /// The head, with the components of each view asked of it.
+    head: Walked<'a, Head>,
+    /// The head aligned with each graph of the base.
+    aligned: &'a [Alignment<'a, 'a>],
+    /// The external packages of each pair of graphs, paired.
+    packages: Vec<Packages>,
+    /// The rules.
+    rules: &'a [Rule],
+    /// Each rule judged, in their order.
+    each: Vec<Result<Of, Unbound>>,
+    /// The new breaches of each rule that stand for the others.
+    leads: Vec<Vec<Handle>>,
+}
+
+impl<'a> Changes<'a> {
+    /// Returns `rules` judged on `head` and on the base of each of
+    /// `aligned`, one at least, each the head aligned with one graph of
+    /// its base.
+    #[must_use]
+    pub fn of(head: &Graph<'a, Head>, aligned: &'a [Alignment<'a, 'a>], rules: &'a [Rule]) -> Self {
+        let packages: Vec<Packages> = aligned.iter().map(Alignment::packages).collect();
+        let mut on_head = Walked::new(head);
+        let mut on_bases: Vec<_> = aligned
+            .iter()
+            .map(|aligned| Walked::new(&aligned.base()))
+            .collect();
+        let listed: Vec<Rule> = rules
+            .iter()
+            .filter(|rule| !tangled(rule))
+            .cloned()
+            .collect();
+        let across: Vec<Across<'_>> = aligned
+            .iter()
+            .zip(&packages)
+            .map(|(aligned, packages)| Across { aligned, packages })
+            .collect();
+        let mut listed = Listed::all(head, &across, &listed).into_iter();
+        let each: Vec<Result<Of, Unbound>> = rules
+            .iter()
+            .map(|rule| {
+                if tangled(rule) {
+                    Tangled::of(rule, &mut on_head, &mut on_bases, aligned).map(Of::Tangled)
+                } else {
+                    listed.next().unwrap_or(Err(Unbound)).map(Of::Listed)
+                }
+            })
+            .collect();
+        let mut changes = Self {
+            head: on_head,
+            aligned,
+            packages,
+            rules,
+            each,
+            leads: Vec::new(),
+        };
+        changes.leads = changes.led();
+        changes
+    }
+
+    /// Returns what the base holds of a breach, read for each graph of it,
+    /// nothing asked yet.
+    fn causes(&self) -> Vec<Causes<'_>> {
+        let pairs = self.aligned.iter().zip(&self.packages);
+        pairs
+            .map(|(aligned, packages)| Causes::new(aligned, packages))
+            .collect()
+    }
+
+    /// Returns the leads of each rule, in the order of the rules.
+    fn led(&self) -> Vec<Vec<Handle>> {
+        let mut causes = self.causes();
+        let each = self.rules.iter().zip(&self.each).enumerate();
+        each.map(|(at, (rule, of))| match of {
+            Ok(Of::Tangled(tangled)) => tangled.leads((at, rule), &self.head, &mut causes),
+            Ok(Of::Listed(listed)) => listed.leads((at, rule), &mut causes),
+            Err(Unbound) => Vec::new(),
+        })
+        .collect()
+    }
+
+    /// Returns what the rule at `at` counts; none where it is judged on no
+    /// graph, its subject naming the member in hand where none is.
+    #[must_use]
+    pub fn standing(&self, at: usize) -> Option<Standing> {
+        match self.each.get(at)?.as_ref().ok()? {
+            Of::Tangled(tangled) => Some(tangled.standing),
+            Of::Listed(listed) => Some(listed.standing),
+        }
+    }
+
+    /// Returns the **leads** of the rule at `at`, the new breaches that
+    /// stand for all of its new ones: each whose own two ends an import
+    /// that the change adds joins, at its certainty; or, where the rule has
+    /// new breaches and none of those, its first. The certain ones come
+    /// before the possible, and then each by its fingerprint.
+    #[must_use]
+    pub fn leads(&self, at: usize) -> &[Handle] {
+        self.leads.get(at).map_or(&[], Vec::as_slice)
+    }
+
+    /// Returns the first `many` owed breaches of the rule at `at`, in the
+    /// order of their fingerprints.
+    #[must_use]
+    pub fn owed(&self, at: usize, many: usize) -> Vec<Handle> {
+        match self.each.get(at) {
+            Some(Ok(Of::Tangled(tangled))) => tangled.owed(at, many),
+            Some(Ok(Of::Listed(listed))) => listed.owed(at, many),
+            Some(Err(Unbound)) | None => Vec::new(),
+        }
+    }
+
+    /// Returns the identities of the first `many` breaches of the base
+    /// that the head pays of the rule at `at`, in the order of their
+    /// fingerprints.
+    #[must_use]
+    pub fn paid(&self, at: usize, many: usize) -> Vec<Identity> {
+        let rule = self.rules.get(at).map_or("", |rule| rule.id.as_str());
+        match self.each.get(at) {
+            Some(Ok(Of::Tangled(tangled))) => tangled.paid(rule, self.aligned, many),
+            Some(Ok(Of::Listed(listed))) => listed.paid(many),
+            Some(Err(Unbound)) | None => Vec::new(),
+        }
+    }
+
+    /// Returns each breach of `handles`, handles of this rule set, built:
+    /// its proof as the judgment of its rule proves it, and, of a new one,
+    /// its cause against every graph of the base.
+    #[must_use]
+    pub fn built(&self, handles: &[Handle]) -> Vec<Built> {
+        let mut causes = self.causes();
+        handles
+            .iter()
+            .filter_map(|handle| {
+                let rule = self.rules.get(handle.rule)?;
+                let breach = match self.each.get(handle.rule)?.as_ref().ok()? {
+                    Of::Tangled(tangled) => tangled.built(rule, &self.head, *handle)?,
+                    Of::Listed(listed) => listed.built(*handle)?,
+                };
+                Some(caused(rule, breach, handle.state, &mut causes))
+            })
+            .collect()
+    }
+}
+
+/// Returns `breach`, of `rule`, built, with what the head adds to it
+/// against every one of `causes` where its `state` is new.
+fn caused(rule: &Rule, breach: Breach<Head>, state: State, causes: &mut [Causes<'_>]) -> Built {
+    let against: Vec<Vec<Hop<Head>>> = match state {
+        State::New => causes
+            .iter_mut()
+            .map(|cause| cause.of(rule, &breach))
+            .collect(),
+        State::Owed => Vec::new(),
+    };
+    let cause: Vec<Hop<Head>> = against
+        .split_first()
+        .map_or_else(Vec::new, |(first, others)| {
+            first
+                .iter()
+                .filter(|hop| others.iter().all(|cause| cause.contains(hop)))
+                .copied()
+                .collect()
+        });
+    let import = breach.proof.routes().find_map(|route| match route {
+        [hop] if cause.contains(hop) => Some(*hop),
+        _ => None,
+    });
+    Built {
+        breach,
+        cause,
+        import,
+    }
+}

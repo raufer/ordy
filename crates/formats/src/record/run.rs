@@ -23,17 +23,19 @@ pub struct Record {
     pub commit: String,
     /// Whether the run read a working tree's files over `commit`, work that no commit holds among them.
     pub working: bool,
+    /// Whether the run refuses the change that it judged. A rule's mode, its verdict and its counts do not say it by themselves.
+    pub refuses: bool,
     /// The base that each finding's state is against, when the run compared its head with one.
     pub base: Option<Base>,
     /// The configuration that the run read, where it read one.
     pub configuration: Option<Configuration>,
-    /// Each rule that the run was asked to judge, in the order of their ids.
-    pub rules: Vec<RuleRecord>,
-    /// Each breach that the run found and that is not owed, in the order of their codes and then their fingerprints.
-    pub findings: Vec<Finding>,
-    /// The owed breaches, the first [`SHOWN`](crate::SHOWN) of them named in the order of their codes and then their fingerprints, where the run compared its head with a base.
+    /// The rules that the run was asked to judge, those that it names in the order of their ids.
+    pub rules: Shown<RuleRecord>,
+    /// The breaches that the run found and that are not owed, those that it names in the order of their codes and then their fingerprints.
+    pub findings: Shown<Finding>,
+    /// The owed breaches, named in the same order, where the run compared its head with a base.
     pub owed: Option<Shown<Finding>>,
-    /// The base's breaches that the head pays, named likewise, where the run compared its head with a base.
+    /// The base's breaches that the head pays, named in the same order, where the run compared its head with a base.
     pub paid: Option<Shown<Paid>>,
     /// The head's profile in a few lines, where the run is a check.
     pub profile: Option<Lines>,
@@ -101,8 +103,8 @@ pub struct IgnoredPath {
 pub struct Span {
     /// The file's path.
     pub file: String,
-    /// The line, from 1.
-    pub line: u64,
+    /// The line, from 1, where the hop of the chain that the span is at keeps one.
+    pub line: Option<u64>,
 }
 
 /// One edge of a chain, the one shape of a hop wherever a chain is shown.
@@ -110,7 +112,7 @@ pub struct Span {
 pub struct Hop {
     /// The path of the file that the edge goes from.
     pub file: String,
-    /// The line of that file, from 1, that states the edge, where the edge keeps one: always, in a record.
+    /// The line of that file, from 1, that states the edge, where the edge keeps one.
     pub line: Option<u64>,
     /// The path of the file that the edge goes to, or `ext:` and the dotted name of the external package that it goes into.
     pub imports: String,

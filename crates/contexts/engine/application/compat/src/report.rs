@@ -16,9 +16,9 @@ pub enum Verdict {
 
 /// A pair of modules that breaks a contract: the importing module and the
 /// imported one, each as the contract names it, and its chains, each by its
-/// modules: for each file of the one and each of the other that a route
-/// joins with no step in either, the shortest such route (5.1 of
-/// `docs/spec/compat.md`).
+/// modules, which share no import: the shortest route from the one to the
+/// other with no step in either, then the shortest once that route's imports
+/// are taken out, and so on (5.1 of `docs/spec/compat.md`).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Pair {
     /// The importing module.
@@ -26,7 +26,7 @@ pub struct Pair {
     /// The imported module.
     pub imported: String,
     /// The chains, each from a module of the importer to one of the
-    /// imported, in order.
+    /// imported, in order, in the order found: the first is the shortest.
     pub chains: Vec<Vec<String>>,
 }
 

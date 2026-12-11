@@ -1,5 +1,0 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-kind = "changed"
-breaks = false
-surfaces = ["compatible.v0", "ordy check"]
-text = "`ordy check --compat` lists, for each pair of modules that breaks a contract, one chain for each file of the importing module and file, or external package, of the imported module that a route joins with no step in either, the shortest such route, in place of a chain from every file of the importing module that reaches the imported module to every file that it reaches, so that each chain names one place where the boundary is crossed; each contract's verdict, its pairs, each pair's direct imports and the length of its shortest chain are as they were."

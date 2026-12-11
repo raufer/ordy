@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The chains of a pair: for each file of the importing module and each of the imported module that a route joins with no step in either, the shortest such route, so that each names one place where the boundary is crossed (4.2, 4.3 and 5.1 of `docs/spec/compat.md`).
+//! The chains of a pair, which share no import: the shortest route from the importing module to the imported one with no step in either, and of the shortest the first; then the same without that route's imports; until none is left (4.2, 4.3 and 5.1 of `docs/spec/compat.md`).
 
 use graph::{Graph, Head};
 use ordy_compat::{Given, Report, check_modules, options};
@@ -109,16 +109,16 @@ fn a_route_that_the_importing_module_s_own_files_lead_into_is_listed_once() {
     );
 }
 
-/// Routes that share a file outside both modules give one chain for each pair of files that they join.
+/// Routes through one module outside both share no import: once a chain is listed, its imports are taken out, and the next is the first of the shortest that is left.
 ///
 /// Scenario: in `shop`, `shop.a.x` and `shop.a.y` each import `shop.m`, which imports `shop.b.x`, `shop.b.y` and the external package `requests`; a `forbidden` contract from `shop.a` to `shop.b`, one from `shop.a` to `requests`, and an `independence` contract of `shop.a` and `shop.b`.
 ///
 /// Expected behavior:
-/// - the first contract and the third are broken by the pair from `shop.a` to `shop.b`, each with four chains, one for each file of `shop.a` and file of `shop.b`, in their order: `shop.a.x -> shop.m -> shop.b.x`, then to `shop.b.y`, then the same from `shop.a.y`;
-/// - the second is broken by the pair from `shop.a` to `requests`, with a chain from each of its two files, ending at the package;
-/// - import-linter 2.15 lists two of the four chains for `forbidden`, and one route for `independence` with the files at its ends grouped, as 5.1 says.
+/// - the first contract and the third are broken by the pair from `shop.a` to `shop.b`, each with two chains: `shop.a.x -> shop.m -> shop.b.x`, the first of the four shortest, by the order of their files; then, its two imports taken out, `shop.a.y -> shop.m -> shop.b.y`; then none, as every import from `shop.a` is taken;
+/// - the second is broken by the pair from `shop.a` to `requests`, with one chain, `shop.a.x -> shop.m -> requests`, since every other route takes the import into `requests`;
+/// - import-linter 2.15 lists two chains for `forbidden` too, but pairs the files the other way, `shop.a.x -> shop.m -> shop.b.y` and `shop.a.y -> shop.m -> shop.b.x`, as the first of equal chains that it finds is not fixed; for `independence` it lists one route, its four ends grouped, as 5.1 says.
 #[test]
-fn routes_that_share_a_file_outside_both_modules_give_a_chain_for_each_pair_of_files() {
+fn routes_through_one_module_outside_both_share_no_import() {
     let modules = [
         "shop", "shop.a", "shop.a.x", "shop.a.y", "shop.m", "shop.b", "shop.b.x", "shop.b.y",
     ];
@@ -133,35 +133,30 @@ fn routes_that_share_a_file_outside_both_modules_give_a_chain_for_each_pair_of_f
 
     let report = checked((&modules, &["requests"]), &imports, contracts);
 
-    let four = [
+    let two = [
         "shop.a.x -> shop.m -> shop.b.x",
-        "shop.a.x -> shop.m -> shop.b.y",
-        "shop.a.y -> shop.m -> shop.b.x",
         "shop.a.y -> shop.m -> shop.b.y",
     ];
     assert_eq!(
         listed(&report),
         [
-            pair("forbidden", ("shop.a", "shop.b"), &four),
+            pair("forbidden", ("shop.a", "shop.b"), &two),
             pair(
                 "outside",
                 ("shop.a", "requests"),
-                &[
-                    "shop.a.x -> shop.m -> requests",
-                    "shop.a.y -> shop.m -> requests",
-                ],
+                &["shop.a.x -> shop.m -> requests"],
             ),
-            pair("independence", ("shop.a", "shop.b"), &four),
+            pair("independence", ("shop.a", "shop.b"), &two),
         ]
     );
 }
 
-/// A pair of files joined directly is listed by its import alone, and a file whose shortest route passes its own module by the shortest route that does not.
+/// A pair's direct imports are each a chain, listed first, and a longer route is listed where no import of it is taken.
 ///
 /// Scenario: in `shop`, `shop.a.x` imports `shop.b.x`, `shop.a.y` and `shop.m`; `shop.m` imports `shop.b.x` and `shop.n`, which imports `shop.b.y`; `shop.a.y` imports `shop.b.y`; a `forbidden` contract from `shop.a` to `shop.b`, and the same with `allow_indirect_imports = True`.
 ///
 /// Expected behavior:
-/// - the first is broken by the pair from `shop.a` to `shop.b` with three chains: `shop.a.x -> shop.b.x`, and not the longer route by `shop.m`; `shop.a.x -> shop.m -> shop.n -> shop.b.y`, since its shorter route steps in `shop.a.y`; and `shop.a.y -> shop.b.y`. import-linter 2.15 lists the first and the third, and in place of the second a chain from `shop.a.x` to `shop.b.x` by `shop.m`, which it finds once it has taken the direct import out, and after which it has taken out the import that the route to `shop.b.y` needs;
+/// - the first is broken by the pair from `shop.a` to `shop.b` with three chains, in this order: the two direct imports, `shop.a.x -> shop.b.x` and `shop.a.y -> shop.b.y`; then `shop.a.x -> shop.m -> shop.b.x`, whose imports neither takes; and not `shop.a.x -> shop.m -> shop.n -> shop.b.y`, whose first import that chain took, nor a route through `shop.a.y`, which steps in `shop.a`; as import-linter 2.15 lists them;
 /// - the second is broken by the same pair with the two imports alone, `shop.a.x -> shop.b.x` and `shop.a.y -> shop.b.y`.
 #[test]
 fn a_pair_of_files_joined_directly_is_listed_by_its_import_alone() {
@@ -190,8 +185,8 @@ fn a_pair_of_files_joined_directly_is_listed_by_its_import_alone() {
                 ("shop.a", "shop.b"),
                 &[
                     "shop.a.x -> shop.b.x",
-                    "shop.a.x -> shop.m -> shop.n -> shop.b.y",
                     "shop.a.y -> shop.b.y",
+                    "shop.a.x -> shop.m -> shop.b.x",
                 ],
             ),
             pair(
@@ -203,7 +198,7 @@ fn a_pair_of_files_joined_directly_is_listed_by_its_import_alone() {
     );
 }
 
-/// Where every file of one module imports every file of another, each pair of files is listed, as import-linter 2.15 lists them.
+/// Where every file of one module imports every file of another, each import is a chain, as import-linter 2.15 lists them.
 ///
 /// Scenario: in `shop`, each of the 100 modules of `shop.low` imports each of the 20 of `shop.high`; a `forbidden` contract from `shop.low` to `shop.high`, and a `layers` contract with `shop.high` above `shop.low`.
 ///
@@ -235,5 +230,76 @@ fn every_pair_of_files_of_two_modules_joined_is_listed() {
             pair("forbidden", ("shop.low", "shop.high"), &every),
             pair("layers", ("shop.low", "shop.high"), &every),
         ]
+    );
+}
+
+/// Where every route goes through one module outside both, each import out of it is one chain.
+///
+/// Scenario: in `shop`, each of the 100 modules of `shop.low` imports `shop.mid`, which imports each of the 20 of `shop.high`; a `forbidden` contract from `shop.low` to `shop.high`, and a `layers` contract with `shop.high` above `shop.low`.
+///
+/// Expected behavior:
+/// - each contract is broken by the one pair from `shop.low` to `shop.high`;
+/// - each pair has 20 chains, the first module of `shop.low` through `shop.mid` to the first of `shop.high`, the second to the second, and so on to the twentieth: each takes one import out of `shop.mid`, and none is left after the twentieth;
+/// - import-linter 2.15 lists 20 chains for `forbidden` too, each to another module of `shop.high`, from modules of `shop.low` that it does not fix; for `layers` it lists one route, its 100 first modules and 20 last grouped.
+#[test]
+fn routes_through_one_module_give_a_chain_for_each_import_out_of_it() {
+    let low: Vec<String> = (0..100).map(|at| format!("shop.low.m{at:03}")).collect();
+    let high: Vec<String> = (0..20).map(|at| format!("shop.high.k{at:02}")).collect();
+    let mut modules = vec!["shop", "shop.low", "shop.high", "shop.mid"];
+    modules.extend(low.iter().chain(&high).map(String::as_str));
+    let imports: Vec<(&str, &str)> = low
+        .iter()
+        .map(|from| (from.as_str(), "shop.mid"))
+        .chain(high.iter().map(|to| ("shop.mid", to.as_str())))
+        .collect();
+    let contracts = "\n[importlinter:contract:forbidden]\nname = forbidden\ntype = forbidden\nsource_modules = shop.low\nforbidden_modules = shop.high\n\n[importlinter:contract:layers]\nname = layers\ntype = layers\nlayers =\n    shop.high\n    shop.low\n";
+
+    let report = checked((&modules, &[]), &imports, contracts);
+
+    let twenty: Vec<String> = low
+        .iter()
+        .zip(&high)
+        .map(|(from, to)| format!("{from} -> shop.mid -> {to}"))
+        .collect();
+    let twenty: Vec<&str> = twenty.iter().map(String::as_str).collect();
+    assert_eq!(
+        listed(&report),
+        [
+            pair("forbidden", ("shop.low", "shop.high"), &twenty),
+            pair("layers", ("shop.low", "shop.high"), &twenty),
+        ]
+    );
+}
+
+/// A route through another element of a `layers` contract is no chain of a pair, and makes no pair, as import-linter 2.15 judges it.
+///
+/// Scenario: in `shop`, `shop.low.x` imports `shop.high.a`, which imports `shop.mid.b`; a `layers` contract with `shop.high` above `shop.mid` above `shop.low`.
+///
+/// Expected behavior:
+/// - the contract is broken by the pair from `shop.low` to `shop.high` alone, with the one chain `shop.low.x -> shop.high.a`;
+/// - no pair runs from `shop.low` to `shop.mid`: its one route steps in `shop.high`, and `shop.high` may import `shop.mid`.
+#[test]
+fn a_route_through_another_layer_is_no_chain_of_a_pair() {
+    let modules = [
+        "shop",
+        "shop.high",
+        "shop.high.a",
+        "shop.mid",
+        "shop.mid.b",
+        "shop.low",
+        "shop.low.x",
+    ];
+    let imports = [("shop.low.x", "shop.high.a"), ("shop.high.a", "shop.mid.b")];
+    let contracts = "\n[importlinter:contract:layers]\nname = layers\ntype = layers\nlayers =\n    shop.high\n    shop.mid\n    shop.low\n";
+
+    let report = checked((&modules, &[]), &imports, contracts);
+
+    assert_eq!(
+        listed(&report),
+        [pair(
+            "layers",
+            ("shop.low", "shop.high"),
+            &["shop.low.x -> shop.high.a"],
+        )]
     );
 }

@@ -74,7 +74,7 @@ pub fn compatible_schema() -> Value {
                 "required": ["id", "name", "type", "verdict", "ignored", "warnings", "pairs", "cycles", "undeclared"]
             },
             "Pair": {
-                "description": "A pair of modules that breaks the contract, importer then imported, with its chains as modules in order: for each file of the one and each file of the other, or the external package that it is, that a route joins with no step in either, the shortest such route, so that each chain names one place where the boundary is crossed.",
+                "description": "A pair of modules that breaks the contract, importer then imported, with its chains as modules in order, which share no import: the shortest route from the one to the other with no step in either, then the shortest once that route's imports are taken out, and so on until none is left.",
                 "type": "object",
                 "properties": {
                     "importer": text(),

@@ -72,10 +72,12 @@ pub(crate) fn finding(finding: &Finding) -> Value {
     fields.insert("verdict".to_owned(), json!(finding.verdict.name()));
     fields.insert("state".to_owned(), json!(finding.state.name()));
     fields.insert("message".to_owned(), json!(finding.message));
-    fields.insert(
-        "span".to_owned(),
-        json!({ "file": finding.span.file, "line": finding.span.line }),
-    );
+    let mut span = Map::new();
+    span.insert("file".to_owned(), json!(finding.span.file));
+    if let Some(line) = finding.span.line {
+        span.insert("line".to_owned(), json!(line));
+    }
+    fields.insert("span".to_owned(), Value::Object(span));
     fields.insert(
         "chain".to_owned(),
         Value::Array(finding.chain.iter().map(crate::Hop::value).collect()),

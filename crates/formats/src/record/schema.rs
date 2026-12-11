@@ -8,11 +8,8 @@ use serde_json::{Value, json};
 
 use crate::{BaseFrom, Edge, HopWord, Mode, RECORD_VERSION, State, Verdict};
 
-/// The fields that a record's hop always holds: each of a hop's, its `line` among them, since every edge that a rule follows is read from an import statement, which keeps its line.
-pub(crate) const LINED: [&str; 6] = ["file", "line", "imports", "edge", "when", "mechanism"];
-
-/// Returns the schema of one edge of a chain, as a record and an answer to `why` write it, with the fields `required`.
-pub(crate) fn hop_schema(required: &[&str]) -> Value {
+/// Returns the schema of one edge of a chain, as a record and an answer to `why` write it: its `line` stands where the edge keeps one, and each other field always.
+pub(crate) fn hop_schema() -> Value {
     let edges: Vec<&str> = Edge::ALL.iter().map(|edge| edge.name()).collect();
     let words: Vec<&str> = HopWord::ALL.iter().map(|word| word.name()).collect();
     json!({
@@ -26,7 +23,7 @@ pub(crate) fn hop_schema(required: &[&str]) -> Value {
             "when": one_of(&words),
             "mechanism": text()
         },
-        "required": required
+        "required": ["file", "imports", "edge", "when", "mechanism"]
     })
 }
 
@@ -274,12 +271,12 @@ pub fn record_schema() -> Value {
                 "required": ["path", "file", "line"]
             },
             "Span": {
-                "description": "Where the author acts: a file and a line of it.",
+                "description": "Where the author acts: a file, and a line of it where the hop there keeps one.",
                 "type": "object",
                 "properties": { "file": text(), "line": line() },
-                "required": ["file", "line"]
+                "required": ["file"]
             },
-            "Hop": hop_schema(&LINED)
+            "Hop": hop_schema()
         }
     })
 }

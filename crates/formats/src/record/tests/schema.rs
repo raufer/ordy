@@ -10,7 +10,7 @@ use crate::{RECORD_SCHEMA, RECORD_VERSION, Record, RecordError, generated, recor
 const PAGE: &str = include_str!("../../../../../docs/spec/record.md");
 
 /// Returns the validator of the committed schema of a record.
-fn validator() -> jsonschema::Validator {
+pub(super) fn validator() -> jsonschema::Validator {
     let schema: Value = serde_json::from_str(RECORD_SCHEMA).unwrap();
     jsonschema::validator_for(&schema).unwrap()
 }
@@ -135,11 +135,11 @@ const TABLES: [(&str, &[&str], &[&str]); 6] = [
             "fingerprint",
         ],
     ),
-    ("/$defs/Span", &["file", "line"], &["file", "line"]),
+    ("/$defs/Span", &["file", "line"], &["file"]),
     (
         "/$defs/Hop",
         &["file", "line", "imports", "edge", "when", "mechanism"],
-        &["file", "line", "imports", "edge", "when", "mechanism"],
+        &["file", "imports", "edge", "when", "mechanism"],
     ),
 ];
 

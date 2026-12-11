@@ -730,7 +730,7 @@
       ]
     },
     "Span": {
-      "description": "Where the author acts: a file and a line of it.",
+      "description": "Where the author acts: a file, and a line of it where the hop there keeps one.",
       "type": "object",
       "properties": {
         "file": {
@@ -743,8 +743,7 @@
         }
       },
       "required": [
-        "file",
-        "line"
+        "file"
       ]
     },
     "Hop": {
@@ -783,7 +782,6 @@
       },
       "required": [
         "file",
-        "line",
         "imports",
         "edge",
         "when",

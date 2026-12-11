@@ -101,8 +101,8 @@ pub struct IgnoredPath {
 pub struct Span {
     /// The file's path.
     pub file: String,
-    /// The line, from 1.
-    pub line: u64,
+    /// The line, from 1, where the hop of the chain that the span is at keeps one.
+    pub line: Option<u64>,
 }
 
 /// One edge of a chain, the one shape of a hop wherever a chain is shown.
@@ -110,7 +110,7 @@ pub struct Span {
 pub struct Hop {
     /// The path of the file that the edge goes from.
     pub file: String,
-    /// The line of that file, from 1, that states the edge, where the edge keeps one: always, in a record.
+    /// The line of that file, from 1, that states the edge, where the edge keeps one.
     pub line: Option<u64>,
     /// The path of the file that the edge goes to, or `ext:` and the dotted name of the external package that it goes into.
     pub imports: String,

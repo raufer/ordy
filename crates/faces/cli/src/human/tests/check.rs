@@ -100,6 +100,38 @@ POSSIBLY BROKEN ordy/no-cycle-at-import: shop/vouchers.py and shop/wallet.py now
     assert!(rendered.ends_with("passed\n"), "{rendered}");
 }
 
+/// A hop whose edge keeps no line is rendered by its file alone, beside one that keeps its line.
+///
+/// Scenario: the page's example result, whose finding has a hop at `shop/vouchers.py:1` and one at `shop/wallet.py:1`, is rendered with the first hop's edge one of the mechanism `conftest` that keeps no line, its span with none either, and no argument.
+///
+/// Expected behavior:
+/// - the first hop's line opens with `shop/vouchers.py imports`, with no `:` and no number after the file;
+/// - the second's opens with `shop/wallet.py:1 imports`.
+#[test]
+fn a_hop_that_keeps_no_line_is_rendered_by_its_file_alone() {
+    let mut result = example();
+    let finding = &mut result["findings"][0];
+    finding["span"].as_object_mut().unwrap().remove("line");
+    finding["chain"][0].as_object_mut().unwrap().remove("line");
+    finding["chain"][0]["mechanism"] = json!("conftest");
+    let outcome = Outcome::Result {
+        args: Map::new(),
+        result,
+    };
+
+    let rendered = render(&Output::new("ordy check", outcome, Vec::new()));
+
+    assert!(
+        rendered.contains(
+            "
+  shop/vouchers.py imports shop/wallet.py (at import, conftest)  (added by the change)
+  shop/wallet.py:1 imports shop/vouchers.py (at import, import statement)
+"
+        ),
+        "{rendered}"
+    );
+}
+
 /// The fix that the program says of a possible breach of a missing name at an ignored path.
 const FIX: &str = "Commit the file that the name names, which the repository's ignore rules leave out of its history, or import a module that exists.";
 

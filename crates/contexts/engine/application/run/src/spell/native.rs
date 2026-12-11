@@ -76,9 +76,8 @@ fn rule(judgement: &Judgement) -> RuleRecord {
     }
 }
 
-/// Returns a breach of the head in the published language: a span's line
-/// that its hop keeps no line of is the file's first, which no breach of a
-/// default rule is, each hop of the defaults keeping its line.
+/// Returns a breach of the head in the published language, its span with a
+/// line where the hop there keeps one.
 fn finding(finding: &Finding) -> formats::Finding {
     let (file, line) = &finding.span;
     formats::Finding {
@@ -89,7 +88,7 @@ fn finding(finding: &Finding) -> formats::Finding {
         message: finding.message.clone(),
         span: Span {
             file: file.clone(),
-            line: line.map_or(1, u64::from),
+            line: line.map(u64::from),
         },
         chain: finding.chain.iter().map(hop).collect(),
         why: Some(finding.why.clone()),

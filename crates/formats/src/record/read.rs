@@ -112,6 +112,15 @@ fn line(fields: &Map<String, Value>, key: &str, field: &'static str) -> Result<u
         .ok_or(refuse(field, "a whole number from 1"))
 }
 
+/// Returns the whole number at `line` of `fields`, which is 1 or more; none where there is none.
+fn stated_line(
+    fields: &Map<String, Value>,
+    field: &'static str,
+) -> Result<Option<u64>, RecordError> {
+    let stated = fields.contains_key("line");
+    stated.then(|| line(fields, "line", field)).transpose()
+}
+
 /// Returns the objects of the list at `key` of `fields`.
 fn objects<'a>(
     fields: &'a Map<String, Value>,
@@ -167,7 +176,7 @@ fn rule(fields: &Map<String, Value>) -> Result<RuleRecord, RecordError> {
 fn hop(fields: &Map<String, Value>) -> Result<Hop, RecordError> {
     Ok(Hop {
         file: text(fields, "file", "findings.chain.file")?,
-        line: Some(line(fields, "line", "findings.chain.line")?),
+        line: stated_line(fields, "findings.chain.line")?,
         imports: text(fields, "imports", "findings.chain.imports")?,
         edge: member(
             fields,
@@ -232,7 +241,7 @@ fn finding(fields: &Map<String, Value>) -> Result<Finding, RecordError> {
         message: text(fields, "message", "findings.message")?,
         span: Span {
             file: text(span, "file", "findings.span.file")?,
-            line: line(span, "line", "findings.span.line")?,
+            line: stated_line(span, "findings.span.line")?,
         },
         chain: objects(fields, "chain", "findings.chain")?
             .into_iter()

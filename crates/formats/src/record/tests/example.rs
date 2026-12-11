@@ -58,7 +58,7 @@ pub(super) fn example() -> Record {
             message: "billing/ledger can now load billing/client.".to_owned(),
             span: Span {
                 file: "billing/ledger/post.py".to_owned(),
-                line: 3,
+                line: Some(3),
             },
             chain: vec![Hop {
                 file: "billing/ledger/post.py".to_owned(),

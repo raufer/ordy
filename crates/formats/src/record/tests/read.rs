@@ -4,6 +4,7 @@
 use serde_json::{Value, json};
 
 use super::example::{EXAMPLE, example, planted};
+use super::schema::validator;
 use crate::{Record, RecordError, Verdict};
 
 /// What the reader expects of a text.
@@ -87,6 +88,33 @@ fn a_record_whose_optional_fields_are_absent_is_read_with_each_absent() {
     let read = Record::read(&line);
 
     assert_eq!(read, Ok(expected));
+}
+
+/// A hop whose edge keeps no line is read with none, and so is the span of a breach whose hop there keeps none; the record is written back as it was and meets the committed schema.
+///
+/// Scenario: the example record is read with no `line` in its finding's one hop and none in the finding's span, and written back.
+///
+/// Expected behavior:
+/// - the record is the example's with no line in that hop and none in that span;
+/// - written back, it is the record read, and it meets the schema of a record.
+#[test]
+fn a_hop_and_a_span_that_keep_no_line_are_read_with_none_and_written_back() {
+    let line = planted(|value| {
+        for pointer in ["/findings/0/chain/0", "/findings/0/span"] {
+            let object = value.pointer_mut(pointer).unwrap().as_object_mut().unwrap();
+            object.remove("line");
+        }
+    });
+    let mut expected = example();
+    expected.findings[0].chain[0].line = None;
+    expected.findings[0].span.line = None;
+
+    let read = Record::read(&line);
+
+    assert_eq!(read, Ok(expected.clone()));
+    let written = expected.value();
+    assert_eq!(written, serde_json::from_str::<Value>(&line).unwrap());
+    assert!(validator().is_valid(&written));
 }
 
 /// A reader ignores a field that it does not know, in every object of a record.
@@ -227,7 +255,7 @@ fn a_record_of_64_levels_is_read_and_one_of_65_is_refused_for_its_depth() {
 /// Scenario: the members are each field that the page's tables give as always present, at every level, each removed in turn from the example record by its place.
 ///
 /// Expected behavior:
-/// - each of the 23 records is refused for the missing field, named by its path, with what the reader expected there.
+/// - each of the 21 records is refused for the missing field, named by its path, with what the reader expected there.
 #[test]
 fn a_field_that_is_always_present_and_missing_is_refused_by_its_path() {
     let fields = [
@@ -249,21 +277,11 @@ fn a_field_that_is_always_present_and_missing_is_refused_by_its_path() {
             "file",
             field("findings.span.file", TEXT),
         ),
-        (
-            "/findings/0/span",
-            "line",
-            field("findings.span.line", LINE),
-        ),
         ("/findings/0", "chain", field("findings.chain", "a list")),
         (
             "/findings/0/chain/0",
             "file",
             field("findings.chain.file", TEXT),
-        ),
-        (
-            "/findings/0/chain/0",
-            "line",
-            field("findings.chain.line", LINE),
         ),
         (
             "/findings/0/chain/0",
@@ -295,7 +313,7 @@ fn a_field_that_is_always_present_and_missing_is_refused_by_its_path() {
         ),
     ];
 
-    assert_eq!(fields.len(), 23);
+    assert_eq!(fields.len(), 21);
     for (place, key, refused) in fields {
         let line = planted(|value| {
             value

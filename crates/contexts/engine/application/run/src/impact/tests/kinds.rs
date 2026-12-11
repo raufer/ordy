@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A change of each kind: a file edited, added, removed and moved, one at a path through a link, one whose line ends alone differ, and a conftest (2.1 to 2.3, 2.5, 3.3 and 3.4 of `docs/spec/impact.md`).
+//! A change of each kind: a file edited, added, removed and moved, one at a path through a link, one whose line ends alone differ, a conftest, and a helper that pytest's path gives (2.1 to 2.3, 2.5, 3.3 and 3.4 of `docs/spec/impact.md`).
 
-use ports::{MemoryProjects, MemoryRevisions, MemoryTree, Revision, TreePath};
+use ports::{MemoryProjects, MemoryRevisions, MemoryTree, Reading, Revision, StatedRoot, TreePath};
 
 use super::{SHOP, asked, hops, owed, these, with, without};
-use crate::check::tests::{FOLDER, commit, engine_of, tree};
+use crate::check::tests::{FOLDER, commit, engine, engine_of, history, tree};
 use crate::engine::{Asked, Engine};
 
 /// A file that the change edits owes each test that reaches it and no other, and a test that the change edits is owed by itself.
@@ -258,4 +258,47 @@ fn a_test_is_owed_by_a_string_possibly_and_by_a_declaration_certainly() {
     let hop = |file, mechanism| [(file, Some(3), "shop/rates.py", mechanism)];
     assert_eq!(hops(&named), hop("tests/test_named.py", "string"));
     assert_eq!(hops(&stated), hop("tests/test_stated.py", "declared"));
+}
+
+/// A helper under `tests` that pytest loads by its bare name, and by `tests.helpers`, owes each test that loads it either way.
+///
+/// Scenario: the project's root is `src`; `conftest.py` stands in the top, and `tests`, which holds no `__init__.py`, holds `helpers.py`, which `tests/test_bare.py` imports as `helpers` and `tests/test_dotted.py` as `tests.helpers`. The change edits the helper; the chain of each test is asked.
+///
+/// Expected behavior:
+/// - `test_bare.py` is owed one certain hop from the helper, through its own folder, which pytest puts on Python's path;
+/// - `test_dotted.py` one possible hop, through the top, which the conftest's loading puts there;
+/// - each hop is known by a basedir, on the import's line, and the helper does not go untested.
+#[test]
+fn a_helper_under_tests_owes_the_tests_that_load_it_by_its_bare_name_and_by_its_package() {
+    let project = "[project]\n";
+    let base = [
+        ("conftest.py", ""),
+        ("pyproject.toml", project),
+        ("src/shop/__init__.py", ""),
+        ("src/shop/rates.py", "RATE = 1\n"),
+        ("tests/helpers.py", "import shop.rates\nH = 1\n"),
+        ("tests/test_bare.py", "import helpers\n"),
+        ("tests/test_dotted.py", "from tests.helpers import H\n"),
+    ];
+    let edited = with(&base, "tests/helpers.py", "import shop.rates\nH = 2\n");
+    let projects = MemoryProjects::new().with(
+        project.as_bytes(),
+        Reading::Roots(vec![StatedRoot::itself("src")]),
+    );
+    let engine = engine(&edited, history(&base, &edited), projects);
+    let asked = |test| engine.impact(&Asked::at(FOLDER), None, Some(test)).unwrap();
+
+    let (by_name, by_package) = (asked("tests/test_bare.py"), asked("tests/test_dotted.py"));
+
+    assert_eq!(
+        owed(&by_name),
+        these(&[
+            ("tests/test_bare.py", "1 tests/helpers.py"),
+            ("tests/test_dotted.py", "possible 1 tests/helpers.py"),
+        ])
+    );
+    let hop = |file| [(file, Some(1), "tests/helpers.py", "basedir")];
+    assert_eq!(hops(&by_name), hop("tests/test_bare.py"));
+    assert_eq!(hops(&by_package), hop("tests/test_dotted.py"));
+    assert_eq!(by_name.untested.len(), 0);
 }

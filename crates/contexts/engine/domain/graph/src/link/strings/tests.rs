@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a file's strings and declarations load, by hand: a literal, a folded string's known values after each anchor, the start of an open value, a declaration of loads and one of another verb, and the hop word and line of each (2.69 to 2.76 of `docs/spec/graph.md`); `names.rs`, the names that two more anchors give and the files beneath one package of two whose names share a start.
+//! What a file's strings and declarations load, by hand: a literal, a folded string's known values after each anchor, the start of an open value, a declaration of loads and one of another verb, and the hop word and line of each (2.69 to 2.76 of `docs/spec/graph.md`); `basedirs.rs`, what a test's strings and declarations load through pytest's basedirs (2.82); `names.rs`, the names that two more anchors give and the files beneath one package of two whose names share a start.
 
 use std::num::NonZeroU32;
 
@@ -11,6 +11,7 @@ use facts::{
 use crate::{Builder, Certainty, Codebase, DeclaredLoad, Found, Graph, Head, LazyMode, Loads, TOP};
 use crate::{Written, link};
 
+mod basedirs;
 mod names;
 
 /// An edge as these tests read it: the path that it goes to, its label,
@@ -119,8 +120,14 @@ fn built(app: &Facts, says: &[(&str, &Facts)]) -> Builder {
 /// Returns the content of the codebase of `paths` and of `app.py`, as
 /// [`built`] gives that of `FILES`.
 fn built_of(paths: &[&str], app: &Facts, says: &[(&str, &Facts)]) -> Builder {
+    built_under(&[TOP], paths, app, says)
+}
+
+/// Returns the content of the codebase of `paths` and of `app.py` under
+/// the roots `roots`, as [`built_of`] gives it under the top.
+fn built_under(roots: &[&str], paths: &[&str], app: &Facts, says: &[(&str, &Facts)]) -> Builder {
     let empty = nothing();
-    let found = Found::Given(vec![TOP.to_owned()]);
+    let found = Found::Given(roots.iter().map(|root| (*root).to_owned()).collect());
     let facts_of = |path: &str| {
         says.iter()
             .find(|(at, _)| *at == path)

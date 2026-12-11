@@ -133,9 +133,9 @@ impl<'given> Asking<'_, '_, 'given> {
             let Ok(asked) = asked(imported, module) else {
                 return Some(false);
             };
-            let outcomes = self
-                .lookups
-                .imported(self.first, group, &asked.name, asked.from);
+            let outcomes =
+                self.lookups
+                    .imported((self.first, group), None, &asked.name, asked.from);
             let names =
                 |(_, way): &(Option<usize>, &Way)| named(way, &asked, &may_make) == Some(target);
             let naming = outcomes.ways().filter(names).count();
@@ -174,9 +174,9 @@ impl<'given> Asking<'_, '_, 'given> {
                     continue;
                 };
                 let only = self.lookups.orders.only(assumed);
-                let outcomes = self
-                    .lookups
-                    .imported(self.first, only, &asked.name, asked.from);
+                let outcomes =
+                    self.lookups
+                        .imported((self.first, only), None, &asked.name, asked.from);
                 for (_, way) in outcomes.ways() {
                     let names = named(way, &asked, &may_make) == Some(target);
                     for member in self.lookups.orders.members(way.group).iter() {

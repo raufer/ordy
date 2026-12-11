@@ -6,6 +6,7 @@ use std::num::NonZeroU32;
 
 use super::lookup::{Path, Stands};
 use super::order::Group;
+use super::pytest::BASEDIR;
 use super::read::{IMPORT_STATEMENT, PARENT_PACKAGE};
 use super::statement::{Asked, Statement};
 use super::walk::Way;
@@ -268,6 +269,62 @@ pub(super) type Edges = BTreeMap<(usize, Loads, &'static str), Kept>;
 pub(super) type Kept = (Certainty, Option<NonZeroU32>);
 
 impl Folded {
+    /// Makes this what a statement gives through the basedir that decides
+    /// its first part, `roots` being what it gives on the roots alone
+    /// (2.79): each edge by [`BASEDIR`], with its certainty, and no
+    /// external package; the roots' edges beside them, each by its own
+    /// mechanism and possible, since a whole run may have loaded the
+    /// roots' module first; and, where this gives no file for the whole
+    /// name and no other basedir does, whose readings that give one are
+    /// `others`, the missing import that the roots write, as they write
+    /// it, a missing import being named from the roots (2.27), and else
+    /// none: roots that give a file for the whole name write none.
+    pub(super) fn through_a_basedir(&mut self, roots: Self, others: &[Self]) {
+        for edge in &mut self.edges {
+            edge.1 = BASEDIR;
+        }
+        self.external.clear();
+        let fails = !self.missing.is_empty() && others.is_empty();
+        let reached: BTreeSet<usize> = self.edges.iter().map(|edge| edge.0).collect();
+        let beside = roots
+            .edges
+            .into_iter()
+            .filter(|edge| !reached.contains(&edge.0));
+        let beside = beside.map(|(file, label, _)| (file, label, Certainty::Possible));
+        self.edges.extend(beside);
+        if fails {
+            self.missing = roots.missing;
+            self.in_a_module = roots.in_a_module;
+            self.raised = roots.raised;
+            self.on_the_way = roots.on_the_way;
+            self.would_be = roots.would_be;
+        } else {
+            self.missing.clear();
+        }
+    }
+
+    /// Whether this names a file for the whole name that its statement
+    /// asks, with no external package and no missing import: where
+    /// Python's import of it finds every part (2.80).
+    pub(super) fn names_a_file(&self) -> bool {
+        let named = self.edges.iter().any(|edge| edge.1 == IMPORT_STATEMENT);
+        named && self.external.is_empty() && self.missing.is_empty()
+    }
+
+    /// Takes in each edge that `also`, a reading through a basedir that
+    /// does not decide, gives, by [`BASEDIR`] and possible, to a file that
+    /// this reading gives no edge to already (2.80); its external packages
+    /// and missing imports are not taken.
+    pub(super) fn possibly(&mut self, also: Self) {
+        let reached: BTreeSet<usize> = self.edges.iter().map(|edge| edge.0).collect();
+        let possible = also
+            .edges
+            .into_iter()
+            .filter(|edge| !reached.contains(&edge.0));
+        let possible = possible.map(|(file, ..)| (file, BASEDIR, Certainty::Possible));
+        self.edges.extend(possible);
+    }
+
     /// Gives `builder` what `statement`, written in the file `from`, was
     /// folded into beside its edges, each with the line on which the
     /// statement starts (2.30 and 2.31 of `docs/spec/graph.md`), and each

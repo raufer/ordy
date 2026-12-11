@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The folders of a codebase that pytest's loading reads, and what each file loads by them (2.64, 2.65 of `docs/spec/graph.md`).
+//! The folders of a codebase that pytest's loading reads, what each file loads by them, and the basedirs that pytest puts on Python's path (2.64, 2.65 and 2.77 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -59,6 +59,43 @@ impl<'given> Folders<'given> {
     pub(super) fn conftests(&self, path: &str) -> Vec<&'given str> {
         let mine = upward(split(path).0).filter_map(|folder| self.conftests.get(folder).copied());
         mine.filter(|conftest| *conftest != path).collect()
+    }
+
+    /// Returns the folder that pytest's default import mode puts first on
+    /// Python's path before it imports the file at `path` by its path
+    /// (2.77): the first folder, from the file's own upward, that holds no
+    /// `__init__.py` or whose name is no identifier as 1.9 reads one, a
+    /// keyword among them, the top always being one.
+    pub(super) fn basedir(&self, path: &'given str) -> &'given str {
+        let package = |folder: &&str| {
+            let named = facts::identifier(split(folder).1);
+            !folder.is_empty() && named && self.packages.contains_key(folder)
+        };
+        let mut folders = upward(split(path).0);
+        folders.find(|folder| !package(folder)).unwrap_or_default()
+    }
+
+    /// Returns the basedirs of the files at `paths` (2.77): the folder
+    /// that pytest puts on Python's path for each file that it imports by
+    /// its path, a test module, a conftest, and the `__init__.py` of each
+    /// package above a test module, which pytest imports as it sets up
+    /// the tests beneath it.
+    pub(super) fn basedirs(&self, paths: &BTreeSet<&'given str>) -> BTreeSet<&'given str> {
+        let mut imported = BTreeSet::new();
+        for path in paths {
+            let name = split(path).1;
+            if name == kind::CONFTEST_FILE
+                || name.starts_with(kind::PREFIX)
+                || name.ends_with(kind::SUFFIX)
+            {
+                imported.insert(*path);
+                imported.extend(self.packages(path));
+            }
+        }
+        imported
+            .into_iter()
+            .map(|path| self.basedir(path))
+            .collect()
     }
 
     /// Returns the `__init__.py` of each folder whose package pytest

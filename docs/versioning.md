@@ -136,7 +136,7 @@ Only the latest release receives fixes. `SECURITY.md`, at the repository's root,
 
 ordy supports every version of CPython that has not reached its end of life. Building it from source needs the Rust compiler that `rust-version` names in the root `Cargo.toml`, or a later one.
 
-Each release is built for these systems, none older than its floor: Linux on x86-64 and arm64, with glibc 2.17 or later (`manylinux_2_17`) or musl 1.2 or later (`musllinux_1_2`); macOS 11.0 or later on arm64, and 10.12 or later on x86-64; Windows 10 or later, on x64 and arm64. The program's archives for Linux are linked statically against musl, and run on either. Nothing is released yet, so no floor has moved: a floor that rises after the first release is a minor, as the end of support for a version of Python is, and whether these systems are a surface of the table above is settled then.
+Each release is built for these systems, none older than its floor: Linux on x86-64 and arm64, with glibc 2.17 or later (`manylinux_2_17`) or musl 1.2 or later (`musllinux_1_2`); macOS 11.0 or later on arm64, and 10.12 or later on x86-64; Windows 10 or later, on x64 and arm64. The program's archives for Linux are linked statically against musl, and run on either. No floor has moved: a floor that rises is a minor, as the end of support for a version of Python is, and whether these systems are a surface of the table above is settled before the first release that is no alpha.
 
 ## A bad release
 
@@ -244,5 +244,4 @@ Parts of this page describe what the tools do not do yet:
 - the Python package's tests run on one version of CPython, not on each that is supported;
 - the command that prepares a release prepares no beta and no release candidate, and numbers no release from 1.0 on: it refuses a program at 1.0 or later;
 - the workflow publishes an alpha alone: a release that is no alpha, and a beta or a release candidate, is not published yet;
-- no release is marked as yanked: nothing alters a release entry, and the mark will be the one alteration admitted;
-- no release has been made: nothing is published, tagged or yanked, no release entry is gathered, and the repository holds no `CHANGELOG.md`. The changes that wait for the first release are the files themselves.
+- no release is marked as yanked: nothing alters a release entry, and the mark will be the one alteration admitted.

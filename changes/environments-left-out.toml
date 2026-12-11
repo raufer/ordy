@@ -1,5 +1,0 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-kind = "added"
-breaks = false
-surfaces = ["ordy profile", "profile.v0"]
-text = "A folder of the tree that holds a `pyvenv.cfg`, an environment, is not read: `ordy profile` lists it among what the tree holds and the codebase leaves out, and counts none of its files."

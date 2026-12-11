@@ -1,5 +1,0 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-kind = "added"
-breaks = false
-surfaces = ["ordy profile"]
-text = "`ordy profile` reads each project's `pyproject.toml` for the roots that it states, by the keys of its build backend; each stated root is judged alone: one that holds no file of the codebase is dropped and named under `roots.dropped` with the file that states it, whatever the backend, and a project none of whose stated roots holds a file is rooted where it infers; a project whose file is of a form that it does not read, or whose file is invalid, is passed over, rooted where it infers, and named under `roots.passed_over` with why; neither refuses anything; a root that the `packages` of hatchling state as the folder above a package is a root only where that package holds a file of the codebase, and is otherwise dropped, whatever else stands under it; and a link named `setup.py` or `setup.cfg` beside a project's file counts for a project of setuptools alone."

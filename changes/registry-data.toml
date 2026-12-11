@@ -1,5 +1,0 @@
-# SPDX-License-Identifier: MIT OR Apache-2.0
-kind = "added"
-breaks = false
-surfaces = ["registry.v1"]
-text = "The registry is published as data, with its schema: the seven exit classes, the six codes with the exit class that each sets, and the reasons, each with its code and the keys of its details."

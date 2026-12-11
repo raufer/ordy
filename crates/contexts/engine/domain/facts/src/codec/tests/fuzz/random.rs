@@ -6,13 +6,13 @@
 
 use std::num::NonZeroU32;
 
-use super::catching::is_try;
-use super::guarded::is_main_branch;
-use super::silenced::{not_read, silence};
+use super::super::catching::is_try;
+use super::super::guarded::is_main_branch;
+use super::super::silenced::{not_read, silence};
 use crate::{
     Anchor, Autouse, Body, Cap, Catches, Catching, Chain, Change, Clause, ContentId, Defined,
-    Definition, Enclosure, Extent, Extractor, Facts, Fixture, FixtureName, FixtureValue, Folded,
-    Guard, Header, Import, Imported, Literal, Names, Origin, ParseStatus, Place, Pragma, Request,
+    Definition, Enclosure, Extent, Extractor, Facts, Fixture, FixtureName, FixtureValue, Guard,
+    Header, Import, Imported, Literal, Names, Origin, ParseStatus, Place, Pragma, Request,
     Requested, Unparsed, Values, Within,
 };
 
@@ -37,7 +37,7 @@ pub(super) const OFFSETS: [u64; 5] = [0, 1, 127, 128, u64::MAX];
 /// Small bytes, 0 thirteen times in sixteen: drawn from them, the bytes after a
 /// content id often read as facts, a length as 0 and an index as one that
 /// its sum has, even with the six lists of minor 1 and the lists of minor
-/// 2, minor 3 and minor 4 to read past minor 0's.
+/// 2, minor 3, minor 4 and minor 5 to read past minor 0's.
 pub(super) const LOW: [u8; 16] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3];
 
 /// A source of random draws, fixed by its seed.
@@ -66,12 +66,12 @@ impl Random {
     }
 
     /// Returns a text of [`TEXTS`].
-    fn text(&mut self) -> String {
+    pub(super) fn text(&mut self) -> String {
         self.pick(&TEXTS).to_owned()
     }
 
     /// Returns a number of [`NUMBERS`].
-    fn number(&mut self) -> u32 {
+    pub(super) fn number(&mut self) -> u32 {
         self.pick(&NUMBERS)
     }
 
@@ -81,18 +81,18 @@ impl Random {
     }
 
     /// Returns a text, or none, each half the time.
-    fn maybe_text(&mut self) -> Option<String> {
+    pub(super) fn maybe_text(&mut self) -> Option<String> {
         (self.below(2) == 0).then(|| self.text())
     }
 
     /// Returns up to three items that `make` draws.
-    fn some<T>(&mut self, make: impl Fn(&mut Self) -> T) -> Vec<T> {
+    pub(super) fn some<T>(&mut self, make: impl Fn(&mut Self) -> T) -> Vec<T> {
         let count = self.below(4);
         (0..count).map(|_| make(self)).collect()
     }
 
     /// Returns a place.
-    fn place(&mut self) -> Place {
+    pub(super) fn place(&mut self) -> Place {
         Place {
             line: self.counted(),
             column: self.counted(),
@@ -298,35 +298,6 @@ impl Random {
         }
     }
 
-    /// Returns a folded string of any anchor and either kind of value, its
-    /// known strings in order and each once, and an import that it names
-    /// the first: [`Random::shaped`] names one that the facts hold.
-    fn folded(&mut self) -> Folded {
-        let start = match self.below(4) {
-            0 => None,
-            1 => Some(Anchor::Module),
-            2 => Some(Anchor::Package),
-            _ => Some(Anchor::Imported(0)),
-        };
-        let value = if self.below(2) == 0 {
-            let mut strings = self.some(Self::text);
-            strings.sort();
-            strings.dedup();
-            Values::Known(strings)
-        } else {
-            Values::Open {
-                prefix: self.text(),
-                suffix: self.text(),
-            }
-        };
-        Folded {
-            start,
-            value,
-            place: self.place(),
-            within: None,
-        }
-    }
-
     /// Returns a parse status of any of the four kinds.
     fn parse(&mut self) -> ParseStatus {
         match self.below(4) {
@@ -378,7 +349,9 @@ impl Random {
             catching: Vec::new(),
             installs: self.below(2) == 0,
             main_guards: Vec::new(),
+            calls: self.some(Self::call),
         };
+        facts.calls.sort_by_key(|call| call.place);
         let tries = facts.enclosures.iter().zip(0_u32..);
         let caught = tries.filter(|(held, _)| is_try(held)).map(|(_, at)| at);
         let mut catching = Vec::new();
@@ -427,7 +400,25 @@ impl Random {
                 }
             }
         }
+        self.place_calls(&mut facts);
         facts
+    }
+
+    /// Puts each call of `facts` at the top or in an enclosure that they
+    /// hold, and names an import that they hold where it starts with one.
+    fn place_calls(&mut self, facts: &mut Facts) {
+        let held = facts.enclosures.len();
+        let imports = facts.imports.len();
+        for call in &mut facts.calls {
+            call.within = self.stands(held);
+            if let Some(Anchor::Imported(index)) = &mut call.start {
+                if imports == 0 {
+                    call.start = Some(Anchor::Package);
+                } else {
+                    *index = u32::try_from(self.below(imports)).unwrap();
+                }
+            }
+        }
     }
 
     /// Returns the main guards of facts whose enclosures are `enclosures`:
@@ -461,8 +452,10 @@ impl Random {
     /// enclosure past those that the facts hold; and one in eight has its
     /// first folded string, where it has one, start with an import past
     /// those that the facts hold, or, where its known strings are two or
-    /// more, list them in the other order; and one in six of the rest says
-    /// that an enclosure past those held catches. The writer refuses each.
+    /// more, list them in the other order; one in six of the rest says
+    /// that an enclosure past those held catches; and one in five of the
+    /// rest has its first call, where it has one, end on a line before its
+    /// first. The writer refuses each.
     pub(super) fn facts(&mut self) -> Facts {
         let mut facts = self.shaped();
         if not_read(&facts) {
@@ -489,6 +482,11 @@ impl Random {
                 clause: u32::try_from(facts.enclosures.len()).unwrap(),
                 catches: Catches::ImportError,
             });
+        } else if self.below(5) == 0
+            && let Some(call) = facts.calls.first_mut()
+            && let Some(earlier) = NonZeroU32::new(call.place.line.get() - 1)
+        {
+            call.last = earlier;
         }
         facts
     }

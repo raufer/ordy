@@ -10,7 +10,7 @@ use super::key::{self, Found};
 use super::record::Record;
 use crate::build::facts::Read;
 use crate::build::link::IgnoredAt;
-use crate::build::listed::{Listed, Said};
+use crate::build::listed::{Listed, Said, UnresolvedAt};
 use crate::build::read::{AsRead, Stated};
 use crate::build::threads::Threads;
 
@@ -27,6 +27,8 @@ pub(crate) struct Taken {
     pub(crate) unread: (Vec<String>, Vec<String>),
     /// The files that install names.
     pub(crate) installers: Vec<String>,
+    /// Each call whose name its file does not work out.
+    pub(crate) unresolved: Vec<UnresolvedAt>,
     /// Each missing import whose file would stand at an ignored path.
     pub(crate) ignored: Vec<IgnoredAt>,
     /// The content id of each file that linking reads.
@@ -72,6 +74,7 @@ fn taken_fixed(
         projects: record.projects,
         unread: (record.not_admitted, record.capped),
         installers: record.installers,
+        unresolved: record.unresolved,
         ignored: record.ignored,
         contents,
     })
@@ -118,6 +121,7 @@ pub(crate) fn taken<'t, T: Tree + Sync>(
         not_admitted,
         capped,
         installers,
+        unresolved,
         projects,
         ignored,
         snapshot,
@@ -136,6 +140,7 @@ pub(crate) fn taken<'t, T: Tree + Sync>(
             not_admitted: not_admitted.clone(),
             capped: capped.clone(),
             installers: installers.clone(),
+            unresolved: unresolved.clone(),
             projects: projects.clone(),
             ignored: ignored.clone(),
             snapshot: snapshot.as_bytes().to_vec(),
@@ -149,6 +154,7 @@ pub(crate) fn taken<'t, T: Tree + Sync>(
         projects,
         unread: (not_admitted, capped),
         installers,
+        unresolved,
         ignored,
         contents: contents
             .into_iter()
@@ -197,6 +203,7 @@ pub(crate) fn keep<T: Tree>(
         not_admitted: said.not_admitted.clone(),
         capped: said.capped.clone(),
         installers: said.installers.clone(),
+        unresolved: said.unresolved.clone(),
         projects: said.projects.clone(),
         ignored: ignored.to_vec(),
         snapshot: snapshot.as_bytes().to_vec(),

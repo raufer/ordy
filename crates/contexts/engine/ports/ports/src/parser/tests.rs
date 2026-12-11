@@ -40,6 +40,7 @@ fn saying(extractor: u32, parse: ParseStatus) -> Facts {
         catching: Vec::new(),
         installs: false,
         main_guards: Vec::new(),
+        calls: Vec::new(),
     }
 }
 

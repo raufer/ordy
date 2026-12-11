@@ -8,7 +8,7 @@ use facts::{ContentId, Facts, ParseStatus};
 use ports::{Cache, NotATree, Parser, Projects, ReadThrough, Reading, Tree, TreeError, TreePath};
 
 use super::facts::{Hashed, Read, ahead};
-use super::listed::{Listed, Said, Wanted, beside};
+use super::listed::{Listed, Said, UnresolvedAt, Wanted, beside};
 use super::threads::Threads;
 use crate::profile::LeftOut;
 
@@ -91,6 +91,22 @@ impl AsRead {
             .collect()
     }
 
+    /// Returns each call that loads a module whose name its file does not work out (2.86 of `docs/spec/graph.md`), in the order of the paths, then of the lines.
+    pub(crate) fn unresolved(&self) -> Vec<UnresolvedAt> {
+        self.files
+            .iter()
+            .flat_map(|(path, facts)| {
+                graph::unresolved(facts)
+                    .into_iter()
+                    .map(|call| UnresolvedAt {
+                        file: path.clone(),
+                        called: call.called,
+                        line: call.line,
+                    })
+            })
+            .collect()
+    }
+
     /// Returns what the codebase as read says beside its files' facts.
     pub(crate) fn said(&self) -> Said {
         Said {
@@ -102,6 +118,7 @@ impl AsRead {
             not_admitted: self.not_admitted(),
             capped: self.capped(),
             installers: self.installers(),
+            unresolved: self.unresolved(),
             contents: self
                 .contents
                 .iter()

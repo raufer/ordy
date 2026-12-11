@@ -296,7 +296,7 @@ where
                 let said = listed.said(
                     taken.projects,
                     taken.unread,
-                    taken.installers,
+                    (taken.installers, taken.unresolved),
                     taken.contents,
                 );
                 let files: Vec<&str> = said

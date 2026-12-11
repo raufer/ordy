@@ -235,15 +235,16 @@ impl<'t> Listed<'t> {
             .collect()
     }
 
-    /// Returns what the codebase listed says, with `projects`, what each project's file states, the files that `unread` names, those not admitted and those capped, `installers`, the files that install names, and `contents`, the content id of each file that linking reads.
+    /// Returns what the codebase listed says, with `projects`, what each project's file states, the files that `unread` names, those not admitted and those capped, what `loading` names, the files that install names and the calls whose names their files do not work out, and `contents`, the content id of each file that linking reads.
     pub(crate) fn said(
         &self,
         projects: Vec<Stated>,
         unread: (Vec<String>, Vec<String>),
-        installers: Vec<String>,
+        loading: (Vec<String>, Vec<UnresolvedAt>),
         contents: BTreeMap<TreePath, [u8; 32]>,
     ) -> Said {
         let (not_admitted, capped) = unread;
+        let (installers, unresolved) = loading;
         Said {
             bytes_of: self.bytes_of(),
             left_out: self.left_out.clone(),
@@ -253,9 +254,21 @@ impl<'t> Listed<'t> {
             not_admitted,
             capped,
             installers,
+            unresolved,
             contents,
         }
     }
+}
+
+/// Holds one call that loads a module whose name its file does not work out (2.86 of `docs/spec/graph.md`): the file's path, what is called, as written, and the line that the call starts on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct UnresolvedAt {
+    /// The path of the file that writes the call.
+    pub(crate) file: String,
+    /// What is called, as written.
+    pub(crate) called: String,
+    /// The line that the call starts on.
+    pub(crate) line: std::num::NonZeroU32,
 }
 
 /// Holds what a codebase as read says beside its files' facts: what a profile reads of it with its graph, and what a kept graph keeps of it.
@@ -277,6 +290,8 @@ pub(crate) struct Said {
     pub(crate) capped: Vec<String>,
     /// The paths of the files that install names (2.62 of `docs/spec/graph.md`), in the order of the paths.
     pub(crate) installers: Vec<String>,
+    /// Each call that loads a module whose name its file does not work out (2.86 of `docs/spec/graph.md`), in the order of the paths, then of the lines.
+    pub(crate) unresolved: Vec<UnresolvedAt>,
     /// The content id of the bytes of each file that linking reads, by the path at which the tree lists it.
     pub(crate) contents: BTreeMap<TreePath, [u8; 32]>,
 }

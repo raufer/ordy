@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The dotted names that a file asks for by its strings and its declarations, read from its facts and its module name alone (2.69 to 2.75 of `docs/spec/graph.md`).
+//! The dotted names that a file asks for by its strings, its calls that name modules and its declarations, read from its facts and its module name alone (2.69 to 2.75 and 2.83 to 2.86 of `docs/spec/graph.md`).
 
 use std::num::NonZeroU32;
 
-use facts::{Anchor, Facts, Imported, Values};
+use facts::{Anchor, Call, Callee, Facts, Imported, Values};
 
 use super::super::hop::{MainGuard, standing};
 use super::super::names::{Named, writable};
@@ -12,13 +12,13 @@ use crate::edge::Loads;
 use crate::name::first_part;
 
 /// The word of ordy's own declarations: `ordy` of `# ordy: loads(a.b)`.
-const TOOL: &str = "ordy";
+pub(super) const TOOL: &str = "ordy";
 
 /// The verb of a declaration of loads.
-const LOADS: &str = "loads";
+pub(super) const LOADS: &str = "loads";
 
 /// How a file asks for a dotted name.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum By {
     /// A string literal, or a known value of a folded string (2.70).
     String,
@@ -27,6 +27,9 @@ pub(super) enum By {
     Open,
     /// A declaration of loads, which lists the name (2.73).
     Declared,
+    /// The start of the names that a call listing modules gives: the
+    /// package, and every file under it (2.84).
+    Discovery,
 }
 
 /// One dotted name that a file asks for: how, at which hop word, and on
@@ -87,10 +90,60 @@ fn anchored(anchor: Anchor, facts: &Facts, named: Option<&Named<'_>>) -> Option<
     }
 }
 
+/// Returns the names that `call` asks for, its value read after `start`,
+/// the name that its anchor gives, or the empty text (2.83 to 2.85): a
+/// call that lists modules asks for the package that each name that it
+/// gives starts with, the part of its start before the last dot, and every
+/// file under it; one that imports a module asks for each known name, the
+/// module of `patch`'s target, its target but for its last part, and of
+/// `resolve_name`'s the part before a `:`, and for an open value the
+/// package that its start names, as an open folded string does.
+fn called(call: &Call, start: &str) -> Vec<(String, By)> {
+    let lists = matches!(call.callee, Callee::WalkPackages | Callee::IterModules);
+    let package = |name: &str| name.rsplit_once('.').map(|(parts, _)| parts.to_owned());
+    let module = |name: String| -> Option<String> {
+        match call.callee {
+            Callee::Patch => package(&name),
+            Callee::ResolveName => Some(
+                name.split_once(':')
+                    .map_or(name.clone(), |(module, _)| module.to_owned()),
+            ),
+            Callee::WalkPackages
+            | Callee::IterModules
+            | Callee::ImportModule
+            | Callee::Import
+            | Callee::ImportOrSkip
+            | Callee::FindSpec
+            | Callee::Program
+            | Callee::Pytest => Some(name),
+        }
+    };
+    match &call.value {
+        Values::Known(strings) if lists => strings
+            .iter()
+            .filter_map(|string| package(&format!("{start}{string}")))
+            .map(|name| (name, By::Discovery))
+            .collect(),
+        Values::Known(strings) => strings
+            .iter()
+            .filter_map(|string| module(format!("{start}{string}")))
+            .map(|name| (name, By::String))
+            .collect(),
+        Values::Open { prefix, .. } => {
+            let by = if lists { By::Discovery } else { By::Open };
+            package(&format!("{start}{prefix}"))
+                .map(|name| (name, by))
+                .into_iter()
+                .collect()
+        }
+    }
+}
+
 /// Returns what the file of `facts`, whose module name is `named`, asks
 /// for: each string literal; each known value of a folded string, after
 /// the name that its anchor gives; for a folded string whose value is
 /// open, the parts of its start, anchor and prefix, before the last dot;
+/// what each call that names modules asks for (`called`);
 /// each at the hop word of where it stands, read as a statement's is,
 /// with no lazy import (2.6), and on its line; and each name that a
 /// declaration of loads lists, at import and on the line of its `#`.
@@ -142,6 +195,23 @@ pub(super) fn asks(facts: &Facts, named: Option<&Named<'_>>) -> Asks {
                 }
             }
         }
+    }
+    for call in &facts.calls {
+        let start = match call.start {
+            None => Some(String::new()),
+            Some(anchor) => anchored(anchor, facts, named),
+        };
+        let Some(start) = start else {
+            continue;
+        };
+        let (loads, line) = (loads(call.within), Some(call.place.line));
+        asks.names
+            .extend(called(call, &start).into_iter().map(|(name, by)| Ask {
+                name,
+                by,
+                loads,
+                line,
+            }));
     }
     for pragma in facts.pragmas.iter().filter(|pragma| pragma.tool == TOOL) {
         let line = Some(pragma.place.line);

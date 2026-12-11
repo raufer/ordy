@@ -8,10 +8,16 @@
 //! facts, is red; damaged bytes are sealed again in half the cases, so
 //! that the reader's checks after the seal are reached.
 
+mod astray;
+mod census;
+mod folded;
+mod random;
+
 use super::super::seal::seal;
-use super::census::{census, says_what_cannot_be};
-use super::random::{LOW, Random};
 use crate::{DecodeError, EncodeError, Facts};
+use astray::says_what_cannot_be;
+use census::census;
+use random::{LOW, Random};
 
 /// How many facts the round trip draws.
 const FACTS: u64 = 2_000;
@@ -32,9 +38,12 @@ const CUT: u64 = 50;
 /// nothing and saying something, an enclosure at the top and inside
 /// another, an index past the enclosures, an anchor past the imports, known
 /// strings out of order, a clause said to catch that is no `try` clause
-/// held, and each number of [`super::random::NUMBERS`] and
-/// [`super::random::OFFSETS`], in the order of their bytes.
-const DRAWN: [&str; 136] = [
+/// held, and each number of [`random::NUMBERS`] and
+/// [`random::OFFSETS`], in the order of their bytes.
+const DRAWN: [&str; 150] = [
+    "a call that ends before it starts",
+    "a call that names nothing",
+    "a call that names what it calls",
     "a character of width 1",
     "a character of width 2",
     "a character of width 3",
@@ -67,6 +76,16 @@ const DRAWN: [&str; 136] = [
     "body Class",
     "body Function",
     "body Method",
+    "callee FindSpec",
+    "callee Import",
+    "callee ImportModule",
+    "callee ImportOrSkip",
+    "callee IterModules",
+    "callee Patch",
+    "callee Program",
+    "callee Pytest",
+    "callee ResolveName",
+    "callee WalkPackages",
     "cap Depth",
     "change Deletes",
     "change Extends",
@@ -133,6 +152,7 @@ const DRAWN: [&str; 136] = [
     "requested Value Computed",
     "requested Value Named",
     "some arguments of a pragma",
+    "some calls",
     "some caps",
     "some chains",
     "some clauses that catch",
@@ -200,9 +220,9 @@ fn resealed(bytes: &mut [u8]) {
 
 /// Returns a byte string of up to 127 bytes, of one of three kinds, each a
 /// third of the draws: bytes of any value; such bytes opened with major 2
-/// and a minor of 0, 1, 2, 3 or 4 and sealed, so that they reach the facts;
-/// and bytes opened with major 2 and minor 5, a later minor whose bytes past
-/// those of minor 4 are read past, and sealed so, whose extractor and
+/// and a minor of 0 to 5 and sealed, so that they reach the facts; and
+/// bytes opened with major 2 and minor 6, a later minor whose bytes past
+/// those of minor 5 are read past, and sealed so, whose extractor and
 /// whose every byte after the content id, from offset 43 on, are of
 /// [`LOW`], so that many read as facts.
 fn byte_string(random: &mut Random) -> Vec<u8> {
@@ -220,9 +240,9 @@ fn byte_string(random: &mut Random) -> Vec<u8> {
     if kind > 0 && bytes.len() >= 2 {
         bytes[0] = 2;
         bytes[1] = if kind == 1 {
-            u8::try_from(random.below(5)).unwrap()
+            u8::try_from(random.below(6)).unwrap()
         } else {
-            5
+            6
         };
         resealed(&mut bytes);
     }
@@ -231,12 +251,12 @@ fn byte_string(random: &mut Random) -> Vec<u8> {
 
 /// Facts are pure: every drawn facts that the writer accepts reads back as written, and the writer refuses the rest.
 ///
-/// Scenario: 2,000 facts are drawn from seeds 0 to 1,999, each holding up to three of every list, of every alternative of every sum, with texts of each UTF-8 width and numbers at each end of a varint's widths; of the facts of a file whose text was not read, half hold nothing but their header and half whatever was drawn; one in eight of the others names an enclosure past those that it holds, some of the rest a folded string that starts with an import past those held or lists its known strings in the other order, and some of the rest say that an enclosure past those held catches. Each is encoded twice, and what is written is read back.
+/// Scenario: 2,000 facts are drawn from seeds 0 to 1,999, each holding up to three of every list, of every alternative of every sum, with texts of each UTF-8 width and numbers at each end of a varint's widths; of the facts of a file whose text was not read, half hold nothing but their header and half whatever was drawn; one in eight of the others names an enclosure past those that it holds, some of the rest a folded string that starts with an import past those held or lists its known strings in the other order, some of the rest say that an enclosure past those held catches, and some of the rest have a call that ends before it starts. Each is encoded twice, and what is written is read back.
 ///
 /// Expected behavior:
-/// - the census of what was drawn is exactly `DRAWN`: every alternative of every sum, each list holding an item, a lazy import, a name used while loading, each width of UTF-8, each number, a wide column, a file whose text was not read both saying nothing and saying something, an index past the enclosures, an anchor past the imports, known strings out of order and a clause said to catch that is no try clause held;
+/// - the census of what was drawn is exactly `DRAWN`: every alternative of every sum, each list holding an item, a lazy import, a name used while loading, each width of UTF-8, each number, a wide column, a file whose text was not read both saying nothing and saying something, an index past the enclosures, an anchor past the imports, known strings out of order, a clause said to catch that is no try clause held and a call that ends before it starts;
 /// - each facts' two encodings are one, written or refused;
-/// - each facts of a file whose text was not read that say something, each that name an enclosure that they do not hold, each whose folded string names an import that they do not hold or lists its known strings out of order, and each that say a clause catches that is no `try` clause that they hold, are refused by the writer as `Incoherent`;
+/// - each facts of a file whose text was not read that say something, each that name an enclosure that they do not hold, each whose folded string names an import that they do not hold or lists its known strings out of order, each that say a clause catches that is no `try` clause that they hold, and each whose call ends before it starts, are refused by the writer as `Incoherent`;
 /// - every other facts is written, and its encoding reads back as the facts that wrote it.
 #[test]
 fn facts_are_pure_every_drawn_facts_that_the_writer_accepts_reads_back_as_written() {
@@ -285,7 +305,7 @@ fn facts_are_pure_facts_cut_short_are_refused() {
 
 /// Facts are pure: no bytes make the reader panic, and what it reads reads back the same.
 ///
-/// Scenario: the reader is given 20,000 byte strings of up to 127 bytes drawn from a seed, where the smallest facts are 50 bytes, of three kinds, each a third of them: bytes of any value; such bytes opened with major 2 and a minor of 0, 1, 2 or 3 and sealed, so that they reach the facts; and bytes opened with major 2 and the later minor 4 and sealed so, whose bytes after the content id are small, so that many read as facts.
+/// Scenario: the reader is given 20,000 byte strings of up to 127 bytes drawn from a seed, where the smallest facts are 50 bytes, of three kinds, each a third of them: bytes of any value; such bytes opened with major 2 and a minor of 0 to 5 and sealed, so that they reach the facts; and bytes opened with major 2 and the later minor 6 and sealed so, whose bytes after the content id are small, so that many read as facts.
 ///
 /// Expected behavior:
 /// - the reader returns for every input, and every facts that it reads is read back the same once encoded again;

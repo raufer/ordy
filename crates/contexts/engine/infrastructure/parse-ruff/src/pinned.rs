@@ -35,7 +35,7 @@ use facts::seal;
 use crate::extract::{EXTRACTOR, PINNED, extract};
 
 /// The cases: each a text written to give a part of the facts.
-const CASES: [&str; 26] = [
+const CASES: [&str; 27] = [
     "import os.path\nimport a.b as c\nfrom x import y\nfrom x import y as z\nfrom . import w\nfrom ..p import *\nlazy import heavy\nos.path.join(p)\nc.d.e\n",
     "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import typed\n",
     "try:\n    import t1\nexcept (ImportError, errors.Bad):\n    import t2\nelse:\n    import t3\nfinally:\n    import t4\n",
@@ -62,6 +62,7 @@ const CASES: [&str; 26] = [
     "def make(kind, mode=\"r\"):\n    if kind:\n        route = \"app.{}\".format(kind)\n    path = \".\".join((\"app\", mode))\n    return \"{}.{}\".format(path, kind or \"x\")\n",
     "import tool\nif __name__ == \"__main__\":\n    import run\nelif '__main__' == __name__:\n    import other\nif '__main__' == __name__:\n    from . import cli\nelse:\n    import kept\nglobals()[\"__name__\"] = \"__main__\"\nif __name__ == \"__main__\":\n    import loaded\n",
     "X = \"outer.a\"\ndef f():\n    X = \"inner.b\"\n    return f\"{X}.c\"\nclass C:\n    Y = \"c.y\"\n    Z = f\"{Y}.z\" + \"\" + f\"{X}.d\"\n",
+    "import importlib, pkgutil, pkg\nfrom unittest import mock\npkgutil.walk_packages(pkg.__path__, pkg.__name__ + \".\")\npkgutil.iter_modules(pkg.__path__)\ndef load(kind):\n    importlib.import_module(f\"pkg.{kind}\")\n    __import__(kind, fromlist=[\"x\"])\n    return importlib.util.find_spec(\"helpers\")\n@mock.patch(\"pkg.a.b\")\ndef test(m):\n    pass\n",
 ];
 
 /// The seed of the drawn texts, and how many it draws.
@@ -187,7 +188,7 @@ fn digest(written: &[String]) -> String {
 
 /// What each list of the facts and each alternative of their sums is
 /// written as, one of which some input's facts must hold.
-const CENSUS: [&str; 62] = [
+const CENSUS: [&str; 70] = [
     "parse: Valid",
     "parse: NotUtf8",
     "parse: Invalid(",
@@ -250,6 +251,14 @@ const CENSUS: [&str; 62] = [
     "catching: [Catching { clause: 0, catches: ImportError",
     "installs: true",
     "main_guards: [",
+    "calls: [Call",
+    "callee: WalkPackages",
+    "callee: IterModules",
+    "callee: ImportModule",
+    "callee: Import,",
+    "callee: FindSpec",
+    "callee: Patch",
+    "called: Some(",
 ];
 
 /// What each guard of a body is written as, one of which some input's

@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The facts as each minor writes them: minor 0's fields, then the lists
 //! that minor 1 appends after them, then the list that minor 2 appends, then
-//! the list that minor 3 appends, then the list that minor 4 appends, so
-//! that the reader reads the bytes of each minor.
+//! the list that minor 3 appends, then the list that minor 4 appends, then
+//! the list that minor 5 appends, so that the reader reads the bytes of each
+//! minor.
 
 use serde::Deserialize;
 
 use crate::file::{
-    Catching, Chain, Definition, Enclosure, Facts, Fixture, Folded, Header, Import, Literal, Names,
-    Pragma, Request,
+    Call, Catching, Chain, Definition, Enclosure, Facts, Fixture, Folded, Header, Import, Literal,
+    Names, Pragma, Request,
 };
 
 /// Holds what minor 0 writes: the facts' fields up to `all`, in the order of
@@ -73,12 +74,19 @@ pub(super) struct Minor4 {
     main_guards: Vec<u32>,
 }
 
-/// Returns the facts that minor 0's fields and the lists of minors 1 to 4
+/// Holds what minor 5 appends after minor 4's list, in the order of
+/// [`Facts`]: empty in the bytes of an earlier minor, which do not write it.
+#[derive(Default, Deserialize)]
+pub(super) struct Minor5 {
+    /// The calls that import, list or run modules by their names.
+    calls: Vec<Call>,
+}
+
+/// Returns the facts that minor 0's fields and the lists of minors 1 to 5
 /// hold together.
 pub(super) fn joined(
     (minor0, minor1, minor2): (Minor0, Minor1, Minor2),
-    minor3: Minor3,
-    minor4: Minor4,
+    (minor3, minor4, minor5): (Minor3, Minor4, Minor5),
 ) -> Facts {
     Facts {
         header: minor0.header,
@@ -97,5 +105,6 @@ pub(super) fn joined(
         catching: minor3.catching,
         installs: minor3.installs,
         main_guards: minor4.main_guards,
+        calls: minor5.calls,
     }
 }

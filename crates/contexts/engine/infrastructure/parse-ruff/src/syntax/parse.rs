@@ -87,6 +87,31 @@ impl Tree {
         })
     }
 
+    /// Returns whether `text`, the text parsed, names a function that
+    /// imports, lists or runs modules by their names (`folded/called.rs`):
+    /// a name token that is one of theirs. A text that names none calls
+    /// none, and folds no argument of one.
+    pub(crate) fn names_a_loader(&self, text: &str) -> bool {
+        let tokens: &[Token] = self.0.tokens();
+        tokens.iter().any(|token| {
+            let (kind, range) = token.as_tuple();
+            kind == TokenKind::Identifier
+                && matches!(
+                    text.get(range.start().to_usize()..range.end().to_usize()),
+                    Some(
+                        "walk_packages"
+                            | "iter_modules"
+                            | "resolve_name"
+                            | "import_module"
+                            | "__import__"
+                            | "importorskip"
+                            | "find_spec"
+                            | "patch"
+                    )
+                )
+        })
+    }
+
     /// Returns the parse status: valid, or refused at each place that the
     /// parser names, in the order of their lines and, on one line, in the
     /// parser's own order. A place that the grammar of an earlier version

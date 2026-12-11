@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Every alternative of every sum, by the index that minor 0 writes for it,
-//! and of every sum that minor 1 or minor 2 brings, by the index that it
-//! writes.
+//! and of every sum that minor 1, minor 2 or minor 5 brings, by the index
+//! that it writes.
 //! Each index is given by a `match` that names every alternative, so that an
 //! alternative added anywhere, at the end too, stops this file from
 //! building: an alternative added is a new major, and `VERSION` changes in
@@ -12,8 +12,8 @@ use std::num::NonZeroU32;
 use serde::Serialize;
 
 use crate::{
-    Anchor, Autouse, Body, Cap, Change, Clause, Defined, Extent, FixtureName, FixtureValue, Guard,
-    Imported, Origin, ParseStatus, Requested, VERSION, Values, Within,
+    Anchor, Autouse, Body, Callee, Cap, Change, Clause, Defined, Extent, FixtureName, FixtureValue,
+    Guard, Imported, Origin, ParseStatus, Requested, VERSION, Values, Within,
 };
 
 /// Returns the first byte that the codec writes for `value`: the index of its alternative.
@@ -368,7 +368,7 @@ const fn anchor(anchor: Anchor) -> u8 {
 /// Scenario: every alternative of `Values` and `Anchor` is encoded alone, and its first byte is read beside the index that this file's matches give it.
 ///
 /// Expected behavior:
-/// - the version that writes them is 2.4;
+/// - the version that writes them is 2.5;
 /// - `Values` writes 0 and 1, and `Anchor` 0 to 2, each its match's index.
 #[test]
 fn every_alternative_of_minor_2_s_sums_is_written_as_its_index() {
@@ -385,9 +385,56 @@ fn every_alternative_of_minor_2_s_sums_is_written_as_its_index() {
     seen.extend(valueses.iter().map(|value| (written(value), values(value))));
     seen.extend(anchors.map(|value| (written(&value), anchor(value))));
 
-    assert_eq!((VERSION.major, VERSION.minor), (2, 4));
+    assert_eq!((VERSION.major, VERSION.minor), (2, 5));
     let indices: Vec<u8> = seen.iter().map(|(_, index)| *index).collect();
     assert_eq!(indices, [0, 1, 0, 1, 2]);
+    for (wrote, index) in &seen {
+        assert_eq!(wrote, index);
+    }
+}
+
+/// Returns the index of `callee`.
+const fn callee(callee: Callee) -> u8 {
+    match callee {
+        Callee::WalkPackages => 0,
+        Callee::IterModules => 1,
+        Callee::ImportModule => 2,
+        Callee::Import => 3,
+        Callee::ImportOrSkip => 4,
+        Callee::FindSpec => 5,
+        Callee::ResolveName => 6,
+        Callee::Patch => 7,
+        Callee::Program => 8,
+        Callee::Pytest => 9,
+    }
+}
+
+/// Every alternative of the sum that minor 5 brings is written as its index, in the order that its type declares.
+///
+/// Scenario: every alternative of `Callee` is encoded alone, and its first byte is read beside the index that this file's match gives it.
+///
+/// Expected behavior:
+/// - the version that writes them is 2.5;
+/// - `Callee` writes 0 to 9, each its match's index.
+#[test]
+fn every_alternative_of_minor_5_s_sum_is_written_as_its_index() {
+    let callees = [
+        Callee::WalkPackages,
+        Callee::IterModules,
+        Callee::ImportModule,
+        Callee::Import,
+        Callee::ImportOrSkip,
+        Callee::FindSpec,
+        Callee::ResolveName,
+        Callee::Patch,
+        Callee::Program,
+        Callee::Pytest,
+    ];
+
+    let seen = callees.map(|value| (written(&value), callee(value)));
+
+    assert_eq!((VERSION.major, VERSION.minor), (2, 5));
+    assert_eq!(seen.map(|(_, index)| index), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     for (wrote, index) in &seen {
         assert_eq!(wrote, index);
     }

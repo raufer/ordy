@@ -51,4 +51,4 @@ pub use pytest::{BASEDIR, CONFTEST};
 pub use read::{
     IMPORT_STATEMENT, LINKER, LINKER_READS, PARENT_PACKAGE, Twice, link, link_ignoring,
 };
-pub use strings::{DECLARED, STRING};
+pub use strings::{DECLARED, DISCOVERY, STRING, Unresolved, unresolved};

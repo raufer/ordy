@@ -67,6 +67,9 @@ pub(crate) struct Read {
     /// Each main guard kept as an enclosure, in the order of their indices
     /// (`within.rs`).
     pub(crate) main_guards: Vec<u32>,
+    /// Each call that imports, lists or runs modules by their names, at
+    /// each place, in the order of where they start (`strings.rs`).
+    pub(crate) calls: Vec<facts::Call>,
 }
 
 /// The reading of one module: where it stands, and what it has found.
@@ -192,6 +195,7 @@ pub(crate) fn read<'a>(
         walk.left_out(offset);
     }
     walk.anchor_imports();
+    walk.anchor_calls();
     walk.found.catching = walk.catching(statements);
     walk.found
 }

@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+kind = "added"
+breaks = false
+surfaces = ["ordy check", "ordy profile", "ordy impact", "ordy why", "ordy reach", "ordy dependents"]
+text = "The calls that import or list modules by their names are read: `pkgutil.walk_packages` and `iter_modules` give an edge by `discovery` to every file under the package that their names start with, and `importlib.import_module`, `__import__`, `pytest.importorskip`, `importlib.util.find_spec`, `pkgutil.resolve_name` and `mock.patch` an edge by `string` to the module that they name, a name of one part among them. A call whose name is not worked out, and which no `# ordy: loads(...)` on its lines declares, makes its file one that may load any file: `ordy impact` owes each test that reaches it on every change and names the call."

@@ -17,6 +17,7 @@ use ruff_python_ast::{
     StmtClassDef, StmtFunctionDef, StmtImportFrom, StmtTry, StmtWith, TypeParam, TypeParams,
 };
 
+use super::called::Given;
 use super::expressions::Step;
 use super::scopes::{Declared, How, Kind, Name, Private, Scope, Scopes, Unseen};
 use super::unseen::Writes;
@@ -25,6 +26,11 @@ use crate::walk::written_as;
 /// A computed string to fold: where it starts, the expression, and the
 /// scope that it is read in.
 pub(super) type Candidate<'a> = (u32, &'a Expr, usize);
+
+/// The argument of a call that names its modules, to fold: where the call
+/// starts, the argument as the call is given it, and the scope that it is
+/// read in.
+pub(super) type Argument<'a> = (u32, Given<'a>, usize);
 
 /// How a scope declares a name that it does not bind itself.
 #[derive(Clone, Copy)]
@@ -43,6 +49,8 @@ pub(super) struct Gather<'a> {
     pub(super) bindings: Vec<(usize, Name<'a>, How<'a>)>,
     /// The computed strings to fold, in the order met.
     pub(super) candidates: Vec<Candidate<'a>>,
+    /// The arguments of calls that name modules, in the order met.
+    pub(super) arguments: Vec<Argument<'a>>,
     /// What lets the file bind names where the text does not say.
     pub(super) writes: Writes<'a>,
     /// The steps that wait, of the expressions being gone through.
@@ -56,6 +64,7 @@ impl<'a> Gather<'a> {
             scopes: vec![Scope::new(Kind::Module, None, Private::Kept)],
             bindings: Vec::new(),
             candidates: Vec::new(),
+            arguments: Vec::new(),
             writes: Writes::default(),
             steps: Vec::new(),
         };

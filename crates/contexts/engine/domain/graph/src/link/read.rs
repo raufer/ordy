@@ -33,7 +33,7 @@ mod missing;
 /// keeps under it is never read for what another linking gives. The pin
 /// of `tests/it/link/pinned.rs` fails where what they give over its inputs
 /// moves and this number does not.
-pub const LINKER: u32 = 8;
+pub const LINKER: u32 = 9;
 
 /// What linking reads that no codebase gives, each list whole and in its
 /// order, so that the pin beside [`LINKER`] holds them: the names of the
@@ -140,6 +140,7 @@ fn same(first: &Written<'_>, second: &Written<'_>) -> bool {
 ///     catching: Vec::new(),
 ///     installs: false,
 ///     main_guards: Vec::new(),
+///     calls: Vec::new(),
 /// };
 /// let import = Import {
 ///     imported: Imported::Module { module: "billing.ledger".to_owned(), alias: None },

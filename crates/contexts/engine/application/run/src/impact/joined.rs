@@ -17,8 +17,9 @@ use super::asked;
 /// that the change touches against it.
 pub(crate) type Against<'base, 'head> = (Alignment<'base, 'head>, BTreeSet<String>);
 
-/// Returns why a test is owed, in the engine's own words.
-fn owing(reason: &Reason) -> Owing {
+/// Returns why a test is owed, in the engine's own words, where `said`
+/// names the calls whose names their files do not work out.
+fn owing(reason: &Reason, said: &Said) -> Owing {
     match reason {
         Reason::Changed => Owing::Changed,
         Reason::Reached {
@@ -30,7 +31,18 @@ fn owing(reason: &Reason) -> Owing {
             end: match start {
                 Start::Touched(path) => End::Touched(path.clone()),
                 Start::Differing(path) => End::Moved(path.clone()),
-                Start::LoadsAny(path) => End::LoadsAny(path.clone()),
+                Start::LoadsAny(path) => said
+                    .unresolved
+                    .iter()
+                    .find(|each| &each.file == path)
+                    .map_or_else(
+                        || End::LoadsAny(path.clone()),
+                        |each| End::Unresolved {
+                            path: path.clone(),
+                            called: each.called.clone(),
+                            line: each.line,
+                        },
+                    ),
             },
             hops: *hops,
         },
@@ -56,7 +68,10 @@ fn grounds(unread: &BTreeSet<&str>, bases: &[Against<'_, '_>]) -> Vec<Ground> {
 
 /// Returns the tests that the change of `head` against each of `bases` can
 /// reach, with what `said` says of the head's codebase: each file of it not
-/// read whole that the change leaves alone is one that may load any file.
+/// read whole that the change leaves alone is one that may load any file,
+/// and so is each file with a call that loads a module whose name it does
+/// not work out (2.86 of `docs/spec/graph.md`), which no change of it owes
+/// every test for.
 /// `resolved` holds the commits, `working` whether the head is the working
 /// tree, and `test` the test asked about, where one is.
 ///
@@ -76,11 +91,16 @@ pub(crate) fn impacted(
         .chain(&said.capped)
         .map(String::as_str)
         .collect();
+    let loads_any: BTreeSet<&str> = unread
+        .iter()
+        .copied()
+        .chain(said.unresolved.iter().map(|each| each.file.as_str()))
+        .collect();
     let changes: Vec<Change<'_, '_, '_>> = bases
         .iter()
         .map(|(aligned, touched)| {
             let touched = touched.iter().map(String::as_str);
-            Change::new(aligned, touched, unread.iter().copied())
+            Change::new(aligned, touched, loads_any.iter().copied())
         })
         .collect();
     let selection = select(head, &changes);
@@ -107,7 +127,7 @@ pub(crate) fn impacted(
         tests: tests
             .into_iter()
             .map(|test| Owed {
-                why: owing(&test.reason),
+                why: owing(&test.reason, said),
                 path: test.path,
             })
             .collect(),

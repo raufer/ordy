@@ -17,6 +17,7 @@ use ruff_python_ast::{
     InterpolatedStringElement, InterpolatedStringElements, Operator, Pattern,
 };
 
+use super::called::{callee, given};
 use super::candidate::{computed, head, start};
 use super::gather::Gather;
 use super::kept::begins;
@@ -224,6 +225,13 @@ impl<'a> Gather<'a> {
     /// call of `exec` or `eval` given a namespace of its own binds none of
     /// the module's names; any other reads the name, which may.
     fn call(&mut self, call: &'a ExprCall, scope: usize, through: At) {
+        if let Some((callee, _)) = callee(call) {
+            let argument = given(call, callee);
+            if argument.expression().is_some() {
+                self.arguments
+                    .push((call.range_start.to_u32(), argument, scope));
+            }
+        }
         let arguments = &call.arguments;
         let values = arguments.keywords.iter().map(|keyword| &keyword.value);
         let function = &*call.func;

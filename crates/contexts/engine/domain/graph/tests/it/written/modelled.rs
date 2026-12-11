@@ -370,6 +370,7 @@ impl Written {
                     catching,
                     installs: Self::installs(file),
                     main_guards: main.into_iter().collect(),
+                    calls: Vec::new(),
                 }
             })
             .collect()

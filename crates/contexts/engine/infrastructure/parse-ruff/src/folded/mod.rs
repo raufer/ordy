@@ -6,8 +6,10 @@
 //! (`candidate.rs`) and what lets it bind names unseen (`unseen.rs`);
 //! `forms.rs` folds each, with `template.rs` for `%` and `.format` and
 //! `anchor.rs` for the names that the file's place gives; `fuel.rs` bounds
-//! what a file's folding makes; `kept.rs` says what the facts keep; and
-//! `folds.rs` folds a file's computed strings in the order of its text.
+//! what a file's folding makes; `kept.rs` says what the facts keep;
+//! `called.rs` names the calls that import modules by their names and the
+//! argument of each that names them; and `folds.rs` folds a file's
+//! computed strings in the order of its text, then those arguments.
 //!
 //! Each value admits every string that its expression can be as the
 //! file's own text sets the names that it reads. Not seen: a write to a
@@ -18,6 +20,7 @@
 
 mod anchor;
 mod builtins;
+mod called;
 mod candidate;
 mod expressions;
 mod folds;
@@ -33,4 +36,5 @@ mod unseen;
 mod tests;
 
 pub(crate) use anchor::Start;
+pub(crate) use called::{callee, given};
 pub(crate) use folds::{Folds, folds};

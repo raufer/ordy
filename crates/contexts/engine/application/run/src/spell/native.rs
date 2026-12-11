@@ -12,6 +12,7 @@ use super::refused::Refused;
 use crate::check::{self, Finding, Judged, Judgement, Split};
 use crate::engine::{Asked, Engine};
 use crate::question::Sure;
+use crate::resolve::BaseAsked;
 
 /// What a check in the native reading answers, in the published language:
 /// its record, and whether the top holds import-linter's contracts, so
@@ -112,6 +113,20 @@ fn finding(finding: &Finding) -> formats::Finding {
     }
 }
 
+/// Returns the base of a change in the published language.
+pub(super) fn base(base: &BaseAsked) -> Base {
+    Base {
+        asked: base.asked.clone(),
+        from: if base.default {
+            BaseFrom::Default
+        } else {
+            BaseFrom::Option
+        },
+        commits: base.commits.clone(),
+        shallow: base.shallow,
+    }
+}
+
 /// Returns `judged` as a record, as the program at `version` writes it.
 fn recorded(judged: &Judged, version: &str) -> Record {
     let profile = profiled(&judged.profile, version);
@@ -119,16 +134,7 @@ fn recorded(judged: &Judged, version: &str) -> Record {
         producer: format!("{PROGRAM} {version}"),
         commit: judged.commit.clone(),
         working: judged.working,
-        base: Some(Base {
-            asked: judged.base.asked.clone(),
-            from: if judged.base.default {
-                BaseFrom::Default
-            } else {
-                BaseFrom::Option
-            },
-            commits: judged.base.commits.clone(),
-            shallow: judged.base.shallow,
-        }),
+        base: Some(base(&judged.base)),
         configuration: judged
             .configuration
             .as_ref()

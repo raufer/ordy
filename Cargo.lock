@@ -1769,6 +1769,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ordy-impact"
+version = "0.0.1"
+dependencies = [
+ "model",
+ "ordy-graph",
+]
+
+[[package]]
 name = "ordy-parse-ruff"
 version = "0.0.1"
 dependencies = [
@@ -1838,6 +1846,7 @@ dependencies = [
  "ordy-facts",
  "ordy-formats",
  "ordy-graph",
+ "ordy-impact",
  "ordy-parse-ruff",
  "ordy-ports",
  "ordy-ports-suite",

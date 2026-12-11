@@ -2,33 +2,8 @@
 //! A check's answer and its refusals, in the engine's own words (`docs/spec/check.md`).
 
 use crate::profile::Profile;
-use crate::question::{Hop, Sure, Unanswered};
-
-/// Which revision of a check a refusal of a revision is of: the one that
-/// `--at` names, or would, and the one that `--base` names, or would.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Side {
-    /// The head.
-    Head,
-    /// The base.
-    Base,
-}
-
-/// The base that a check compared its head with (2.3 to 2.8 of
-/// `docs/spec/check.md`).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct BaseAsked {
-    /// The revision whose merge bases with the head are the base, as it
-    /// was given, or as the history shows its remote's default branch.
-    pub asked: String,
-    /// Whether it is the remote's default branch, no base having been
-    /// named.
-    pub default: bool,
-    /// The id of each merge base, in the order of the ids: one at least.
-    pub commits: Vec<String>,
-    /// Whether the history is cut, as a shallow clone's is.
-    pub shallow: bool,
-}
+use crate::question::{Hop, Sure};
+use crate::resolve::{BaseAsked, Unresolved};
 
 /// The configuration that a check read (section 3 of `docs/spec/check.md`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -206,32 +181,8 @@ pub struct Judged {
 /// Why a check gives no answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unjudged {
-    /// The folder is refused as `profile` refuses it, or a revision of
-    /// `side` as `profile --at` refuses one.
-    Unanswered {
-        /// Why.
-        unanswered: Unanswered,
-        /// Which revision a refusal of a revision is of.
-        side: Side,
-    },
-    /// No base was named, and the history records no default branch for
-    /// its remote.
-    NoDefaultBase {
-        /// The folder asked of.
-        folder: String,
-        /// The remote.
-        remote: String,
-        /// The branches of the remote named `main`, `master` or `dev` that
-        /// the history holds, as git shows them.
-        branches: Vec<String>,
-    },
-    /// The base and the head share no commit, in a history that is whole.
-    NoMergeBase {
-        /// The folder asked of.
-        folder: String,
-        /// The base asked.
-        revision: String,
-    },
+    /// The folder, the head or the base is refused, as [`Unresolved`] says.
+    Unresolved(Unresolved),
     /// The top holds both an `ordy.toml` and a `[tool.ordy]` table.
     TwoConfigurations {
         /// The folder asked of.
@@ -264,9 +215,8 @@ pub enum Unjudged {
     },
 }
 
-impl Unjudged {
-    /// Returns the refusal of a folder or a revision of `side`.
-    pub(crate) const fn of(unanswered: Unanswered, side: Side) -> Self {
-        Self::Unanswered { unanswered, side }
+impl From<Unresolved> for Unjudged {
+    fn from(unresolved: Unresolved) -> Self {
+        Self::Unresolved(unresolved)
     }
 }

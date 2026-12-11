@@ -102,6 +102,11 @@ impl AsRead {
             not_admitted: self.not_admitted(),
             capped: self.capped(),
             installers: self.installers(),
+            contents: self
+                .contents
+                .iter()
+                .map(|(path, content)| (path.clone(), *content.bytes()))
+                .collect(),
         }
     }
 }

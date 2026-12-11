@@ -2,11 +2,13 @@
 //! The folder of a refusal: the one that was asked of, and never a path that the engine knows the folder by.
 
 use super::AT;
-use crate::check::{Judged, Side, Unjudged};
+use crate::check::{Judged, Unjudged};
 use crate::compatible::{Checked, Unchecked};
 use crate::engine::{Asked, Engine, Unanswered};
+use crate::impact::{Impacted, Unimpacted};
 use crate::profile::Profile;
 use crate::question::{Chain, Members, Question, Unasked};
+use crate::resolve::{Side, Unresolved};
 use crate::spell::profile;
 
 /// Answers every question as unanswered, for a folder that the caller never gave: the path that an engine knows a folder by.
@@ -43,7 +45,11 @@ impl Engine for Elsewhere {
     }
 
     fn judge(&self, _: &Asked, _: Option<&str>) -> Result<Judged, Unjudged> {
-        Err(Unjudged::of(Self::unknown(), Side::Head))
+        Err(Unresolved::of(Self::unknown(), Side::Head).into())
+    }
+
+    fn impact(&self, _: &Asked, _: Option<&str>, _: Option<&str>) -> Result<Impacted, Unimpacted> {
+        Err(Unresolved::of(Self::unknown(), Side::Head).into())
     }
 }
 

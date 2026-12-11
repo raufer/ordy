@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What the leaf `impact` returns: the tests that the change asked can reach, or its refusal, with the next actions (3.5 and 4.3 of `docs/spec/impact.md`).
+
+use ::run::{Engine, Reaching, Refused};
+use formats::{NextAction, Outcome, PROGRAM, Reachable, ReachableBy};
+use serde_json::{Map, Value};
+
+use crate::check::args::{AT, BASE, asked, base, here, valued};
+use crate::check::run::against;
+use crate::impact::leaf::PATH;
+use crate::question::word::{selector, shell};
+use crate::{Asking, Ran, Tree};
+
+/// The option that names the one test asked about.
+pub(crate) const TEST: &str = "--test";
+
+/// Returns the next action that asks `line`, a leaf with its options and the place of a path, of the file at `path`, where a command line can carry it.
+fn of(path: &str, line: impl Fn(&str) -> String, why: &str) -> Option<NextAction> {
+    let word = shell(&selector(path)?)?;
+    Some(NextAction::new(format!("{PROGRAM} {}", line(&word)), why))
+}
+
+/// Returns the next action that asks for the chain of the test at `path`.
+fn chain_of(path: &str, why: &str) -> Option<NextAction> {
+    of(path, |word| format!("{PATH} {TEST} {word}"), why)
+}
+
+/// Returns the next action that shows the chain of the first test that `reaching` names and that a chain joins.
+fn first_chain(reaching: &Reaching) -> Option<NextAction> {
+    let joined = |test: &&Reachable| matches!(test.by, ReachableBy::Reached { .. });
+    let first = reaching.impact.tests.items().iter().find(joined)?;
+    chain_of(
+        &first.path,
+        "Show the chain of the first test that the change reaches.",
+    )
+}
+
+/// Returns the next action that lists the tests that can load the file that pulls the most, of those that `reaching` says the head holds.
+fn pulling(reaching: &Reaching) -> Option<NextAction> {
+    of(
+        reaching.standing.as_ref()?,
+        |word| format!("dependents {word} --only kind:test"),
+        "List the tests that can load the file that pulls the most.",
+    )
+}
+
+/// Returns the next actions after the refusal `refused`: the change asked against each branch that the history offers, or of each test nearest to one at which none stands.
+fn instead(refused: &Refused) -> Vec<NextAction> {
+    let offered = refused.offered.iter();
+    let offered = offered.filter_map(|branch| against(PATH, "Ask about the change", branch));
+    let nearest = refused.nearest.iter().filter_map(|path| {
+        chain_of(
+            path,
+            "Ask about this test, among those nearest to the path at which none stands.",
+        )
+    });
+    offered.chain(nearest).collect()
+}
+
+/// Returns the tests that `engine` answers that the change that the words of `asking` name can reach, against the base that `--base` names or the remote's default branch, and the chain of the test that `--test` names, as an outcome with `args`, and the next actions: [`first_chain`] and [`pulling`], or those of [`instead`], then the leaf's description and the list of the tree. A next action names no word of the caller's, so one that would have to repeat the line's folder, its `--base` or its `--at` is not offered (8.5 of `docs/spec/output.md`).
+pub(crate) fn run(engine: &dyn Engine, asking: Asking<'_>, args: Map<String, Value>) -> Ran {
+    let given = |option: &str| valued(asking.options, option).is_some();
+    let standing = here(asking.words) && !given(AT);
+    let alone = standing && !given(BASE);
+    let change = asked(asking.words, asking.options);
+    let test = valued(asking.options, TEST);
+    let answer = ::run::impact(engine, &change, base(asking.options), test, asking.version);
+    let (outcome, mut next) = match answer {
+        Ok(reaching) => {
+            let chain = (alone && test.is_none()).then(|| first_chain(&reaching));
+            let pulling = standing.then(|| pulling(&reaching));
+            let next = chain.into_iter().chain(pulling).flatten().collect();
+            let result = reaching.impact.value();
+            (Outcome::Result { args, result }, next)
+        }
+        Err(refused) => (
+            Outcome::Refusal {
+                args: Some(args),
+                refusal: refused.refusal.clone(),
+            },
+            if alone { instead(&refused) } else { Vec::new() },
+        ),
+    };
+    next.extend([Tree::describing(PATH), Tree::listing()]);
+    (outcome, next)
+}

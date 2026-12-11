@@ -1,9 +1,9 @@
 A run: it builds the graph asked, applies the domain's decisions, and spells the answers in the published language.
-A crate of the engine's `application`, whose manifest names what it depends on. It holds four questions and `check`, with the engines `Building`, from the outside, and `InMemory`, for tests.
+A crate of the engine's `application`, whose manifest names what it depends on. It holds four questions, `check` and `impact`, with the engines `Building`, from the outside, and `InMemory`, for tests.
 
 ## Rules
 
-- **A face asks through one function for each question and for `check`, and is handed the published value or the refusal, with what a next action may name,** so that no face spells a word of the engine's own. Held by `src/spell/tests.rs` and `src/spell/tests/questions.rs`, for what is handed; by MAP-003, for what a face may depend on.
+- **A face asks through one function for each question, for `check` and for `impact`, and is handed the published value or the refusal, with what a next action may name,** so that no face spells a word of the engine's own. Held by `src/spell/tests.rs` and `src/spell/tests/questions.rs`, for what is handed; by MAP-003, for what a face may depend on.
 - **The engine's own words meet the published language in `src/spell/` alone,** so that one place changes when either does: an `Engine` answers a `Profile`, a `Chain` or `Members`, or says why it is `Unanswered` or `Unasked`, and the spelling makes the `formats` value or the refusal by its reason's constructor. Held by nothing yet.
 - **A profile's external packages are marked by `Imports::new` alone, each where `graph` says that its import root is of the standard library,** so that no engine and no test states a mark that the name does not give, and the spelling copies it. Held by `src/profile/tests.rs` and `src/engine/tests/marked.rs`.
 - **An answer in the engine's own words holds its own order: a cycle's files each once and by path, a profile's cycles the largest first and then by their files' paths, and each list of what was not read by path,** so that no answer depends on the order that it was made in. Held by `src/profile/tests.rs`.
@@ -19,7 +19,9 @@ A crate of the engine's `application`, whose manifest names what it depends on. 
 - **`InMemory` answers what a test gave it and composes nothing,** so that a face's tests state what the engine answers: a folder given no answer is not there. Held by `src/engine/tests.rs`.
 - **A question is answered as `docs/spec/questions.md` states, over the possible graph: a set that names nothing is refused with the nearest names (4.5), never answered as empty, and its words are read from the home that the repository holding the folder gives, the refusals in the order of 4.7.** Held by `src/question/tests.rs` and `src/engine/tests/questions.rs`.
 - **A native check is judged as `docs/spec/check.md` states.** Held by `src/check/tests/` and the host's `checked.rs`.
-- **The modules depend in one direction: `profile`, `question` and `compatible`, then `build`, then `check`, then `engine`, then `spell`.** Held by nothing yet.
+- **A change's head and base are resolved in `src/resolve/` alone, and `check` and `impact` ask there,** so that the two never differ on what a change is. Held by `src/check/tests/bases.rs` and `src/impact/tests/bases.rs`.
+- **What a change can reach is answered as `docs/spec/impact.md` states, and its decision is every test while no recording is read: the files touched are told by the ids that the build keeps, and bytes are read only where those differ.** Held by `src/impact/tests/` and the host's `impacted.rs`.
+- **The modules depend in one direction: `profile`, `question` and `compatible`, then `build`, then `resolve`, then `check` and `impact`, then `engine`, then `spell`.** Held by nothing yet.
 
 ## Language
 
@@ -31,6 +33,8 @@ Owns:
 - **unanswered**: why the folder asked of gives no graph, `Unanswered`.
 - **question**: what `why`, `reach` and `dependents` ask, in the engine's own words, `Question`, each of its sets named by `Part`.
 - **checked**: `Checked` and `Judged`, a check's answer in each reading; `Unchecked` and `Unjudged`, why none.
+- **unresolved**: why a change has no head or no base, `Unresolved`, which `check` and `impact` alike are refused for.
+- **impacted**: what `impact` answers, `Impacted`: each test `Owed` with its `Owing`, the file that its chain ends at, `End`, each `Cause`, and each `Ground` on which every test is to run; `Sought`, the one test asked about; `Unimpacted`, why none.
 - **unasked**: why a question has no answer, `Unasked`: its folder's `Unanswered`, a word that reads as nothing, or a set that names nothing.
 - **witness**: the chain that `why` answers, `Witness`, of `Hop`s, and how surely, `Sure`.
 - **members**: what `reach` and `dependents` answer, `Members`, each with how surely.
@@ -45,9 +49,9 @@ Owns:
 - **spelling**: an answer in the engine's own words written in the published language.
 - **build**: the reading of a tree into what its codebase says, by `listed` and `read_listed`: the codebase as read, `AsRead`, and `Said`.
 
-Reads from below: the report, from `compat`; refusal, reason and the published results, from `formats`; distance, from `spelling`; tree, working tree, entry, parser, reader of projects' files, reading and beside, from `ports`; parse status and cap, from `facts`; linking, kind, root, project, roots found, statement counts, view, component, selector, sign, witness and reached, from `graph`.
+Reads from below: the report, from `compat`; refusal, reason and the published results, from `formats`; distance, from `spelling`; tree, working tree, entry, parser, reader of projects' files, reading and beside, from `ports`; parse status and cap, from `facts`; linking, kind, root, project, roots found, statement counts, view, component, selector, sign, witness, reached, alignment and test module, from `graph`; change, selection, reason and step, from `impact`.
 
-Reads from the specification: profile, cycle, size, not admitted, cap, capped and of the standard library, each as [`docs/spec/profile.md`](../../../../../docs/spec/profile.md) defines it; file, kind, nested tree, environment, left out, a path through a link, cut at the bound, invalid, passed over, dropped, judged and missing import, as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) does.
+Reads from the specification: profile, cycle, size, not admitted, cap, capped and of the standard library, each as [`docs/spec/profile.md`](../../../../../docs/spec/profile.md) defines it; file, kind, nested tree, environment, left out, a path through a link, cut at the bound, invalid, passed over, dropped, judged and missing import, as [`docs/spec/graph.md`](../../../../../docs/spec/graph.md) does; touches, start, owed, cause, ground, suite, untested and may load any file, as [`docs/spec/impact.md`](../../../../../docs/spec/impact.md) does.
 
 Reads from the context: revision and working tree, from [`../../AGENTS.md`](../../AGENTS.md).
 

@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use graph::{
-    Certainty, Direction, Followed, Graph, Head, Hop as Hopped, Loads, Node, Selector, Set,
+    Certainty, Direction, Followed, Graph, Head, Hop as Hopped, Loads, Node, Role, Selector, Set,
     Witness as Witnessed,
 };
 use spelling::distance;
@@ -17,7 +17,7 @@ use super::read::{Read, spelled, strict};
 const NEAREST: usize = 3;
 
 /// Returns how surely `certainty` holds, in the question's words.
-const fn sure(certainty: Certainty) -> Sure {
+pub(crate) const fn sure(certainty: Certainty) -> Sure {
     match certainty {
         Certainty::Certain => Sure::Certain,
         Certainty::Possible => Sure::Possible,
@@ -35,7 +35,7 @@ pub(crate) const fn word(loads: Loads) -> HopWord {
 
 /// Returns the name of `node` on `graph`: a file's path from the top, or
 /// `ext:` and a package's dotted name.
-fn named(graph: &Graph<'_, Head>, node: Node<Head>) -> String {
+fn named<R: Role>(graph: &Graph<'_, R>, node: Node<R>) -> String {
     match node {
         Node::File(file) => graph.path(file).unwrap_or_default().to_owned(),
         Node::External(package) => {
@@ -46,7 +46,7 @@ fn named(graph: &Graph<'_, Head>, node: Node<Head>) -> String {
 
 /// Returns `hop` in the question's words: the edge that it shows, with its
 /// line where it keeps one.
-pub(crate) fn hop(graph: &Graph<'_, Head>, hop: &Hopped<Head>) -> Hop {
+pub(crate) fn hop<R: Role>(graph: &Graph<'_, R>, hop: &Hopped<R>) -> Hop {
     let (line, mechanism) = match hop {
         Hopped::File(edge) => (
             graph.line(*edge),
@@ -86,7 +86,7 @@ fn witness(graph: &Graph<'_, Head>, witness: &Witnessed<Head>) -> Witness {
 
 /// Returns the names of `names` nearest to `text`, at most [`NEAREST`],
 /// the nearest first, and those equally near in their order.
-fn nearest<'n>(names: impl Iterator<Item = &'n str>, text: &str) -> Vec<String> {
+pub(crate) fn nearest<'n>(names: impl Iterator<Item = &'n str>, text: &str) -> Vec<String> {
     let mut measured: Vec<(usize, &str)> = names.map(|each| (distance(text, each), each)).collect();
     measured.sort_unstable();
     measured

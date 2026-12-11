@@ -73,12 +73,32 @@ pub(crate) const TEST_NAMES: [&str; 4] = [CONFTEST, PREFIX, SUFFIX, TESTS];
 #[must_use]
 pub fn kind(path: &str) -> Kind {
     let (folders, name) = path.rsplit_once('/').unwrap_or(("", path));
-    let named = name == CONFTEST || name.starts_with(PREFIX) || name.ends_with(SUFFIX);
+    let named = name == CONFTEST || test_module(path);
     if named || folders.split('/').any(|folder| folder == TESTS) {
         Kind::Test
     } else {
         Kind::Source
     }
+}
+
+/// Returns whether the file at `path`, a file of a codebase, is a test
+/// module, one whose tests pytest collects (2.63 of `docs/spec/graph.md`):
+/// its name begins with `test_` or ends with `_test.py`. A conftest is
+/// none, and nor is a helper kept beside the tests.
+///
+/// # Examples
+///
+/// ```
+/// use ordy_graph::test_module;
+///
+/// assert!(test_module("billing/test_ledger.py"));
+/// assert!(!test_module("billing/tests/helpers.py"));
+/// assert!(!test_module("billing/conftest.py"));
+/// ```
+#[must_use]
+pub fn test_module(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    name.starts_with(PREFIX) || name.ends_with(SUFFIX)
 }
 
 #[cfg(test)]

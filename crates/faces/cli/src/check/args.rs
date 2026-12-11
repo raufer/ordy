@@ -40,7 +40,7 @@ pub(crate) fn resolve(words: &[String]) -> Map<String, Value> {
 }
 
 /// Returns the value that `options` give `option`, whole, or none.
-fn valued<'o>(options: &'o [(String, String)], option: &str) -> Option<&'o str> {
+pub(crate) fn valued<'o>(options: &'o [(String, String)], option: &str) -> Option<&'o str> {
     options
         .iter()
         .find(|(name, _)| name == option)

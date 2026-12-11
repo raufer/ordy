@@ -27,6 +27,10 @@
 //! [`Unnarrowed`]; it carries its own [`DECISION_VERSION`], its schema is
 //! [`DECISION_SCHEMA`], and sections 9 and 10 of `docs/spec/record.md`
 //! state it.
+//! `impact` returns an [`Impact`], the tests that a change can reach, each
+//! a [`Reachable`], with each [`Ground`] on which every test is to run and
+//! each [`Pull`]; it carries its own [`IMPACT_VERSION`], its schema is
+//! [`IMPACT_SCHEMA`], and `docs/spec/impact.md` states it.
 //! `docs/spec/output.md` states what a reader may rely on, and [`breaks`]
 //! names each change to a schema that an older reader could not read.
 //!
@@ -50,6 +54,7 @@
 mod compatible;
 mod decision;
 mod depth;
+mod impact;
 mod output;
 mod profile;
 mod question;
@@ -65,6 +70,10 @@ pub use decision::{
     Unnarrowed, UnnarrowedBy, decision_schema,
 };
 pub use depth::DEPTH;
+pub use impact::{
+    Ground, GroundBy, IMPACT_SCHEMA, IMPACT_VERSION, Impact, Pull, Reachable, ReachableBy, Suite,
+    impact_schema,
+};
 pub use output::{
     Code, DESCRIPTION_SCHEMA, Description, ECHO, Effect, ExitClass, FORMAT_VERSION, Generated,
     Leaf, NextAction, OUTPUT_SCHEMA, Outcome, Output, Owed, PROGRAM, REGISTRY, REGISTRY_SCHEMA,

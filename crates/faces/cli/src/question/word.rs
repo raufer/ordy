@@ -15,7 +15,7 @@ const fn ends(letter: char) -> bool {
 /// and the path, or `ext:` and the name, in double quotes where a letter
 /// of it ends a word; nothing where it holds a double quote, which no
 /// selector can write, or a control character.
-pub(super) fn selector(node: &str) -> Option<String> {
+pub(crate) fn selector(node: &str) -> Option<String> {
     let (prefix, text) = node.strip_prefix("ext:").map_or_else(
         || ("", format!("//{node}")),
         |name| ("ext:", name.to_owned()),
@@ -52,7 +52,7 @@ fn bare(text: &str) -> bool {
 /// `text`: as it is where it is [`bare`], and else in single quotes, each
 /// single quote of it written `'\''`; nothing where it holds a control
 /// character, which no line carries as it is.
-pub(super) fn shell(text: &str) -> Option<String> {
+pub(crate) fn shell(text: &str) -> Option<String> {
     if text.chars().any(char::is_control) {
         return None;
     }

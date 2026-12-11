@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What `impact` returns: the tests that a change can reach, as the page `docs/spec/impact.md` states them.
+//!
+//! [`result`] holds the result, and [`schema`] its committed schema. The
+//! words of why a test is owed, and of why a decision is not narrowed, are
+//! those of a decision's record.
+
+mod result;
+mod schema;
+
+#[cfg(test)]
+mod tests;
+
+pub use result::{Ground, GroundBy, IMPACT_VERSION, Impact, Pull, Reachable, ReachableBy, Suite};
+pub use schema::{IMPACT_SCHEMA, impact_schema};

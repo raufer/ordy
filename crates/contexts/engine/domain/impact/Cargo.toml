@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "ordy-impact"
+description = "Which tests a change owes: a selection, why each test is in it, and the policy that may only widen it."
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A release alone publishes this crate, and no release exists.
+publish = false
+
+[lints]
+workspace = true
+
+# The two graphs of a change, aligned: their difference, the edges that are
+# walked back, and the chain to one test.
+[dependencies]
+graph.workspace = true
+
+# The reference model, which the selection is held equal to on random changes.
+[dev-dependencies]
+model = { path = "../../../../../tools/model", version = "0.0.1" }

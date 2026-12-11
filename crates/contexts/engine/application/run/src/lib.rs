@@ -49,9 +49,12 @@ mod build;
 mod check;
 mod compatible;
 mod engine;
+mod impact;
+pub mod impacted;
 pub mod judged;
 mod profile;
 mod question;
+mod resolve;
 mod spell;
 
 pub use build::Threads;
@@ -67,4 +70,6 @@ pub use question::{
     Chain, Counted, Found, Given, Hop, HopWord, Members, Part, Posed, Question, Sure, Unasked,
     Witness,
 };
-pub use spell::{Answered, Native, Refused, check, dependents, native, profile, reach, why};
+pub use spell::{
+    Answered, Native, Reaching, Refused, check, dependents, impact, native, profile, reach, why,
+};

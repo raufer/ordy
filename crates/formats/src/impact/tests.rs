@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The result of `impact` as a reader sees it: each field present where section 3 of `docs/spec/impact.md` says, each list cut at 20 and counted whole, and every result valid against its committed schema.
+
+use serde_json::{Value, json};
+
+use super::{Ground, GroundBy, IMPACT_SCHEMA, Impact, Pull, Reachable, ReachableBy, Suite};
+use crate::{Base, BaseFrom, Edge, Hop, HopWord, SHOWN, Shown};
+
+/// Returns whether `value` meets the committed schema of the result.
+fn valid(value: &Value) -> bool {
+    let schema: Value = serde_json::from_str(IMPACT_SCHEMA).unwrap();
+    jsonschema::validator_for(&schema).unwrap().is_valid(value)
+}
+
+/// Returns the test at `path`, which reaches `shop/rates.py` by one possible hop, with `chain` as its chain.
+fn reached(path: &str, chain: Option<Vec<Hop>>) -> Reachable {
+    Reachable {
+        path: path.to_owned(),
+        by: ReachableBy::Reached {
+            certainty: Edge::Possible,
+            start: "shop/rates.py".to_owned(),
+            hops: 1,
+            chain,
+        },
+        says: "It may reach it.".to_owned(),
+    }
+}
+
+/// Returns a result whose grounds are `grounds`, whose tests are `tests` and whose cause is `shop/rates.py`.
+fn result(grounds: Vec<Ground>, tests: Vec<Reachable>) -> Impact {
+    let owed = u64::try_from(tests.len()).unwrap();
+    Impact {
+        producer: "ordy 0.1.0".to_owned(),
+        commit: "c2".to_owned(),
+        working: true,
+        base: Base {
+            asked: "origin/main".to_owned(),
+            from: BaseFrom::Default,
+            commits: vec!["c1".to_owned()],
+            shallow: false,
+        },
+        grounds,
+        suite: Suite { total: 40, owed },
+        tests: Shown::of(tests),
+        causes: Shown::of(vec![Pull {
+            start: "shop/rates.py".to_owned(),
+            tests: owed,
+        }]),
+        untested: Shown::of(vec!["shop/alone.py".to_owned()]),
+    }
+}
+
+/// Returns the ground of no recording.
+fn unrecorded() -> Ground {
+    Ground {
+        by: GroundBy::Unrecorded,
+        says: "No recording.".to_owned(),
+        fix: "Run every test.".to_owned(),
+    }
+}
+
+/// A result holds a test's `certainty`, `start` and `hops` where a chain joins it, its `chain` where it was asked about, and a ground's `paths` where it is about files, each absent otherwise.
+///
+/// Scenario: a result with the ground of no recording and that of one file not read whole, whose tests are one that the change touches, one reached, and one reached with its chain of one hop that keeps no line.
+///
+/// Expected behavior:
+/// - the first ground holds `by`, `says` and `fix` alone, and the second `paths` too, counted;
+/// - the first test holds `path`, `by` and `says` alone; the second its certainty, its start and its hops, and no `chain`; the third its chain, whose hop holds no `line`;
+/// - the decision is `everything`, and the result meets the committed schema.
+#[test]
+fn a_result_holds_each_part_where_it_is_given() {
+    let hop = Hop {
+        file: "tests/test_c.py".to_owned(),
+        line: None,
+        imports: "shop/rates.py".to_owned(),
+        edge: Edge::Possible,
+        when: HopWord::Later,
+        mechanism: "import statement".to_owned(),
+    };
+    let unparsed = Ground {
+        by: GroundBy::Unparsed(Shown::of(vec!["shop/broken.py".to_owned()])),
+        says: "One is not read whole.".to_owned(),
+        fix: "Mend it.".to_owned(),
+    };
+    let tests = vec![
+        Reachable {
+            path: "tests/test_a.py".to_owned(),
+            by: ReachableBy::Changed,
+            says: "The change touches it.".to_owned(),
+        },
+        reached("tests/test_b.py", None),
+        reached("tests/test_c.py", Some(vec![hop])),
+    ];
+
+    let value = result(vec![unrecorded(), unparsed], tests).value();
+
+    assert_eq!(
+        value["grounds"],
+        json!([
+            { "by": "unrecorded", "says": "No recording.", "fix": "Run every test." },
+            {
+                "by": "unparsed",
+                "says": "One is not read whole.",
+                "fix": "Mend it.",
+                "paths": { "count": 1, "total": 1, "truncated": false, "paths": ["shop/broken.py"] }
+            }
+        ])
+    );
+    assert_eq!(
+        value["tests"]["tests"],
+        json!([
+            { "path": "tests/test_a.py", "by": "changed", "says": "The change touches it." },
+            {
+                "path": "tests/test_b.py",
+                "by": "reached",
+                "certainty": "possible",
+                "start": "shop/rates.py",
+                "hops": 1,
+                "says": "It may reach it."
+            },
+            {
+                "path": "tests/test_c.py",
+                "by": "reached",
+                "certainty": "possible",
+                "start": "shop/rates.py",
+                "hops": 1,
+                "chain": [{
+                    "file": "tests/test_c.py",
+                    "imports": "shop/rates.py",
+                    "edge": "possible",
+                    "when": "later",
+                    "mechanism": "import statement"
+                }],
+                "says": "It may reach it."
+            }
+        ])
+    );
+    assert_eq!(value["decision"], "everything");
+    assert!(valid(&value), "{value}");
+}
+
+/// A list of a result names its first 20 and counts them all, and the suite counts every test owed.
+///
+/// Scenario: a result of 30 tests reached.
+///
+/// Expected behavior:
+/// - `tests` counts 20, totals 30, says that it is truncated and names the first 20;
+/// - `suite.owed` is 30, and the one cause pulls 30;
+/// - the result meets the committed schema.
+#[test]
+fn a_list_names_its_first_twenty_and_the_suite_counts_every_test() {
+    let tests: Vec<Reachable> = (0..30)
+        .map(|at| reached(&format!("tests/test_{at:02}.py"), None))
+        .collect();
+
+    let value = result(vec![unrecorded()], tests).value();
+
+    let listed = &value["tests"];
+    assert_eq!(
+        (&listed["count"], &listed["total"], &listed["truncated"]),
+        (&json!(SHOWN), &json!(30), &json!(true))
+    );
+    assert_eq!(listed["tests"].as_array().unwrap().len(), SHOWN);
+    assert_eq!(listed["tests"][19]["path"], "tests/test_19.py");
+    assert_eq!(value["suite"], json!({ "total": 40, "owed": 30 }));
+    assert_eq!(value["causes"]["causes"][0]["tests"], 30);
+    assert!(valid(&value), "{value}");
+}
+
+/// The committed schema refuses a result with no ground, with a decision or a word that this version never gives, and with more tests than a list names.
+///
+/// Scenario: a valid result, and four made of it: one whose grounds are none, one whose decision is `narrowed`, one whose test is owed by `stage`, and one whose list names 21 tests.
+///
+/// Expected behavior:
+/// - the first meets the schema, and none of the four does.
+#[test]
+fn the_schema_refuses_a_result_that_this_version_never_gives() {
+    let whole = result(vec![unrecorded()], vec![reached("tests/test_b.py", None)]).value();
+    let planted = |plant: &dyn Fn(&mut Value)| {
+        let mut value = whole.clone();
+        plant(&mut value);
+        value
+    };
+
+    let groundless = planted(&|value| value["grounds"] = json!([]));
+    let narrowed = planted(&|value| value["decision"] = json!("narrowed"));
+    let staged = planted(&|value| value["tests"]["tests"][0]["by"] = json!("stage"));
+    let many = planted(&|value| {
+        let test = value["tests"]["tests"][0].clone();
+        value["tests"]["tests"] = Value::Array(vec![test; SHOWN + 1]);
+    });
+
+    assert!(valid(&whole), "{whole}");
+    for value in [groundless, narrowed, staged, many] {
+        assert!(!valid(&value), "{value}");
+    }
+}

@@ -3,15 +3,16 @@
 
 use formats::{Refusal, echo};
 
-use crate::check::{Side, Unjudged};
+use crate::check::Unjudged;
 use crate::compatible::Unchecked;
 use crate::engine::Unanswered;
 use crate::question::Posed;
+use crate::resolve::{Side, Unresolved};
 
-/// The option that names the revision of a profile, and the head of a check, as a refusal's `details.option` writes it.
+/// The option that names the revision of a profile, and the head of a change, as a refusal's `details.option` writes it.
 pub(crate) const AT: &str = "--at";
 
-/// The option that names the revision whose merge bases are a check's base.
+/// The option that names the revision whose merge bases are a change's base.
 pub(crate) const BASE: &str = "--base";
 
 /// How many of the files of an `unread_change` its `details.files` names.
@@ -66,7 +67,7 @@ impl Refused {
 
     /// Returns `refusal`, with no folder, name or branch that a next action
     /// may name.
-    const fn alone(refusal: Refusal) -> Self {
+    pub(super) const fn alone(refusal: Refusal) -> Self {
         Self {
             refusal,
             found: None,
@@ -137,31 +138,38 @@ impl Refused {
         }
     }
 
-    /// Returns the refusal of a check in the native reading of the folder
-    /// `folder`, as it was asked: a revision refused names the option of
-    /// its side; a check with no base and no default branch offers the
-    /// branches that the history holds.
-    pub(crate) fn unjudged(folder: &str, unjudged: Unjudged) -> Self {
-        let refusal = match unjudged {
-            Unjudged::Unanswered { unanswered, side } => {
+    /// Returns the refusal of a change of the folder `folder`, as it was
+    /// asked, that has no head or no base: a revision refused names the
+    /// option of its side; a change with no base and no default branch
+    /// offers the branches that the history holds.
+    pub(crate) fn unresolved(folder: &str, unresolved: Unresolved) -> Self {
+        match unresolved {
+            Unresolved::Unanswered { unanswered, side } => {
                 let option = match side {
                     Side::Head => AT,
                     Side::Base => BASE,
                 };
-                return Self::named(folder, unanswered, option);
+                Self::named(folder, unanswered, option)
             }
-            Unjudged::NoDefaultBase {
+            Unresolved::NoDefaultBase {
                 remote, branches, ..
-            } => {
-                let refusal = Refusal::no_default_base(&echo(folder), &echo(&remote));
-                return Self {
-                    offered: branches,
-                    ..Self::alone(refusal)
-                };
-            }
-            Unjudged::NoMergeBase { revision, .. } => {
-                Refusal::no_merge_base(&echo(folder), &echo(&revision), BASE)
-            }
+            } => Self {
+                offered: branches,
+                ..Self::alone(Refusal::no_default_base(&echo(folder), &echo(&remote)))
+            },
+            Unresolved::NoMergeBase { revision, .. } => Self::alone(Refusal::no_merge_base(
+                &echo(folder),
+                &echo(&revision),
+                BASE,
+            )),
+        }
+    }
+
+    /// Returns the refusal of a check in the native reading of the folder
+    /// `folder`, as it was asked.
+    pub(crate) fn unjudged(folder: &str, unjudged: Unjudged) -> Self {
+        let refusal = match unjudged {
+            Unjudged::Unresolved(unresolved) => return Self::unresolved(folder, unresolved),
             Unjudged::TwoConfigurations { .. } => Refusal::two_configurations(&echo(folder)),
             Unjudged::InvalidConfiguration { file, why } => {
                 Refusal::invalid_configuration(&echo(&file), &echo(&why))

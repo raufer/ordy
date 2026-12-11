@@ -51,8 +51,8 @@ fn whole() -> Value {
     json!({ "type": "integer", "minimum": 0 })
 }
 
-/// Returns the schema of a bounded part of a record, whose items stand under `key`, each of `item`'s schema.
-fn shown(key: &str, item: &Value) -> Value {
+/// Returns the schema of a bounded part, whose items stand under `key`, each of `item`'s schema.
+pub(crate) fn shown(key: &str, item: &Value) -> Value {
     json!({
         "type": "object",
         "properties": {
@@ -195,7 +195,7 @@ fn rule_schema(modes: &[&str], verdicts: &[&str]) -> Value {
 }
 
 /// Returns the schema of a base.
-fn base_schema() -> Value {
+pub(crate) fn base_schema() -> Value {
     let froms: Vec<&str> = BaseFrom::ALL.iter().map(|from| from.name()).collect();
     json!({
         "description": "The base that the run compared its head with: the revision asked, where it came from, each merge base and whether the history is cut.",

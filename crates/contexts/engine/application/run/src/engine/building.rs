@@ -17,6 +17,7 @@ use super::port::Engine;
 use crate::build::{self, AsRead, Here, IgnoredAt, Linked, NotRead, Said, Threads};
 use crate::check::{Judged, Unjudged};
 use crate::compatible::{Checked, Unchecked};
+use crate::impact::{Impacted, Unimpacted};
 use crate::profile::Profile;
 use crate::question::{
     self as questions, Chain, Members, Question, Read, Unanswered, Unasked, unanswered,
@@ -360,7 +361,12 @@ where
             Some(Err(hashed)) => hashed,
             None => build::Read::new(),
             Some(Ok(taken)) => {
-                let said = listed.said(taken.projects, taken.unread, taken.installers);
+                let said = listed.said(
+                    taken.projects,
+                    taken.unread,
+                    taken.installers,
+                    taken.contents,
+                );
                 let files: Vec<&str> = said
                     .bytes_of
                     .iter()
@@ -494,5 +500,14 @@ where
 
     fn judge(&self, asked: &Asked, base: Option<&str>) -> Result<Judged, Unjudged> {
         self.judged(asked, base)
+    }
+
+    fn impact(
+        &self,
+        asked: &Asked,
+        base: Option<&str>,
+        test: Option<&str>,
+    ) -> Result<Impacted, Unimpacted> {
+        self.impacted(asked, base, test)
     }
 }

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The commits that a check is asked between: the head's commit, and each merge base of it and the base asked, or the remote's default branch where none is (section 2 of `docs/spec/check.md`).
+//! The commits that a change is asked between: the head's commit, and each merge base of it and the base asked, or the remote's default branch where none is (section 2 of `docs/spec/check.md`).
 
 use ports::{DefaultBase, Revisions, TreeError};
 
-use super::answer::{BaseAsked, Side, Unjudged};
+use super::answer::{BaseAsked, Side, Unresolved};
 use crate::question::{Unanswered, unanswered};
 
 /// The name of the commit that the current branch, or a detached head,
@@ -28,19 +28,19 @@ pub(crate) struct Resolved {
 ///
 /// The refusal of a name of the head or of the base, with its side; a
 /// repository whose `HEAD` names no commit among them;
-/// [`Unjudged::NoDefaultBase`], where no base is named and the history
+/// [`Unresolved::NoDefaultBase`], where no base is named and the history
 /// records no default branch for its remote; and, where the two share no
 /// commit that the history holds, a cut history's refusal of the base
-/// asked, as one cut before the two meet, or [`Unjudged::NoMergeBase`]
+/// asked, as one cut before the two meet, or [`Unresolved::NoMergeBase`]
 /// where the history is whole.
 pub(crate) fn resolved(
     history: &impl Revisions,
     folder: &str,
     at: Option<&str>,
     base: Option<&str>,
-) -> Result<Resolved, Unjudged> {
+) -> Result<Resolved, Unresolved> {
     let refused =
-        |side: Side| move |error: TreeError| Unjudged::of(unanswered(folder, error), side);
+        |side: Side| move |error: TreeError| Unresolved::of(unanswered(folder, error), side);
     let head = history
         .commit(at.unwrap_or(HEAD))
         .map_err(refused(Side::Head))?;
@@ -49,7 +49,7 @@ pub(crate) fn resolved(
         None => match history.default_base().map_err(refused(Side::Base))? {
             DefaultBase::Found { name, shown } => (name, shown, true),
             DefaultBase::Absent { remote, branches } => {
-                return Err(Unjudged::NoDefaultBase {
+                return Err(Unresolved::NoDefaultBase {
                     folder: folder.to_owned(),
                     remote,
                     branches,
@@ -64,9 +64,9 @@ pub(crate) fn resolved(
     if commits.is_empty() {
         let (folder, revision) = (folder.to_owned(), asked);
         return Err(if shallow {
-            Unjudged::of(Unanswered::ShallowHistory { folder, revision }, Side::Base)
+            Unresolved::of(Unanswered::ShallowHistory { folder, revision }, Side::Base)
         } else {
-            Unjudged::NoMergeBase { folder, revision }
+            Unresolved::NoMergeBase { folder, revision }
         });
     }
     Ok(Resolved {

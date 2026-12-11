@@ -29,6 +29,8 @@ pub(crate) struct Taken {
     pub(crate) installers: Vec<String>,
     /// Each missing import whose file would stand at an ignored path.
     pub(crate) ignored: Vec<IgnoredAt>,
+    /// The content id of each file that linking reads.
+    pub(crate) contents: BTreeMap<TreePath, [u8; 32]>,
 }
 
 /// Holds where a tree's graph is kept, and what the tree holds now: its place, the id of its files where a history holds them, the key's context, the tree, the entries that it lists, and what they list; and on how many threads its files are read.
@@ -59,6 +61,11 @@ fn taken_fixed(
 ) -> Option<Taken> {
     let record = Record::decode(caches.revision_graph(&place.repository, files, context)?)?;
     let snapshot = Snapshot::open(record.snapshot).ok()?;
+    let contents = record
+        .table
+        .into_iter()
+        .map(|row| Some((TreePath::new(row.path).ok()?, row.content)))
+        .collect::<Option<_>>()?;
     Some(Taken {
         snapshot,
         statements: record.statements,
@@ -66,6 +73,7 @@ fn taken_fixed(
         unread: (record.not_admitted, record.capped),
         installers: record.installers,
         ignored: record.ignored,
+        contents,
     })
 }
 
@@ -118,8 +126,8 @@ pub(crate) fn taken<'t, T: Tree + Sync>(
     let Ok(snapshot) = Snapshot::open(snapshot) else {
         return Err(read);
     };
+    let contents: BTreeMap<&TreePath, [u8; 32]> = contents.into_iter().collect();
     if !read.is_empty() {
-        let contents: BTreeMap<&TreePath, [u8; 32]> = contents.into_iter().collect();
         let again = Record {
             key,
             begun: now,
@@ -142,6 +150,10 @@ pub(crate) fn taken<'t, T: Tree + Sync>(
         unread: (not_admitted, capped),
         installers,
         ignored,
+        contents: contents
+            .into_iter()
+            .map(|(path, content)| (path.clone(), content))
+            .collect(),
     })
 }
 

@@ -22,7 +22,9 @@
 //! loaded for the import statements of small trees, recorded as text,
 //! holds a reading under given roots to it, and, where no root is given,
 //! measures a reading against the fold of those answers over the orders
-//! of a run's path that are allowed.
+//! of a run's path that are allowed. [`impact`] reads `docs/spec/impact.md`:
+//! the starts of a change, and the tests that it owes by a whole walk of
+//! each of its two graphs.
 //!
 //! The model depends on nothing of the workspace, and outside it on
 //! Unicode's tables of identifiers alone, and every answer is a set or a sorted
@@ -30,6 +32,7 @@
 //! given. A crate depends on it in its tests alone.
 
 pub mod graph;
+pub mod impact;
 pub mod laws;
 pub mod recorded;
 pub mod rules;

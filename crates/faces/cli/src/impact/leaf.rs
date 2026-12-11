@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What the leaf `impact` declares: its template, its parameters, its result, its examples and its refusals.
+
+use std::sync::Arc;
+
+use ::run::Engine;
+use formats::{Effect, Leaf, Reason, impact_schema};
+use serde_json::json;
+
+use crate::Command;
+use crate::check::args::{self, AT, BASE};
+use crate::impact::run::TEST;
+use crate::line::ECHO;
+
+/// The path of the leaf in the tree.
+pub(crate) const PATH: &str = "impact";
+
+/// The command lines that the leaf states will be refused, each with its reason: of the folders and the histories that `check`'s lines name; `tag:core`, a prefix that this version keeps for a later one; `nope.py`, at which no test stands; `--test` with no path; `--nope`, an option that the leaf does not take; `ORDY_OUTPUT=loud`, a value that the variable does not take; and the word `$'a\\xff'`, as a shell spells its bytes `a` and `0xff`, which is no text.
+const REFUSING: [(Reason, &str); 19] = [
+    (Reason::InvalidSelector, "ordy impact --test tag:core"),
+    (Reason::UnknownFolder, "ordy impact nope"),
+    (Reason::NoRepository, "ordy impact /tmp"),
+    (Reason::InsideRepository, "ordy impact shop/billing"),
+    (Reason::BareRepository, "ordy impact shop.git"),
+    (Reason::UnreadableFolder, "ordy impact locked"),
+    (Reason::NotATree, "ordy impact torn"),
+    (Reason::UnbuiltGraph, "ordy impact odd"),
+    (Reason::NoDefaultBase, "ordy impact lone"),
+    (Reason::NoSuchRevision, "ordy impact --base nope"),
+    (Reason::NoMergeBase, "ordy impact --base orphan"),
+    (Reason::ShallowHistory, "ordy impact cut --base HEAD~1"),
+    (
+        Reason::MissingObjects,
+        "ordy impact thin --at HEAD --base HEAD",
+    ),
+    (
+        Reason::InvalidPath,
+        "ordy impact hand --at HEAD --base HEAD",
+    ),
+    (
+        Reason::NamesNothing,
+        "ordy impact --base HEAD~1 --test nope.py",
+    ),
+    (Reason::InvalidOptionUse, "ordy impact --test"),
+    (Reason::UnknownOption, "ordy impact --nope"),
+    (Reason::InvalidSetting, "ORDY_OUTPUT=loud ordy impact"),
+    (Reason::InvalidWord, "ordy impact $'a\\xff'"),
+];
+
+/// Returns the leaf `impact` as a command of a tree, which asks `engine`.
+#[must_use]
+pub fn command(engine: Arc<dyn Engine>) -> Command {
+    let parameters = json!({
+        "type": "object",
+        "properties": {
+            "folder": {
+                "description": "The top of the repository whose change is asked about; the current folder when none is given.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": ECHO + 1
+            },
+            "base": {
+                "description": "The revision whose merge bases with the head are the base; the default branch of the history's remote when none is given.",
+                "type": "string",
+                "maxLength": ECHO + 1
+            },
+            "at": {
+                "description": "The revision whose files are the head, read from the history; the working tree as it stands when none is given.",
+                "type": "string",
+                "maxLength": ECHO + 1
+            },
+            "test": {
+                "description": "The path of one test, from the top: the answer then names that test alone, with the chain that says why the change reaches it.",
+                "type": "string",
+                "maxLength": ECHO + 1
+            }
+        },
+        "additionalProperties": false
+    });
+    let leaf = Leaf {
+        path: PATH.to_owned(),
+        description: "Say which tests a change can reach, each with the chain of imports that says why, which files pull the most tests, and which changed files no test reaches; every test is still to run, since no recording of a run is read to show what a test uses by no import.".to_owned(),
+        template: "ordy impact [<folder>] [--base <revision>] [--at <revision>] [--test <path>]".to_owned(),
+        parameters: serde_json::from_value(parameters).unwrap_or_default(),
+        result: serde_json::from_value(impact_schema()).unwrap_or_default(),
+        examples: vec![
+            "ordy impact --base HEAD~1".to_owned(),
+            "ordy impact --base HEAD~1 --test test_app.py".to_owned(),
+        ],
+        effect: Effect::Read,
+        errors: REFUSING.iter().map(|(reason, _)| *reason).collect(),
+    };
+    REFUSING.iter().fold(
+        Command::asking(leaf, args::resolve, move |asking, args| {
+            super::run::run(engine.as_ref(), asking, args)
+        })
+        .taking(&[BASE, AT, TEST]),
+        |command, (reason, line)| command.refusing(*reason, line),
+    )
+}

@@ -28,6 +28,6 @@ tree-git.workspace = true
 
 [dev-dependencies]
 formats.workspace = true
-# The TOML of the case whose second layer `tests/it/checked/first_hour.rs` runs,
-# read with its spans as `tools/replay` reads a case.
+# The TOML of the cases whose second layers `tests/it/checked/first_hour.rs` and
+# `tests/it/impacted.rs` run, read with its spans as `tools/replay` reads a case.
 toml = { version = "1.2.1", default-features = false, features = ["std", "parse"] }

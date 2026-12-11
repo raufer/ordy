@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A file's kind read from its path, by hand: each of the three that make a test file, and each near miss.
+//! A file's kind read from its path, by hand: each of the three that make a test file, and each near miss; and a test module, which its name alone makes.
 
-use super::{Kind, kind};
+use super::{Kind, kind, test_module};
 
 /// A file is a test file by its name or by a folder `tests` on its path, and a source file otherwise.
 ///
@@ -57,5 +57,35 @@ fn a_file_is_a_test_file_by_its_name_or_by_a_folder_tests_on_its_path() {
     }
     for path in sources {
         assert_eq!(kind(path), Kind::Source, "{path}");
+    }
+}
+
+/// A test module is a file that its name alone makes one: each is a test file, and a conftest, or a file kept under `tests`, is none.
+///
+/// Scenario: the members are four names of a test module, at the top, beside source and under a folder `tests`; and six files that are none: a conftest, a helper and an `__init__.py` under `tests`, a file under a folder whose name has the shape of a test module's, and two names that hold the shape elsewhere.
+///
+/// Expected behavior:
+/// - each of the four is a test module and a test file;
+/// - none of the six is a test module.
+#[test]
+fn a_test_module_is_made_by_its_name_alone() {
+    for path in [
+        "test_a.py",
+        "pkg/a_test.py",
+        "pkg/tests/test_a.py",
+        "tests/a_test.py",
+    ] {
+        assert!(test_module(path), "{path}");
+        assert_eq!(kind(path), Kind::Test, "{path}");
+    }
+    for path in [
+        "tests/conftest.py",
+        "tests/helpers.py",
+        "tests/__init__.py",
+        "test_data/a.py",
+        "mytest_a.py",
+        "core_test.py.py",
+    ] {
+        assert!(!test_module(path), "{path}");
     }
 }

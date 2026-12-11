@@ -4,6 +4,7 @@
 use super::asked::Asked;
 use crate::check::{Judged, Unjudged};
 use crate::compatible::{Checked, Unchecked};
+use crate::impact::{Impacted, Unimpacted};
 use crate::profile::Profile;
 use crate::question::{Chain, Members, Question, Unanswered, Unasked};
 
@@ -83,14 +84,32 @@ pub trait Engine: Send + Sync {
     /// # Errors
     ///
     /// The refusals of [`Engine::profile`] and of `profile --at`, as
-    /// [`Unjudged::Unanswered`], with the side of the revision refused;
+    /// [`Unresolved::Unanswered`], with the side of the revision refused;
     /// [`Unjudged::InvalidConfiguration`], [`Unjudged::TwoConfigurations`]
     /// and [`Unjudged::UnknownKey`], of the configuration at the head's
-    /// top; [`Unjudged::NoDefaultBase`], where no base is named and the
+    /// top; [`Unresolved::NoDefaultBase`], where no base is named and the
     /// history records no default branch; a cut history's refusal, or
-    /// [`Unjudged::NoMergeBase`], where the head and the base share no
+    /// [`Unresolved::NoMergeBase`], where the head and the base share no
     /// commit; and [`Unjudged::UnreadChange`], where a file that the change
     /// adds or changes, and that a held rule could judge, is not read whole
     /// on the head: in this order.
     fn judge(&self, asked: &Asked, base: Option<&str>) -> Result<Judged, Unjudged>;
+
+    /// Returns the tests that the change of the repository that `asked`
+    /// names can reach, its head and its base as [`Engine::judge`] has them,
+    /// with the chain of the test module at the path that `test` writes,
+    /// where it is given (`docs/spec/impact.md`).
+    ///
+    /// # Errors
+    ///
+    /// [`Unimpacted::NoPath`], where `test` writes no one path; the refusals
+    /// of [`Engine::judge`] that the folder, the head and the base give, as
+    /// [`Unimpacted::Unresolved`]; and [`Unimpacted::NoTest`], where no test
+    /// module of the head stands at that path: in this order.
+    fn impact(
+        &self,
+        asked: &Asked,
+        base: Option<&str>,
+        test: Option<&str>,
+    ) -> Result<Impacted, Unimpacted>;
 }

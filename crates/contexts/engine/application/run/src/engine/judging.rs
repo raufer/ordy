@@ -9,19 +9,8 @@ use ports::{Caches, Parser, Projects, Revisions, Tree, TreeError, WorkingTrees};
 use super::asked::Asked;
 use super::building::{Building, contracts, through};
 use crate::build;
-use crate::check::{self, Judged, Side, Unjudged};
-use crate::question::{Unanswered, unanswered};
-
-/// Returns the refusal, of a revision of `side` where it is one, that the
-/// tree's refusal `error` of the folder `folder` gives.
-fn refused(folder: &str, side: Side) -> impl Fn(TreeError) -> Unjudged + '_ {
-    move |error| Unjudged::of(unanswered(folder, error), side)
-}
-
-/// Returns the refusal of a revision of `side` where `unanswered` is one.
-const fn unbuilt(side: Side) -> impl Fn(Unanswered) -> Unjudged {
-    move |unanswered| Unjudged::of(unanswered, side)
-}
+use crate::check::{self, Judged, Unjudged};
+use crate::resolve::{self, Side, refused, unbuilt};
 
 /// Returns the moves from the base's tree `base` to the head's tree `head`,
 /// as the trees tell them, each from a path of the base to a path of the
@@ -84,13 +73,10 @@ where
         let projects = &self.outside().projects;
         let entries = self.entries_of(folder, tree).map_err(unbuilt(Side::Head))?;
         let listed = through(folder, &entries).map_err(unbuilt(Side::Head))?;
-        let configuration = check::configured(
-            (tree, &listed),
-            projects,
-            folder,
-            refused(folder, Side::Head),
-        )?;
-        let resolved = check::resolved(history, folder, asked.revision(), base)?;
+        let configuration = check::configured((tree, &listed), projects, folder, |error| {
+            refused(folder, Side::Head)(error).into()
+        })?;
+        let resolved = resolve::resolved(history, folder, asked.revision(), base)?;
         let (snapshot, said, linked) = self
             .built_through(folder, tree, (&entries, &listed), asked.roots())
             .map_err(unbuilt(Side::Head))?;

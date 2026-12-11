@@ -7,7 +7,8 @@ use std::sync::Arc;
 use ordy_cli::{Form, Stream, Tree, answer, tree};
 use run::compat::{Checked as Contract, Nominated, Pair, Report, Verdict};
 use run::judged::{
-    BaseAsked, Finding, Judged, Judgement, Side, Split, Undecided, Unjudged, Verdict as Judging,
+    BaseAsked, Finding, Judged, Judgement, Side, Split, Undecided, Unjudged, Unresolved,
+    Verdict as Judging,
 };
 use run::{
     Checked, Cycle, Files, Hop, HopWord, InMemory, Profile, Root, Roots, Source, Sure, Unanswered,
@@ -205,7 +206,7 @@ const fn rules_defaults() -> [(&'static str, &'static str, &'static str); 2] {
 }
 
 /// A line's folder, and the revision and the base that it asks, as the stand-in is asked them.
-type Asked = (&'static str, (Option<&'static str>, Option<&'static str>));
+pub(crate) type Asked = (&'static str, (Option<&'static str>, Option<&'static str>));
 
 /// Returns the page's example as the current folder's change against `HEAD~1`, whose base owes the example's cycle, with contracts at the top.
 fn owing() -> Judged {
@@ -226,17 +227,17 @@ fn owing() -> Judged {
 }
 
 /// Returns the refusal of `unanswered`, on the side `side`.
-const fn unanswered(unanswered: Unanswered, side: Side) -> Unjudged {
-    Unjudged::Unanswered { unanswered, side }
+const fn unanswered(unanswered: Unanswered, side: Side) -> Unresolved {
+    Unresolved::Unanswered { unanswered, side }
 }
 
-/// Returns the refusals of the native lines whose revisions do not answer, by what each line asks: no default branch, no such revision, no merge base, a cut history, a missing object and a name that some checkout refuses.
-fn unanswering() -> Vec<(Asked, Unjudged)> {
+/// Returns the refusals of a change whose revisions do not answer, by what a line of `check` or of `impact` asks: no default branch, no such revision, no merge base, a cut history, a missing object and a name that some checkout refuses.
+pub(crate) fn unanswering() -> Vec<(Asked, Unresolved)> {
     let empty = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
     vec![
         (
             ("lone", (None, None)),
-            Unjudged::NoDefaultBase {
+            Unresolved::NoDefaultBase {
                 folder: "lone".to_owned(),
                 remote: "origin".to_owned(),
                 branches: Vec::new(),
@@ -254,7 +255,7 @@ fn unanswering() -> Vec<(Asked, Unjudged)> {
         ),
         (
             (".", (None, Some("orphan"))),
-            Unjudged::NoMergeBase {
+            Unresolved::NoMergeBase {
                 folder: ".".to_owned(),
                 revision: "orphan".to_owned(),
             },
@@ -330,7 +331,9 @@ fn unreadable() -> Vec<(Asked, Unjudged)> {
 
 /// Returns `engine`, answering too the checks in the native reading that the leaf's example and refusing lines ask: the current folder's change against `HEAD~1`, as [`owing`] gives it; and each refusal of a native line, as the leaf's own list says.
 fn native(engine: InMemory) -> InMemory {
-    let refused = unanswering().into_iter().chain(unreadable());
+    let unanswering = unanswering().into_iter();
+    let unanswering = unanswering.map(|(asked, refusal)| (asked, Unjudged::from(refusal)));
+    let refused = unanswering.chain(unreadable());
     refused.fold(
         engine.with_judged(".", (None, Some("HEAD~1")), Ok(owing())),
         |engine, ((folder, asked), refusal)| engine.with_judged(folder, asked, Err(refusal)),
@@ -372,11 +375,11 @@ fn golden(case: &str, form: Form) -> PathBuf {
 fn every_answer_of_the_leaf_check_is_its_golden_and_exits_as_its_reading_says() {
     let program = crate::profile::program();
     let new = of_the_page(Ok(example()));
-    let no_base = of_the_page(Err(Unjudged::NoDefaultBase {
+    let no_base = of_the_page(Err(Unjudged::Unresolved(Unresolved::NoDefaultBase {
         folder: ".".to_owned(),
         remote: "origin".to_owned(),
         branches: vec!["origin/main".to_owned()],
-    }));
+    })));
     let overwrite = std::env::var("GOLDENS").is_ok_and(|value| value == "overwrite");
     let cases: [(&str, &Tree, &[&str], u8, bool); 8] = [
         ("new", &new, &["check"], 4, false),

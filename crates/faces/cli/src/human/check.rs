@@ -10,33 +10,51 @@ use serde_json::Value;
 const SHORT: usize = 12;
 
 /// Returns `many`, then `word`, or its plural, `words`, where `many` is not one.
-fn counted(many: u64, word: &str, words: &str) -> String {
+pub(super) fn counted(many: u64, word: &str, words: &str) -> String {
     format!("{many} {}", if many == 1 { word } else { words })
 }
 
 /// Returns the first characters of a commit's id.
-fn short(commit: &str) -> String {
+pub(super) fn short(commit: &str) -> String {
     plain(&commit.chars().take(SHORT).collect::<String>())
+}
+
+/// What a line says of a head that is the working tree, before its commit.
+pub(super) const OVER: &str = "the working tree over ";
+
+/// What a line says of a base read in a history that is cut.
+pub(super) const CUT: &str = ", in a cut history";
+
+/// Returns the base of a change: the revision `asked`, the remote's default branch where `from` says so, and its merge bases `commits`.
+pub(super) fn against(asked: &str, from: formats::BaseFrom, commits: &[&str]) -> String {
+    let from = match from {
+        formats::BaseFrom::Default => ", the remote's default branch",
+        formats::BaseFrom::Option => "",
+    };
+    let commits: Vec<String> = commits.iter().map(|commit| short(commit)).collect();
+    format!(
+        "against {}{from}, at {}",
+        plain(asked),
+        commits.join(" and ")
+    )
+}
+
+/// Writes the commands that may follow `output` to `text`.
+pub(super) fn following(text: &mut String, output: &Output) {
+    for (place, next) in output.next_actions().iter().enumerate() {
+        let lead = if place == 0 { "try   " } else { "      " };
+        text.push_str(lead);
+        text.push_str(&plain(&next.command));
+        text.push('\n');
+    }
 }
 
 /// Returns the first line: the base, where it came from, its merge bases, whether the history is cut, and the configuration read.
 fn first(record: &Record) -> String {
     let base = record.base.as_ref().map_or_else(String::new, |base| {
-        let from = match base.from {
-            formats::BaseFrom::Default => ", the remote's default branch",
-            formats::BaseFrom::Option => "",
-        };
-        let commits: Vec<String> = base.commits.iter().map(|commit| short(commit)).collect();
-        let cut = if base.shallow {
-            ", in a cut history"
-        } else {
-            ""
-        };
-        format!(
-            "against {}{from}, at {}{cut}",
-            plain(&base.asked),
-            commits.join(" and ")
-        )
+        let commits: Vec<&str> = base.commits.iter().map(String::as_str).collect();
+        let cut = if base.shallow { CUT } else { "" };
+        format!("{}{cut}", against(&base.asked, base.from, &commits))
     });
     let configuration = record.configuration.as_ref().map_or_else(
         || "no configuration".to_owned(),
@@ -49,13 +67,9 @@ fn first(record: &Record) -> String {
             None => format!("the configuration {}", plain(&configured.file)),
         },
     );
-    let head = if record.working {
-        "the working tree over "
-    } else {
-        ""
-    };
+    let over = if record.working { OVER } else { "" };
     format!(
-        "checked {head}{} {base}, with {configuration}\n",
+        "checked {over}{} {base}, with {configuration}\n",
         short(&record.commit)
     )
 }
@@ -200,11 +214,6 @@ pub(crate) fn rendering(output: &Output) -> Option<String> {
         "passed"
     };
     let _ = writeln!(text, "{word}");
-    for (place, next) in output.next_actions().iter().enumerate() {
-        let lead = if place == 0 { "try   " } else { "      " };
-        text.push_str(lead);
-        text.push_str(&plain(&next.command));
-        text.push('\n');
-    }
+    following(&mut text, output);
     Some(text)
 }

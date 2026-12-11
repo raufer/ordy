@@ -7,7 +7,7 @@ use formats::{Outcome, Output, PROGRAM, plain};
 use serde_json::Value;
 
 /// Returns the text at `key` of `value`, written plain, or nothing.
-fn text(value: &Value, key: &str) -> Option<String> {
+pub(super) fn text(value: &Value, key: &str) -> Option<String> {
     value.get(key).and_then(Value::as_str).map(plain)
 }
 
@@ -33,28 +33,33 @@ fn witness(result: &Value) -> Option<String> {
             text(chain, "start")?
         ),
     };
-    for hop in chain
-        .get("hops")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-    {
-        let file = text(hop, "file")?;
-        let at = hop
-            .get("line")
-            .and_then(Value::as_u64)
-            .map_or_else(String::new, |line| format!(":{line}"));
-        // A `String` takes every write, so this cannot fail.
-        let _ = writeln!(
-            rendering,
-            "  {file}{at} -> {} ({}, {}, {})",
-            text(hop, "imports")?,
-            text(hop, "edge")?,
-            text(hop, "when")?,
-            text(hop, "mechanism")?,
-        );
+    for hop in items(chain, "hops") {
+        rendering.push_str("  ");
+        rendering.push_str(&hopped(hop)?);
     }
     Some(rendering)
+}
+
+/// Returns the items of the list at `key` of `value`, none where it holds none.
+pub(super) fn items<'v>(value: &'v Value, key: &str) -> impl Iterator<Item = &'v Value> {
+    let list = value.get(key).and_then(Value::as_array);
+    list.into_iter().flatten()
+}
+
+/// Returns the line of one hop of a chain: the file that it leaves with its line, what it reaches, and how surely, when and by which mechanism.
+pub(super) fn hopped(hop: &Value) -> Option<String> {
+    let at = hop
+        .get("line")
+        .and_then(Value::as_u64)
+        .map_or_else(String::new, |line| format!(":{line}"));
+    Some(format!(
+        "{}{at} -> {} ({}, {}, {})\n",
+        text(hop, "file")?,
+        text(hop, "imports")?,
+        text(hop, "edge")?,
+        text(hop, "when")?,
+        text(hop, "mechanism")?,
+    ))
 }
 
 /// Writes the list of members `listed`, each under `key`, to `rendering`: its counts, of what `what` names, one and many, then a line for each member that it names, the possible ones marked, then how many more it counts.
@@ -64,12 +69,7 @@ fn members(rendering: &mut String, what: (&str, &str), listed: &Value, key: &str
     let what = if total == 1 { what.0 } else { what.1 };
     // A `String` takes every write, so neither this nor the writes below can fail.
     let _ = writeln!(rendering, "{total} {what}, {certain} of them certain");
-    for member in listed
-        .get("members")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-    {
+    for member in items(listed, "members") {
         let mark = if text(member, "certainty")? == "possible" {
             " (possible)"
         } else {

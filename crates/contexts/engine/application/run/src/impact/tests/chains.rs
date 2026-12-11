@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The file that a chain ends at where the change moves the edges of a file that it leaves alone, and the chain of the one test asked about (2.3, 2.6 and section 4 of `docs/spec/impact.md`).
+
+use ports::{MemoryProjects, Reading, StatedRoot};
+
+use super::{SHOP, asked, owed, these, with};
+use crate::check::tests::{FOLDER, engine, history};
+use crate::engine::{Asked, Engine};
+use crate::impact::{Impacted, Sought};
+
+/// Returns the hops of the chain of the test that `impacted` was asked about, each as its file, its line, what it imports and its mechanism.
+fn hops(impacted: &Impacted) -> Vec<(&str, Option<u32>, &str, &str)> {
+    let chain = impacted.asked.as_ref().and_then(|test| test.chain.as_ref());
+    chain
+        .unwrap()
+        .iter()
+        .map(|hop| {
+            (
+                hop.file.as_str(),
+                hop.line,
+                hop.imports.as_str(),
+                hop.mechanism.as_str(),
+            )
+        })
+        .collect()
+}
+
+/// A conftest that the change adds above a test owes the test by a chain that ends at the conftest, though no file of the base loaded it.
+///
+/// Scenario: the change adds `tests/conftest.py` above two tests, and edits nothing; the chain of `tests/test_alone.py` is asked.
+///
+/// Expected behavior:
+/// - both tests are owed, each one certain hop from the conftest, which pulls two;
+/// - the chain is the one hop from the test to the conftest, a conftest's, with no line;
+/// - the conftest, which both tests load, does not go untested.
+#[test]
+fn a_conftest_added_above_a_test_is_where_its_chain_ends() {
+    let added = with(&SHOP, "tests/conftest.py", "import pytest\n");
+
+    let impacted = asked(&SHOP, &added, Some("tests/test_alone.py"));
+
+    assert_eq!(
+        owed(&impacted),
+        these(&[
+            ("tests/test_alone.py", "1 tests/conftest.py"),
+            ("tests/test_orders.py", "1 tests/conftest.py"),
+        ])
+    );
+    assert_eq!(impacted.causes[0].tests, 2);
+    assert_eq!(
+        hops(&impacted),
+        [("tests/test_alone.py", None, "tests/conftest.py", "conftest")]
+    );
+    assert_eq!(impacted.untested.len(), 0);
+}
+
+/// A module that the change hides behind a new one owes the tests that reach it, by a chain that goes on to the new one, and no more to the old.
+///
+/// Scenario: the change adds the package `shop/rates/__init__.py` beside the module `shop/rates.py`, which Python then no longer finds, and edits neither the module nor `shop/orders.py`, which loads `shop.rates`; the chain of `tests/test_orders.py` is asked. Then the change that takes the package away again is asked of.
+///
+/// Expected behavior:
+/// - the test is owed, two hops from the package's `__init__.py`: the first on line 1 of the test, the second on line 1 of `orders.py`, an edge that the head alone holds;
+/// - the module, which the change leaves alone, is named by nothing;
+/// - back again, the chain ends at the package that the change removes, two hops from the test, since that is the file that the change touches.
+#[test]
+fn a_module_hidden_by_a_new_one_is_where_a_chain_goes_on() {
+    let hidden = with(&SHOP, "shop/rates/__init__.py", "RATE = 2\n");
+    let test = Some("tests/test_orders.py");
+
+    let (there, back) = (asked(&SHOP, &hidden, test), asked(&hidden, &SHOP, test));
+
+    let to_package = these(&[("tests/test_orders.py", "2 shop/rates/__init__.py")]);
+    assert_eq!(owed(&there), to_package);
+    assert_eq!(
+        hops(&there),
+        [
+            (
+                "tests/test_orders.py",
+                Some(1),
+                "shop/orders.py",
+                "import statement"
+            ),
+            (
+                "shop/orders.py",
+                Some(1),
+                "shop/rates/__init__.py",
+                "import statement"
+            ),
+        ]
+    );
+    assert_eq!(there.untested.len(), 0);
+    assert_eq!(owed(&back), to_package);
+}
+
+/// Where the change moves what a file loads and touches no file that it loads, the chain ends at that file.
+///
+/// Scenario: `tests/test_lib.py` loads `lib`, whose file is `code/lib.py`; the base has no project, and the head's `pyproject.toml` states the root `code`, so that `lib` is found. No Python file is touched.
+///
+/// Expected behavior:
+/// - `tests/test_lib.py` is owed, its chain of no hop ending at itself, a file that the change leaves alone.
+#[test]
+fn a_chain_ends_at_the_file_whose_edges_moved_where_no_touched_file_explains_it() {
+    let project = "[project]\n";
+    let base = [
+        ("code/lib.py", "x = 1\n"),
+        ("tests/test_lib.py", "import lib\n"),
+    ];
+    let rooted = with(&base, "pyproject.toml", project);
+    let projects = MemoryProjects::new().with(
+        project.as_bytes(),
+        Reading::Roots(vec![StatedRoot::itself("code")]),
+    );
+    let engine = engine(&rooted, history(&base, &rooted), projects);
+
+    let impacted = engine.impact(&Asked::at(FOLDER), None, None).unwrap();
+
+    assert_eq!(
+        owed(&impacted),
+        these(&[("tests/test_lib.py", "0 moved tests/test_lib.py")])
+    );
+}
+
+/// The one test asked about has its chain where one joins it, and none where the change touches it or does not owe it; the rest of the answer is the whole change's.
+///
+/// Scenario: `tests/test_orders.py` reaches `shop/rates.py`, and `tests/test_alone.py` and `tests/test_idle.py` load nothing; the change edits `rates.py` and `test_alone.py`. Each of the three tests is asked about, the first by its path from the top written with `//`; and then none.
+///
+/// Expected behavior:
+/// - `test_orders.py` has the two hops to `rates.py`;
+/// - `test_alone.py`, which the change touches, and `test_idle.py`, which it does not owe, have none;
+/// - each answer names the same tests owed and the same causes;
+/// - asked about none, the answer holds none.
+#[test]
+fn the_test_asked_about_has_its_chain_where_one_joins_it() {
+    let base = with(
+        &SHOP,
+        "tests/test_idle.py",
+        "def test_no():\n    assert 1\n",
+    );
+    let head = with(&base, "shop/rates.py", "RATE = 2\n");
+    let head = with(
+        &head,
+        "tests/test_alone.py",
+        "def test_one():\n    assert 2\n",
+    );
+    let ask = |test: &str| asked(&base, &head, Some(test));
+
+    let orders = ask("//tests/test_orders.py");
+    let (alone, idle) = (ask("tests/test_alone.py"), ask("tests/test_idle.py"));
+
+    assert_eq!(hops(&orders).len(), 2);
+    let none = |path: &str| {
+        Some(Sought {
+            path: path.to_owned(),
+            chain: None,
+        })
+    };
+    assert_eq!(alone.asked, none("tests/test_alone.py"));
+    assert_eq!(idle.asked, none("tests/test_idle.py"));
+    for other in [&alone, &idle] {
+        assert_eq!(
+            (&other.tests, &other.causes),
+            (&orders.tests, &orders.causes)
+        );
+    }
+    assert_eq!(asked(&base, &head, None).asked, None);
+}

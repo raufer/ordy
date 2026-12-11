@@ -4,9 +4,10 @@
 use ports::{MemoryProjects, MemoryRevisions};
 
 use super::{FOLDER, engine, history, judged};
-use crate::check::{Side, Unjudged};
+use crate::check::Unjudged;
 use crate::engine::{Asked, Engine};
 use crate::question::Unanswered;
+use crate::resolve::{Side, Unresolved};
 
 /// The files that every revision here holds.
 const BASE: [(&str, &str); 3] = [
@@ -66,12 +67,12 @@ fn a_repository_whose_head_names_no_commit_is_refused() {
 
     assert_eq!(
         refused,
-        Err(Unjudged::Unanswered {
-            unanswered: Unanswered::NoSuchRevision {
+        Err(Unjudged::from(Unresolved::of(
+            Unanswered::NoSuchRevision {
                 folder: FOLDER.to_owned(),
                 revision: "HEAD".to_owned(),
             },
-            side: Side::Head,
-        })
+            Side::Head,
+        )))
     );
 }

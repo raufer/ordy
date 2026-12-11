@@ -29,9 +29,9 @@ for sdist in release-out/*.tar.gz; do
     echo "::error title=release::the source distribution $name builds $(basename "$built"), which is no wheel that the build made"
     exit 1
   fi
-  if ! cmp -s <(unzip -p "$built" '*.dist-info/METADATA') <(unzip -p "$shipped" '*.dist-info/METADATA'); then
+  if ! cmp -s <(python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$built") <(python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$shipped"); then
     echo "::error title=release::the wheel built from $name states other metadata than $(basename "$shipped"):"
-    diff <(unzip -p "$built" '*.dist-info/METADATA') <(unzip -p "$shipped" '*.dist-info/METADATA') || true
+    diff <(python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$built") <(python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$shipped") || true
     exit 1
   fi
   count=$((count + 1))
@@ -166,7 +166,7 @@ for tool in $TOOLS; do
   case "$kind" in
     tar.gz) tar -xzf "$archive" -C "$work/tools/$tool" ;;
     tar.xz) tar -xJf "$archive" -C "$work/tools/$tool" ;;
-    zip) unzip -q "$archive" -d "$work/tools/$tool" ;;
+    zip) python3 -I -m zipfile -e "$archive" "$work/tools/$tool" ;;
     *)
       echo "::error title=release::the archive of $tool is of the kind $kind, which the release does not unpack"
       exit 1

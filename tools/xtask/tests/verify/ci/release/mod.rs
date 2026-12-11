@@ -10,7 +10,8 @@
 //! the workflow whole to its tables. `attached.rs` and `added.rs` run two
 //! of the job's steps as the workflow holds them: the entry that it
 //! attaches is the command's line, and it publishes from the commit that
-//! added the entry alone.
+//! added the entry alone. `programs.rs` holds that no script runs a
+//! program that a runner of the release lacks.
 
 mod added;
 mod attached;
@@ -18,10 +19,12 @@ mod credentials;
 mod notices;
 mod planted;
 mod profiles;
+mod programs;
 mod scripts;
 mod table;
 mod tools;
 mod whole;
 
 pub(super) use credentials::reaching;
+pub(super) use programs::lacking;
 pub(super) use tools::fetched;

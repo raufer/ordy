@@ -135,7 +135,7 @@ jobs:
             case "$kind" in
               tar.gz) tar -xzf "$archive" -C "$work/tools/$tool" ;;
               tar.xz) tar -xJf "$archive" -C "$work/tools/$tool" ;;
-              zip) unzip -q "$archive" -d "$work/tools/$tool" ;;
+              zip) python3 -I -m zipfile -e "$archive" "$work/tools/$tool" ;;
               *)
                 echo "::error title=release::the archive of $tool is of the kind $kind, which the release does not unpack"
                 exit 1
@@ -282,7 +282,7 @@ jobs:
             case "$kind" in
               tar.gz) tar -xzf "$archive" -C "$work/tools/$tool" ;;
               tar.xz) tar -xJf "$archive" -C "$work/tools/$tool" ;;
-              zip) unzip -q "$archive" -d "$work/tools/$tool" ;;
+              zip) python3 -I -m zipfile -e "$archive" "$work/tools/$tool" ;;
               *)
                 echo "::error title=release::the archive of $tool is of the kind $kind, which the release does not unpack"
                 exit 1
@@ -434,7 +434,7 @@ jobs:
                 continue
               fi
               wheels=$((wheels + 1))
-              unzip -p "$found" '*.dist-info/METADATA' > "$meta/METADATA"
+              python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$found" > "$meta/METADATA"
               expect "$meta/METADATA" Version "$py"
               case "$wheel" in
                 ordy-*) expect "$meta/METADATA" Name ordy ;;
@@ -451,7 +451,7 @@ jobs:
               if [ "$(sorted "${platforms%.whl}")" != manylinux2014_x86_64.manylinux_2_17_x86_64 ]; then
                 refuse "$file does not carry exactly the platform tags manylinux2014_x86_64.manylinux_2_17_x86_64, at its floor"
               fi
-              unzip -p "$file" '*.dist-info/METADATA' > "$meta/METADATA"
+              python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$file" > "$meta/METADATA"
               expect "$meta/METADATA" Name ordy-api
               expect "$meta/METADATA" Version "$py"
               expect "$meta/METADATA" Requires-Dist "ordy==$py"
@@ -484,7 +484,7 @@ jobs:
             rm -rf "$meta/archive"
             mkdir -p "$meta/archive"
             case "$archive" in
-              *.zip) unzip -q "$archive" -d "$meta/archive" ;;
+              *.zip) python3 -I -m zipfile -e "$archive" "$meta/archive" ;;
               *) tar -xJf "$archive" -C "$meta/archive" ;;
             esac
             program=$(find "$meta/archive" -type f \( -name ordy -o -name ordy.exe \) | head -n 1)
@@ -524,9 +524,9 @@ jobs:
               echo "::error title=release::the source distribution $name builds $(basename "$built"), which is no wheel that the build made"
               exit 1
             fi
-            if ! cmp -s <(unzip -p "$built" '*.dist-info/METADATA') <(unzip -p "$shipped" '*.dist-info/METADATA'); then
+            if ! cmp -s <(python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$built") <(python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$shipped"); then
               echo "::error title=release::the wheel built from $name states other metadata than $(basename "$shipped"):"
-              diff <(unzip -p "$built" '*.dist-info/METADATA') <(unzip -p "$shipped" '*.dist-info/METADATA') || true
+              diff <(python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$built") <(python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$shipped") || true
               exit 1
             fi
             count=$((count + 1))
@@ -711,7 +711,7 @@ jobs:
             case "$kind" in
               tar.gz) tar -xzf "$archive" -C "$work/tools/$tool" ;;
               tar.xz) tar -xJf "$archive" -C "$work/tools/$tool" ;;
-              zip) unzip -q "$archive" -d "$work/tools/$tool" ;;
+              zip) python3 -I -m zipfile -e "$archive" "$work/tools/$tool" ;;
               *)
                 echo "::error title=release::the archive of $tool is of the kind $kind, which the release does not unpack"
                 exit 1
@@ -821,7 +821,7 @@ jobs:
                 continue
               fi
               wheels=$((wheels + 1))
-              unzip -p "$found" '*.dist-info/METADATA' > "$meta/METADATA"
+              python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$found" > "$meta/METADATA"
               expect "$meta/METADATA" Version "$py"
               case "$wheel" in
                 ordy-*) expect "$meta/METADATA" Name ordy ;;
@@ -838,7 +838,7 @@ jobs:
               if [ "$(sorted "${platforms%.whl}")" != manylinux2014_x86_64.manylinux_2_17_x86_64 ]; then
                 refuse "$file does not carry exactly the platform tags manylinux2014_x86_64.manylinux_2_17_x86_64, at its floor"
               fi
-              unzip -p "$file" '*.dist-info/METADATA' > "$meta/METADATA"
+              python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$file" > "$meta/METADATA"
               expect "$meta/METADATA" Name ordy-api
               expect "$meta/METADATA" Version "$py"
               expect "$meta/METADATA" Requires-Dist "ordy==$py"
@@ -871,7 +871,7 @@ jobs:
             rm -rf "$meta/archive"
             mkdir -p "$meta/archive"
             case "$archive" in
-              *.zip) unzip -q "$archive" -d "$meta/archive" ;;
+              *.zip) python3 -I -m zipfile -e "$archive" "$meta/archive" ;;
               *) tar -xJf "$archive" -C "$meta/archive" ;;
             esac
             program=$(find "$meta/archive" -type f \( -name ordy -o -name ordy.exe \) | head -n 1)
@@ -1048,7 +1048,7 @@ jobs:
             case "$kind" in
               tar.gz) tar -xzf "$archive" -C "$work/tools/$tool" ;;
               tar.xz) tar -xJf "$archive" -C "$work/tools/$tool" ;;
-              zip) unzip -q "$archive" -d "$work/tools/$tool" ;;
+              zip) python3 -I -m zipfile -e "$archive" "$work/tools/$tool" ;;
               *)
                 echo "::error title=release::the archive of $tool is of the kind $kind, which the release does not unpack"
                 exit 1
@@ -1194,7 +1194,7 @@ jobs:
                 continue
               fi
               wheels=$((wheels + 1))
-              unzip -p "$found" '*.dist-info/METADATA' > "$meta/METADATA"
+              python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$found" > "$meta/METADATA"
               expect "$meta/METADATA" Version "$py"
               case "$wheel" in
                 ordy-*) expect "$meta/METADATA" Name ordy ;;
@@ -1211,7 +1211,7 @@ jobs:
               if [ "$(sorted "${platforms%.whl}")" != manylinux2014_x86_64.manylinux_2_17_x86_64 ]; then
                 refuse "$file does not carry exactly the platform tags manylinux2014_x86_64.manylinux_2_17_x86_64, at its floor"
               fi
-              unzip -p "$file" '*.dist-info/METADATA' > "$meta/METADATA"
+              python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$file" > "$meta/METADATA"
               expect "$meta/METADATA" Name ordy-api
               expect "$meta/METADATA" Version "$py"
               expect "$meta/METADATA" Requires-Dist "ordy==$py"
@@ -1244,7 +1244,7 @@ jobs:
             rm -rf "$meta/archive"
             mkdir -p "$meta/archive"
             case "$archive" in
-              *.zip) unzip -q "$archive" -d "$meta/archive" ;;
+              *.zip) python3 -I -m zipfile -e "$archive" "$meta/archive" ;;
               *) tar -xJf "$archive" -C "$meta/archive" ;;
             esac
             program=$(find "$meta/archive" -type f \( -name ordy -o -name ordy.exe \) | head -n 1)
@@ -1421,7 +1421,7 @@ jobs:
             case "$kind" in
               tar.gz) tar -xzf "$archive" -C "$work/tools/$tool" ;;
               tar.xz) tar -xJf "$archive" -C "$work/tools/$tool" ;;
-              zip) unzip -q "$archive" -d "$work/tools/$tool" ;;
+              zip) python3 -I -m zipfile -e "$archive" "$work/tools/$tool" ;;
               *)
                 echo "::error title=release::the archive of $tool is of the kind $kind, which the release does not unpack"
                 exit 1
@@ -1567,7 +1567,7 @@ jobs:
                 continue
               fi
               wheels=$((wheels + 1))
-              unzip -p "$found" '*.dist-info/METADATA' > "$meta/METADATA"
+              python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$found" > "$meta/METADATA"
               expect "$meta/METADATA" Version "$py"
               case "$wheel" in
                 ordy-*) expect "$meta/METADATA" Name ordy ;;
@@ -1584,7 +1584,7 @@ jobs:
               if [ "$(sorted "${platforms%.whl}")" != manylinux2014_x86_64.manylinux_2_17_x86_64 ]; then
                 refuse "$file does not carry exactly the platform tags manylinux2014_x86_64.manylinux_2_17_x86_64, at its floor"
               fi
-              unzip -p "$file" '*.dist-info/METADATA' > "$meta/METADATA"
+              python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$file" > "$meta/METADATA"
               expect "$meta/METADATA" Name ordy-api
               expect "$meta/METADATA" Version "$py"
               expect "$meta/METADATA" Requires-Dist "ordy==$py"
@@ -1617,7 +1617,7 @@ jobs:
             rm -rf "$meta/archive"
             mkdir -p "$meta/archive"
             case "$archive" in
-              *.zip) unzip -q "$archive" -d "$meta/archive" ;;
+              *.zip) python3 -I -m zipfile -e "$archive" "$meta/archive" ;;
               *) tar -xJf "$archive" -C "$meta/archive" ;;
             esac
             program=$(find "$meta/archive" -type f \( -name ordy -o -name ordy.exe \) | head -n 1)
@@ -1797,7 +1797,7 @@ jobs:
             case "$kind" in
               tar.gz) tar -xzf "$archive" -C "$work/tools/$tool" ;;
               tar.xz) tar -xJf "$archive" -C "$work/tools/$tool" ;;
-              zip) unzip -q "$archive" -d "$work/tools/$tool" ;;
+              zip) python3 -I -m zipfile -e "$archive" "$work/tools/$tool" ;;
               *)
                 echo "::error title=release::the archive of $tool is of the kind $kind, which the release does not unpack"
                 exit 1
@@ -1943,7 +1943,7 @@ jobs:
                 continue
               fi
               wheels=$((wheels + 1))
-              unzip -p "$found" '*.dist-info/METADATA' > "$meta/METADATA"
+              python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$found" > "$meta/METADATA"
               expect "$meta/METADATA" Version "$py"
               case "$wheel" in
                 ordy-*) expect "$meta/METADATA" Name ordy ;;
@@ -1960,7 +1960,7 @@ jobs:
               if [ "$(sorted "${platforms%.whl}")" != manylinux2014_x86_64.manylinux_2_17_x86_64 ]; then
                 refuse "$file does not carry exactly the platform tags manylinux2014_x86_64.manylinux_2_17_x86_64, at its floor"
               fi
-              unzip -p "$file" '*.dist-info/METADATA' > "$meta/METADATA"
+              python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$file" > "$meta/METADATA"
               expect "$meta/METADATA" Name ordy-api
               expect "$meta/METADATA" Version "$py"
               expect "$meta/METADATA" Requires-Dist "ordy==$py"
@@ -1993,7 +1993,7 @@ jobs:
             rm -rf "$meta/archive"
             mkdir -p "$meta/archive"
             case "$archive" in
-              *.zip) unzip -q "$archive" -d "$meta/archive" ;;
+              *.zip) python3 -I -m zipfile -e "$archive" "$meta/archive" ;;
               *) tar -xJf "$archive" -C "$meta/archive" ;;
             esac
             program=$(find "$meta/archive" -type f \( -name ordy -o -name ordy.exe \) | head -n 1)
@@ -2197,7 +2197,7 @@ jobs:
                 continue
               fi
               wheels=$((wheels + 1))
-              unzip -p "$found" '*.dist-info/METADATA' > "$meta/METADATA"
+              python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$found" > "$meta/METADATA"
               expect "$meta/METADATA" Version "$py"
               case "$wheel" in
                 ordy-*) expect "$meta/METADATA" Name ordy ;;
@@ -2214,7 +2214,7 @@ jobs:
               if [ "$(sorted "${platforms%.whl}")" != manylinux2014_x86_64.manylinux_2_17_x86_64 ]; then
                 refuse "$file does not carry exactly the platform tags manylinux2014_x86_64.manylinux_2_17_x86_64, at its floor"
               fi
-              unzip -p "$file" '*.dist-info/METADATA' > "$meta/METADATA"
+              python3 -I -c 'import sys, zipfile; wheel = zipfile.ZipFile(sys.argv[1]); [metadata] = [name for name in wheel.namelist() if name.endswith(".dist-info/METADATA")]; sys.stdout.buffer.write(wheel.read(metadata))' "$file" > "$meta/METADATA"
               expect "$meta/METADATA" Name ordy-api
               expect "$meta/METADATA" Version "$py"
               expect "$meta/METADATA" Requires-Dist "ordy==$py"
@@ -2247,7 +2247,7 @@ jobs:
             rm -rf "$meta/archive"
             mkdir -p "$meta/archive"
             case "$archive" in
-              *.zip) unzip -q "$archive" -d "$meta/archive" ;;
+              *.zip) python3 -I -m zipfile -e "$archive" "$meta/archive" ;;
               *) tar -xJf "$archive" -C "$meta/archive" ;;
             esac
             program=$(find "$meta/archive" -type f \( -name ordy -o -name ordy.exe \) | head -n 1)
@@ -2366,7 +2366,7 @@ jobs:
             case "$kind" in
               tar.gz) tar -xzf "$archive" -C "$work/tools/$tool" ;;
               tar.xz) tar -xJf "$archive" -C "$work/tools/$tool" ;;
-              zip) unzip -q "$archive" -d "$work/tools/$tool" ;;
+              zip) python3 -I -m zipfile -e "$archive" "$work/tools/$tool" ;;
               *)
                 echo "::error title=release::the archive of $tool is of the kind $kind, which the release does not unpack"
                 exit 1

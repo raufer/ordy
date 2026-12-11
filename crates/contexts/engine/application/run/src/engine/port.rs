@@ -84,12 +84,12 @@ pub trait Engine: Send + Sync {
     /// # Errors
     ///
     /// The refusals of [`Engine::profile`] and of `profile --at`, as
-    /// [`Unresolved::Unanswered`], with the side of the revision refused;
+    /// [`Unresolved::Unanswered`](crate::resolve::Unresolved::Unanswered), with the side of the revision refused;
     /// [`Unjudged::InvalidConfiguration`], [`Unjudged::TwoConfigurations`]
     /// and [`Unjudged::UnknownKey`], of the configuration at the head's
-    /// top; [`Unresolved::NoDefaultBase`], where no base is named and the
+    /// top; [`Unresolved::NoDefaultBase`](crate::resolve::Unresolved::NoDefaultBase), where no base is named and the
     /// history records no default branch; a cut history's refusal, or
-    /// [`Unresolved::NoMergeBase`], where the head and the base share no
+    /// [`Unresolved::NoMergeBase`](crate::resolve::Unresolved::NoMergeBase), where the head and the base share no
     /// commit; and [`Unjudged::UnreadChange`], where a file that the change
     /// adds or changes, and that a held rule could judge, is not read whole
     /// on the head: in this order.

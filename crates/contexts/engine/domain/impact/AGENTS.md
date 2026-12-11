@@ -14,9 +14,9 @@ Owns:
 
 - **change**: two graphs aligned, the files touched and those that may load any file, `Change`.
 - **differing**: a file that the change leaves alone and whose edges differ, a start as a touched one is.
-- **reason**: why one test is owed, `Reason`: changed, or reached with how surely, in how many hops and from which start.
+- **owing**: why one test is owed, `Reason`: changed, or reached with how surely, in how many hops and from which start.
 - **step**: a hop of a chain with the graph that holds it, `Step`.
-- **selection**: the tests that a head owes against its bases, with the causes and the untested files, `Selection`.
+- **selected**: the tests that a head owes against its bases, with the causes and the untested files, `Selection`.
 
 Reads from below: graph, base, head, alignment, difference, edge, certain, possible, point, hop word, mechanism, route, witness and test module, as [`graph`](../graph/AGENTS.md) defines them.
 

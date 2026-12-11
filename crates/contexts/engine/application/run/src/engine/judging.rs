@@ -7,7 +7,8 @@ use graph::{Base, Graph};
 use ports::{Caches, Parser, Projects, Revisions, Tree, TreeError, WorkingTrees};
 
 use super::asked::Asked;
-use super::building::{Building, contracts, through};
+use super::building::{Building, through};
+use super::contracts::contracts;
 use crate::build;
 use crate::check::{self, Judged, Unjudged};
 use crate::resolve::{self, Side, refused, unbuilt};

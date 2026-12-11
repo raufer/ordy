@@ -7,9 +7,9 @@ use std::process::Output;
 use formats::Outcome;
 use toml::de::DeTable;
 
+use super::{answered, at, block, made, tables, text};
 use crate::lines::git;
 use crate::profile::{fresh, placed, ran};
-use super::{answered, at, block, made, tables, text};
 
 /// The case of a selection, as the tree holds it.
 const CASE: &str = include_str!("../../../../../../docs/spec/cases/u05-selection.md");
@@ -97,9 +97,7 @@ fn the_tests_of_the_case_of_a_selection_are_its_first_layer_s() {
     );
     let owed = tests(whole);
     let owed = owed.iter().filter_map(|test| test.split(' ').next());
-    let mut listed: Vec<&str> = owed
-        .chain(["tests/api/conftest.py"])
-        .collect();
+    let mut listed: Vec<&str> = owed.chain(["tests/api/conftest.py"]).collect();
     listed.sort_unstable();
     assert_eq!(listed, chosen);
     let fields = [

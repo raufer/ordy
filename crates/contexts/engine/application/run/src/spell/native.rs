@@ -12,6 +12,7 @@ use super::refused::Refused;
 use crate::check::{self, Finding, Judged, Judgement, Split};
 use crate::engine::{Asked, Engine};
 use crate::question::Sure;
+use crate::resolve::BaseAsked;
 
 /// What a check in the native reading answers, in the published language:
 /// its record, and whether the top holds import-linter's contracts, so
@@ -111,6 +112,19 @@ fn finding(finding: &Finding) -> formats::Finding {
     }
 }
 
+/// Returns the base of a change in the published language.
+pub(super) fn base(base: &BaseAsked) -> Base {
+    Base {
+        asked: base.asked.clone(),
+        from: if base.default {
+            BaseFrom::Default
+        } else {
+            BaseFrom::Option
+        },
+        commits: base.commits.clone(),
+        shallow: base.shallow,
+    }
+}
 /// Returns the part of a record that counts `total` items and names `named`, each spelled by `item`.
 fn shown<T, I>(total: usize, named: &[T], item: impl Fn(&T) -> I) -> Shown<I> {
     let total = u64::try_from(total).unwrap_or(u64::MAX);
@@ -125,16 +139,7 @@ fn recorded(judged: &Judged, version: &str) -> Record {
         commit: judged.commit.clone(),
         working: judged.working,
         refuses: judged.refuses,
-        base: Some(Base {
-            asked: judged.base.asked.clone(),
-            from: if judged.base.default {
-                BaseFrom::Default
-            } else {
-                BaseFrom::Option
-            },
-            commits: judged.base.commits.clone(),
-            shallow: judged.base.shallow,
-        }),
+        base: Some(base(&judged.base)),
         configuration: judged
             .configuration
             .as_ref()

@@ -1,0 +1,20 @@
+impact of the working tree over 5e1f9b2c0d4a against origin/main, the remote's default branch, at 9a0b1c2d3e4f
+everything: every test is to run
+  unrecorded: No recording of a run of the suite is read, so what a test uses besides the modules that it loads, such as a data file that it opens, is not known.
+    fix: Run every test; `tests` and `causes` say which the change can reach, to run first.
+  unparsed: The change touches a file that is not read whole, so what it loads is not known.
+    shop/rates.py
+    fix: Mend each file of `paths` so that the whole of it reads as Python: `ordy profile` lists it under `unread`, as not admitted or capped.
+3 of 214 tests can be reached by the change
+pulled by
+  shop/rates.py: 2 tests
+  tests/test_fees.py: 1 test
+reached
+  `tests/test_orders.py` reaches `shop/rates.py`, which the change touches.
+    tests/test_orders.py:3 -> shop/orders.py (certain, at import, import statement)
+    shop/orders.py:12 -> shop/rates.py (certain, later, import statement)
+no test reaches
+  shop/vouchers.py
+try   ordy dependents //shop/rates.py --only kind:test
+      ordy describe impact
+      ordy describe

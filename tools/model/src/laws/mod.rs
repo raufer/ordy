@@ -7,6 +7,7 @@
 //! `strategy/judged.rs` draws only the rules that an implementation judges,
 //! `strategy/derived.rs` the graphs that a law compares with a case's own,
 //! `strategy/moving.rs` a head whose files moved, with the moves,
+//! `strategy/change.rs` a change of a base into a head,
 //! `strategy/universes.rs` the universes of a rule, `strategy/sets.rs`
 //! trees, and selectors and rules of the whole selector page, and
 //! `strategy/spelled.rs` the texts that write a selector, and broken ones;
@@ -89,9 +90,9 @@ pub use points::a_later_point_never_follows_fewer_edges;
 pub use random::Random;
 pub use signs::{a_rule_holds_where_its_sign_says, a_rule_of_wider_sets_holds_where_its_sign_says};
 pub use strategy::{
-    Hand, MECHANISMS, Mix, at_a_negative_place, between, broken, changed, edge, followed, graph,
-    grown, judged, lacking, larger, later, learnt, moved, named, nested, renamed, rewired, rule,
-    selector, set, shuffled, smaller, spelled, subject, tree, universe, until, wide_rule,
+    Hand, MECHANISMS, Mix, at_a_negative_place, between, broken, change, changed, edge, followed,
+    graph, grown, judged, lacking, larger, later, learnt, moved, named, nested, renamed, rewired,
+    rule, selector, set, shuffled, smaller, spelled, subject, tree, universe, until, wide_rule,
 };
 pub use units::the_unit_graph_proves_kept_alone;
 pub use verdicts::verdicts_are_three_valued;

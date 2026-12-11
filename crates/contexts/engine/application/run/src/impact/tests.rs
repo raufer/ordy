@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Which tests a change can reach, asked of the engine that builds each graph over the in-memory forms of the ports and Ruff's parser: `kinds.rs`, a change of each kind; `chains.rs`, the file that a chain ends at and the chain of one test; `many.rs`, a change that thousands of tests reach by long chains; `bases.rs`, the head, the base, several merge bases and graphs that an earlier run kept; `refused.rs`, each refusal and which comes first; `unread.rs`, the files that the head does not read whole.
+
+use ports::MemoryProjects;
+
+use crate::check::tests::{FOLDER, engine, history};
+use crate::engine::{Asked, Engine};
+use crate::impact::{End, Impacted, Owing};
+use crate::question::Sure;
+
+mod bases;
+mod chains;
+mod kinds;
+mod many;
+mod refused;
+mod unread;
+
+/// The files of a tree, each its path and its text.
+type Files<'a> = [(&'a str, &'a str)];
+
+/// A package whose `orders.py` loads `rates.py`, which a test reaches through it, and a test of nothing.
+const SHOP: [(&str, &str); 5] = [
+    ("shop/__init__.py", ""),
+    ("shop/orders.py", "import shop.rates\n"),
+    ("shop/rates.py", "RATE = 1\n"),
+    ("tests/test_alone.py", "def test_one():\n    assert 1\n"),
+    ("tests/test_orders.py", "import shop.orders\n"),
+];
+
+/// Returns `files` with `path` holding `text`, in place of what it held or added.
+fn with<'a>(files: &Files<'a>, path: &'a str, text: &'a str) -> Vec<(&'a str, &'a str)> {
+    let mut changed = without(files, path);
+    changed.push((path, text));
+    changed
+}
+
+/// Returns `files` without `path`.
+fn without<'a>(files: &Files<'a>, path: &str) -> Vec<(&'a str, &'a str)> {
+    files
+        .iter()
+        .copied()
+        .filter(|(held, _)| *held != path)
+        .collect()
+}
+
+/// Returns what the change of `base` into `head` can reach, the head the working tree and a commit alike, with the chain of `test` where one is given.
+fn asked(base: &Files<'_>, head: &Files<'_>, test: Option<&str>) -> Impacted {
+    engine(head, history(base, head), MemoryProjects::new())
+        .impact(&Asked::at(FOLDER), None, test)
+        .unwrap()
+}
+
+/// Returns each test owed by `impacted`, with why in one line: `changed`; or its certainty where it is possible, its hops and the file that its chain ends at, with `moved` or `any` where the change leaves that file alone.
+fn owed(impacted: &Impacted) -> Vec<(&str, String)> {
+    impacted
+        .tests
+        .iter()
+        .map(|test| {
+            let why = match &test.why {
+                Owing::Changed => "changed".to_owned(),
+                Owing::Reached { sure, end, hops } => {
+                    let sure = match sure {
+                        Sure::Certain => "",
+                        Sure::Possible => "possible ",
+                    };
+                    let end = match end {
+                        End::Touched(path) => path.clone(),
+                        End::Moved(path) => format!("moved {path}"),
+                        End::LoadsAny(path) => format!("any {path}"),
+                    };
+                    format!("{sure}{hops} {end}")
+                }
+            };
+            (test.path.as_str(), why)
+        })
+        .collect()
+}
+
+/// Returns `tests`, each with why, as [`owed`] gives them.
+fn these<'a>(tests: &[(&'a str, &str)]) -> Vec<(&'a str, String)> {
+    tests
+        .iter()
+        .map(|(path, why)| (*path, (*why).to_owned()))
+        .collect()
+}
+
+/// Returns the hops of the chain of the test that `impacted` was asked about, each as its file, its line, what it imports and its mechanism.
+fn hops(impacted: &Impacted) -> Vec<(&str, Option<u32>, &str, &str)> {
+    let chain = impacted.asked.as_ref().and_then(|test| test.chain.as_ref());
+    chain
+        .unwrap()
+        .iter()
+        .map(|hop| {
+            (
+                hop.file.as_str(),
+                hop.line,
+                hop.imports.as_str(),
+                hop.mechanism.as_str(),
+            )
+        })
+        .collect()
+}

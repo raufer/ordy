@@ -7,8 +7,10 @@ use super::asked::Asked;
 use super::port::Engine;
 use crate::check::{Judged, Unjudged};
 use crate::compatible::{Checked, Unchecked};
+use crate::impact::{Impacted, Unimpacted};
 use crate::profile::Profile;
 use crate::question::{Chain, Members, Question, Unanswered, Unasked};
+use crate::resolve::{Side, Unresolved};
 
 /// Names the question that an answer in memory is of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -34,11 +36,22 @@ pub struct InMemory {
     members: BTreeMap<(String, Of, Question), Result<Members, Unasked>>,
     checks: BTreeMap<(String, Option<String>), Result<Checked, Unchecked>>,
     judged: BTreeMap<Judging, Result<Judged, Unjudged>>,
+    impacted: BTreeMap<(Judging, Option<String>), Result<Impacted, Unimpacted>>,
 }
 
 /// What a check in the native reading is asked of: the folder, the head's
 /// revision where one is named, and the base where one is named.
 type Judging = (String, Option<String>, Option<String>);
+
+/// Returns what a change is asked of: the folder `folder`, the head that
+/// `at` names and the base that `base` names.
+fn judging(folder: &str, at: Option<&str>, base: Option<&str>) -> Judging {
+    (
+        folder.to_owned(),
+        at.map(str::to_owned),
+        base.map(str::to_owned),
+    )
+}
 
 impl InMemory {
     /// Returns an engine that holds no folder.
@@ -51,6 +64,7 @@ impl InMemory {
             members: BTreeMap::new(),
             checks: BTreeMap::new(),
             judged: BTreeMap::new(),
+            impacted: BTreeMap::new(),
         }
     }
 
@@ -64,12 +78,24 @@ impl InMemory {
         (at, base): (Option<&str>, Option<&str>),
         answer: Result<Judged, Unjudged>,
     ) -> Self {
-        let asked = (
-            folder.into(),
-            at.map(str::to_owned),
-            base.map(str::to_owned),
-        );
-        self.judged.insert(asked, answer);
+        self.judged
+            .insert(judging(&folder.into(), at, base), answer);
+        self
+    }
+
+    /// Returns the engine, which answers which tests the change of the
+    /// folder `folder` can reach, at the head that `at` names and against
+    /// the base that `base` names, where `test` is the one asked about, with
+    /// `answer`.
+    #[must_use]
+    pub fn with_impact(
+        mut self,
+        folder: impl Into<String>,
+        (at, base, test): (Option<&str>, Option<&str>, Option<&str>),
+        answer: Result<Impacted, Unimpacted>,
+    ) -> Self {
+        let asked = (judging(&folder.into(), at, base), test.map(str::to_owned));
+        self.impacted.insert(asked, answer);
         self
     }
 
@@ -138,7 +164,6 @@ impl InMemory {
         self
     }
 
-    /// Returns what was given for `question` of `of` from the folder that `asked` names, and no such folder where nothing was.
     /// Returns the engine, answering `check` of `folder`, with the file that `file` names or with none named, with `answer`; any other folder or file is refused as `profile` refuses its folder.
     #[must_use]
     pub fn with_check(
@@ -152,21 +177,21 @@ impl InMemory {
         self
     }
 
+    /// Returns what was given for `question` of `of` from the folder that `asked` names, and no such folder where nothing was.
     fn members(&self, asked: &Asked, of: Of, question: &Question) -> Result<Members, Unasked> {
         self.members
             .get(&(asked.folder().to_owned(), of, question.clone()))
             .cloned()
-            .unwrap_or_else(|| Err(self.unasked(asked)))
+            .unwrap_or_else(|| Err(self.unanswered(asked).into()))
     }
 
     /// Returns why a question from the folder that `asked` names, which the engine was given no answer for, has none: why the profile of the folder has none, where that was given, and no such folder otherwise.
-    fn unasked(&self, asked: &Asked) -> Unasked {
+    fn unanswered(&self, asked: &Asked) -> Unanswered {
         self.answers
             .get(asked.folder())
             .and_then(|answer| answer.as_ref().err())
             .cloned()
             .unwrap_or_else(|| absent(asked))
-            .into()
     }
 }
 
@@ -192,7 +217,7 @@ impl Engine for InMemory {
         self.chains
             .get(&(asked.folder().to_owned(), question.clone()))
             .cloned()
-            .unwrap_or_else(|| Err(self.unasked(asked)))
+            .unwrap_or_else(|| Err(self.unanswered(asked).into()))
     }
 
     fn reach(&self, asked: &Asked, question: &Question) -> Result<Members, Unasked> {
@@ -205,31 +230,32 @@ impl Engine for InMemory {
 
     fn check(&self, asked: &Asked, file: Option<&str>) -> Result<Checked, Unchecked> {
         let key = (asked.folder().to_owned(), file.map(str::to_owned));
-        self.checks.get(&key).cloned().unwrap_or_else(|| {
-            let unanswered = self
-                .answers
-                .get(asked.folder())
-                .and_then(|answer| answer.as_ref().err())
-                .cloned()
-                .unwrap_or_else(|| absent(asked));
-            Err(unanswered.into())
-        })
+        self.checks
+            .get(&key)
+            .cloned()
+            .unwrap_or_else(|| Err(self.unanswered(asked).into()))
     }
 
     fn judge(&self, asked: &Asked, base: Option<&str>) -> Result<Judged, Unjudged> {
+        self.judged
+            .get(&judging(asked.folder(), asked.revision(), base))
+            .cloned()
+            .unwrap_or_else(|| Err(Unresolved::of(self.unanswered(asked), Side::Head).into()))
+    }
+
+    fn impact(
+        &self,
+        asked: &Asked,
+        base: Option<&str>,
+        test: Option<&str>,
+    ) -> Result<Impacted, Unimpacted> {
         let key = (
-            asked.folder().to_owned(),
-            asked.revision().map(str::to_owned),
-            base.map(str::to_owned),
+            judging(asked.folder(), asked.revision(), base),
+            test.map(str::to_owned),
         );
-        self.judged.get(&key).cloned().unwrap_or_else(|| {
-            let unanswered = self
-                .answers
-                .get(asked.folder())
-                .and_then(|answer| answer.as_ref().err())
-                .cloned()
-                .unwrap_or_else(|| absent(asked));
-            Err(Unjudged::of(unanswered, crate::check::Side::Head))
-        })
+        self.impacted
+            .get(&key)
+            .cloned()
+            .unwrap_or_else(|| Err(Unresolved::of(self.unanswered(asked), Side::Head).into()))
     }
 }

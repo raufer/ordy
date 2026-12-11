@@ -84,10 +84,7 @@ impl<'given> Folders<'given> {
         let mut imported = BTreeSet::new();
         for path in paths {
             let name = split(path).1;
-            if name == kind::CONFTEST_FILE
-                || name.starts_with(kind::PREFIX)
-                || name.ends_with(kind::SUFFIX)
-            {
+            if name == kind::CONFTEST_FILE || kind::test_module(path) {
                 imported.insert(*path);
                 imported.extend(self.packages(path));
             }
@@ -113,7 +110,7 @@ impl<'given> Folders<'given> {
         if name == kind::CONFTEST_FILE {
             let named = |folder: &&str| facts::identifier(split(folder).1);
             upward(folder).take_while(named).map_while(held).collect()
-        } else if name.starts_with(kind::PREFIX) || name.ends_with(kind::SUFFIX) {
+        } else if kind::test_module(path) {
             let below_top = |folder: &&str| !folder.is_empty();
             upward(folder).filter(below_top).filter_map(held).collect()
         } else {

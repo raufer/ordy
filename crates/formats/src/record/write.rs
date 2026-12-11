@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Returns `shown`, a bounded part of a record, as a JSON value: `count`, `total`, `truncated`, and its items under `key`, each written by `item`.
-fn shown<T>(shown: &Shown<T>, key: &str, item: impl Fn(&T) -> Value) -> Value {
+pub(crate) fn shown<T>(shown: &Shown<T>, key: &str, item: impl Fn(&T) -> Value) -> Value {
     let mut fields = Map::new();
     fields.insert("count".to_owned(), json!(shown.count()));
     fields.insert("total".to_owned(), json!(shown.total()));
@@ -101,7 +101,7 @@ pub(crate) fn finding(finding: &Finding) -> Value {
 }
 
 /// Returns `base` as a JSON value.
-fn base(base: &Base) -> Value {
+pub(crate) fn base(base: &Base) -> Value {
     json!({
         "asked": base.asked,
         "from": base.from.name(),

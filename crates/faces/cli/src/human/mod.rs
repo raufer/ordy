@@ -4,11 +4,13 @@
 //! `render.rs` lays out every output as its fields, `profile.rs` a
 //! profile as the few lines that a person reads, `question.rs` the
 //! answer of a question likewise, `check.rs` a check in the native
-//! reading as a few lines, and `compatible.rs` a check as import-linter
+//! reading as a few lines, `impact.rs` the tests that a change can reach
+//! likewise, and `compatible.rs` a check as import-linter
 //! reports it.
 
 mod check;
 mod compatible;
+mod impact;
 mod profile;
 mod question;
 mod render;

@@ -1,0 +1,73 @@
+impact of 5e1f9b2c0d4a against main, at 9a0b1c2d3e4f, in a cut history
+everything: every test is to run
+  unrecorded: No recording of a run of the suite is read, so what a test uses besides the modules that it loads, such as a data file that it opens, is not known.
+    fix: Run every test; `tests` and `causes` say which the change can reach, to run first.
+25 of 900 tests can be reached by the change
+pulled by
+  tests/test_00.py: 1 test
+  tests/test_01.py: 1 test
+  shop/legacy.py: 1 test
+  shop/part_03.py: 1 test
+  shop/part_04.py: 1 test
+  shop/part_05.py: 1 test
+  shop/part_06.py: 1 test
+  shop/part_07.py: 1 test
+  shop/part_08.py: 1 test
+  shop/part_09.py: 1 test
+  shop/part_10.py: 1 test
+  shop/part_11.py: 1 test
+  shop/part_12.py: 1 test
+  shop/part_13.py: 1 test
+  shop/part_14.py: 1 test
+  shop/part_15.py: 1 test
+  shop/part_16.py: 1 test
+  shop/part_17.py: 1 test
+  shop/part_18.py: 1 test
+  shop/part_19.py: 1 test
+  … and 5 more
+reached
+  The change leaves `tests/test_00.py` alone and moves what it loads.
+  `tests/test_01.py` is not read whole, so it may load any file.
+  `tests/test_02.py` may reach `shop/legacy.py`, which is not read whole, so it may load any file.
+  `tests/test_03.py` reaches `shop/part_03.py`, which the change leaves alone and whose imports it moves.
+  `tests/test_04.py` reaches `shop/part_04.py`, which the change leaves alone and whose imports it moves.
+  `tests/test_05.py` reaches `shop/part_05.py`, which the change leaves alone and whose imports it moves.
+  `tests/test_06.py` reaches `shop/part_06.py`, which the change leaves alone and whose imports it moves.
+  `tests/test_07.py` reaches `shop/part_07.py`, which the change leaves alone and whose imports it moves.
+  `tests/test_08.py` reaches `shop/part_08.py`, which the change leaves alone and whose imports it moves.
+  `tests/test_09.py` reaches `shop/part_09.py`, which the change leaves alone and whose imports it moves.
+  `tests/test_10.py` reaches `shop/part_10.py`, which the change leaves alone and whose imports it moves.
+  `tests/test_11.py` reaches `shop/part_11.py`, which the change leaves alone and whose imports it moves.
+  `tests/test_12.py` reaches `shop/part_12.py`, which the change leaves alone and whose imports it moves.
+  `tests/test_13.py` reaches `shop/part_13.py`, which the change leaves alone and whose imports it moves.
+  `tests/test_14.py` reaches `shop/part_14.py`, which the change leaves alone and whose imports it moves.
+  `tests/test_15.py` reaches `shop/part_15.py`, which the change leaves alone and whose imports it moves.
+  `tests/test_16.py` reaches `shop/part_16.py`, which the change leaves alone and whose imports it moves.
+  `tests/test_17.py` reaches `shop/part_17.py`, which the change leaves alone and whose imports it moves.
+  `tests/test_18.py` reaches `shop/part_18.py`, which the change leaves alone and whose imports it moves.
+  `tests/test_19.py` reaches `shop/part_19.py`, which the change leaves alone and whose imports it moves.
+  … and 5 more
+no test reaches
+  shop/new_00.py
+  shop/new_01.py
+  shop/new_02.py
+  shop/new_03.py
+  shop/new_04.py
+  shop/new_05.py
+  shop/new_06.py
+  shop/new_07.py
+  shop/new_08.py
+  shop/new_09.py
+  shop/new_10.py
+  shop/new_11.py
+  shop/new_12.py
+  shop/new_13.py
+  shop/new_14.py
+  shop/new_15.py
+  shop/new_16.py
+  shop/new_17.py
+  shop/new_18.py
+  shop/new_19.py
+  … and 2 more
+try   ordy describe impact
+      ordy describe

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A tree read through its links, listed before any file is read: which entries are the codebase's files and the projects' files, in the order of their paths, and what the codebase leaves out; and what a codebase says beside its files' facts, which a profile reads and a kept graph keeps.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use graph::TOP;
 use ports::{Beside, ReadThrough, Standing, TreePath};
@@ -235,12 +235,13 @@ impl<'t> Listed<'t> {
             .collect()
     }
 
-    /// Returns what the codebase listed says, with `projects`, what each project's file states, the files that `unread` names, those not admitted and those capped, and `installers`, the files that install names.
+    /// Returns what the codebase listed says, with `projects`, what each project's file states, the files that `unread` names, those not admitted and those capped, `installers`, the files that install names, and `contents`, the content id of each file that linking reads.
     pub(crate) fn said(
         &self,
         projects: Vec<Stated>,
         unread: (Vec<String>, Vec<String>),
         installers: Vec<String>,
+        contents: BTreeMap<TreePath, [u8; 32]>,
     ) -> Said {
         let (not_admitted, capped) = unread;
         Said {
@@ -252,6 +253,7 @@ impl<'t> Listed<'t> {
             not_admitted,
             capped,
             installers,
+            contents,
         }
     }
 }
@@ -275,9 +277,19 @@ pub(crate) struct Said {
     pub(crate) capped: Vec<String>,
     /// The paths of the files that install names (2.62 of `docs/spec/graph.md`), in the order of the paths.
     pub(crate) installers: Vec<String>,
+    /// The content id of the bytes of each file that linking reads, by the path at which the tree lists it.
+    pub(crate) contents: BTreeMap<TreePath, [u8; 32]>,
 }
 
 impl Said {
+    /// Returns each file of the codebase, by its path, with the path of the file whose bytes it holds.
+    pub(crate) fn files(&self) -> BTreeMap<&str, &TreePath> {
+        self.bytes_of
+            .iter()
+            .map(|(path, of)| (path.as_str(), of))
+            .collect()
+    }
+
     /// Returns how many files of the codebase stand at paths through links: those that hold the bytes of a file at another path (1.57 and 1.58 of `docs/spec/graph.md`).
     pub(crate) fn through_links(&self) -> usize {
         self.bytes_of

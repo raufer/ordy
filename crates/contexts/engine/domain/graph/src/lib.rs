@@ -6,7 +6,8 @@
 //! dotted names give, the external packages and the missing imports, the
 //! view of a graph as it is followed, the components of a view and its
 //! closure on some sets, linking,
-//! the roots of a codebase, a file's kind, the names of Python's standard
+//! the roots of a codebase, a file's kind and whether it is a test module,
+//! the names of Python's standard
 //! library, a selector's text and the set that it names on a graph, and
 //! the walk: reach, dependents, imports and importers, and the chain
 //! that proves an answer; an overlay, and two graphs aligned.
@@ -178,7 +179,7 @@ pub use edge::{Certainty, Edge, Loads};
 pub use facts::Raised;
 pub use graph::{Edges, External, Fails, Given, Graph, Missing, MissingAt, Resolved, Several};
 pub use id::{Base, ExternalId, FileId, Head, MechanismId, Role, UnitId};
-pub use kind::{Kind, kind};
+pub use kind::{Kind, kind, test_module};
 pub use link::{
     BASEDIR, CONFTEST, Codebase, DECLARED, IMPORT_STATEMENT, LINKER, LINKER_READS, LazyMode,
     PARENT_PACKAGE, STRING, TOP, Twice, Written, link, link_ignoring,

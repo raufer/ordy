@@ -54,7 +54,7 @@ impl Of {
 const WHEN: &str = "--when";
 
 /// Returns how surely, as a format writes it.
-const fn edge(sure: Sure) -> Edge {
+pub(super) const fn edge(sure: Sure) -> Edge {
     match sure {
         Sure::Certain => Edge::Certain,
         Sure::Possible => Edge::Possible,

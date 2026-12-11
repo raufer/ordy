@@ -11,8 +11,9 @@ use ports::{
 
 use super::{FOLDER, commit, engine, history, judged};
 use crate::build::Threads;
-use crate::check::{Side, Unjudged};
+use crate::check::Unjudged;
 use crate::engine::{Asked, Building, Engine, Outside, Unanswered};
+use crate::resolve::{Side, Unresolved};
 
 /// Gives at every folder a working tree whose entries cannot be listed, and the history that it holds.
 struct Unlisted(MemoryRevisions);
@@ -77,13 +78,13 @@ fn the_listing_refuses_before_the_history() {
 
     assert_eq!(
         refused,
-        Err(Unjudged::Unanswered {
-            unanswered: Unanswered::Unreadable {
+        Err(Unjudged::from(Unresolved::of(
+            Unanswered::Unreadable {
                 folder: FOLDER.to_owned(),
                 why: "The folder `.`: permission denied".to_owned(),
             },
-            side: Side::Head,
-        })
+            Side::Head,
+        )))
     );
 }
 
@@ -125,7 +126,10 @@ fn the_configuration_refuses_before_the_history_and_the_history_before_a_file() 
         "{configured:?}"
     );
     assert!(
-        matches!(historied, Err(Unjudged::NoDefaultBase { .. })),
+        matches!(
+            historied,
+            Err(Unjudged::Unresolved(Unresolved::NoDefaultBase { .. }))
+        ),
         "{historied:?}"
     );
     assert!(

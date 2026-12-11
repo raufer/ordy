@@ -38,6 +38,25 @@ pub fn moved(random: &mut Random, graph: &Graph) -> (Graph, Moves) {
         .map(|file| (file.clone(), format!("{root}/{file}")))
         .collect();
     let path = |file: &File| to.get(file).cloned().unwrap_or_else(|| file.clone());
+    let mut given: Vec<(&str, &str)> = to
+        .iter()
+        .map(|(from, to)| (from.as_str(), to.as_str()))
+        .collect();
+    let stays = graph.files().iter().find(|file| !to.contains_key(*file));
+    if let (Some(stays), Some((_, moved))) = (stays, to.iter().next())
+        && random.one_in(8)
+    {
+        given.push((stays.as_str(), moved.as_str()));
+    }
+    random.shuffle(&mut given);
+    let head = at(graph, &path);
+    (head, Moves::of(&given))
+}
+
+/// Returns `graph` with each of its files at the path that `path` gives it,
+/// no two at one: its edges, units, kind, edges into external packages,
+/// missing imports and module name go with it.
+pub(super) fn at(graph: &Graph, path: &dyn Fn(&File) -> File) -> Graph {
     let files = graph.files().iter().map(path).collect();
     let edges = graph
         .edges()
@@ -68,17 +87,6 @@ pub fn moved(random: &mut Random, graph: &Graph) -> (Graph, Moves) {
             edge
         })
         .collect();
-    let mut given: Vec<(&str, &str)> = to
-        .iter()
-        .map(|(from, to)| (from.as_str(), to.as_str()))
-        .collect();
-    let stays = graph.files().iter().find(|file| !to.contains_key(*file));
-    if let (Some(stays), Some((_, moved))) = (stays, to.iter().next())
-        && random.one_in(8)
-    {
-        given.push((stays.as_str(), moved.as_str()));
-    }
-    random.shuffle(&mut given);
     let missing = graph
         .missing()
         .iter()
@@ -88,9 +96,8 @@ pub fn moved(random: &mut Random, graph: &Graph) -> (Graph, Moves) {
         })
         .collect();
     let named = graph.named_files().iter().map(path).collect();
-    let head = Graph::unchecked(files, edges, units)
+    Graph::unchecked(files, edges, units)
         .tested(tests)
         .leading_out(externals)
-        .writing(missing, named);
-    (head, Moves::of(&given))
+        .writing(missing, named)
 }

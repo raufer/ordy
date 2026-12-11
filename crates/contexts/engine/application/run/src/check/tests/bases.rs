@@ -4,9 +4,10 @@
 use ports::{MemoryProjects, MemoryRevisions};
 
 use super::{FOLDER, commit, engine, history, judged};
-use crate::check::{BaseAsked, Side, Unjudged};
+use crate::check::Unjudged;
 use crate::engine::{Asked, Engine};
 use crate::question::Unanswered;
+use crate::resolve::{BaseAsked, Side, Unresolved};
 use crate::spell::Refused;
 
 /// A package of two plain files.
@@ -77,10 +78,12 @@ fn with_no_default_branch_the_check_is_refused_and_no_branch_is_guessed() {
     let refused = judged(&engine(&PLAIN, origin, MemoryProjects::new())).unwrap_err();
     let other = judged(&engine(&PLAIN, upstream, MemoryProjects::new())).unwrap_err();
 
-    let none = |remote: &str, branches: &[&str]| Unjudged::NoDefaultBase {
-        folder: FOLDER.to_owned(),
-        remote: remote.to_owned(),
-        branches: branches.iter().map(|branch| (*branch).to_owned()).collect(),
+    let none = |remote: &str, branches: &[&str]| {
+        Unjudged::Unresolved(Unresolved::NoDefaultBase {
+            folder: FOLDER.to_owned(),
+            remote: remote.to_owned(),
+            branches: branches.iter().map(|branch| (*branch).to_owned()).collect(),
+        })
     };
     assert_eq!(refused, none("origin", &["origin/master"]));
     assert_eq!(other, none("upstream", &[]));
@@ -108,7 +111,10 @@ fn each_refusal_of_a_revision_holds_its_side() {
         engine.judge(&asked, Some(base)).unwrap_err()
     };
     let revision = |unanswered: fn(String, String) -> Unanswered, name: &str, side: Side| {
-        Unjudged::of(unanswered(FOLDER.to_owned(), name.to_owned()), side)
+        Unjudged::from(Unresolved::of(
+            unanswered(FOLDER.to_owned(), name.to_owned()),
+            side,
+        ))
     };
     let missing = |folder, revision| Unanswered::NoSuchRevision { folder, revision };
     let shallow = |folder, revision| Unanswered::ShallowHistory { folder, revision };
@@ -123,10 +129,10 @@ fn each_refusal_of_a_revision_holds_its_side() {
     );
     assert_eq!(
         asked(&whole, None, "c9"),
-        Unjudged::NoMergeBase {
+        Unjudged::Unresolved(Unresolved::NoMergeBase {
             folder: FOLDER.to_owned(),
             revision: "c9".to_owned(),
-        }
+        })
     );
     assert_eq!(
         asked(&cut, None, "nope"),

@@ -110,7 +110,7 @@ fn the_words_of_a_path_may_be_given_apart_and_a_long_name_is_carried_cut() {
 /// Scenario: `describe` runs on the program's tree with no argument.
 ///
 /// Expected behavior:
-/// - the result is the tree: its six leaves, `describe`, `profile`, `why`, `reach`, `dependents` and `check`, each with its description, and the three options that every command takes, `--human`, `--help` and `--version`;
+/// - the result is the tree: its seven leaves, `describe`, `profile`, `why`, `reach`, `dependents`, `impact` and `check`, each with its description, and the three options that every command takes, `--human`, `--help` and `--version`;
 /// - the arguments are returned as they were given: none;
 /// - the next actions describe each leaf, in the tree's order.
 #[test]
@@ -135,6 +135,7 @@ fn with_no_name_describe_returns_the_tree_and_the_next_actions_describe_each_lea
                         { "path": "why", "description": "Prove whether one set of files can load another: the shortest chain of imports from the first set to the second, certain where certain edges make it, each hop with its hop word, its mechanism and its line where its edge keeps one; or no chain, where none joins them." },
                         { "path": "reach", "description": "List every file and external package that a set of files can load, each certain where certain edges reach it and possible otherwise, so that nothing that the code could load is missed." },
                         { "path": "dependents", "description": "List every file that can load a set of files or external packages, each certain where certain edges reach the set from it and possible otherwise, so that nothing that could load it is missed." },
+                        { "path": "impact", "description": "Say which tests a change can reach, each with the chain that says why, which files pull the most tests, and which changed files no test reaches; every test is still to run, since no recording of a run is read to show what a test uses besides the modules that it loads." },
                         { "path": "check", "description": "Check a change: hold the default rules on the graph of its head and of its base, and exit 4 where a held rule has a new certain breach; or, with `--compat`, check import-linter's contracts as import-linter judges them." }
                     ],
                     "options": [
@@ -177,6 +178,10 @@ fn with_no_name_describe_returns_the_tree_and_the_next_actions_describe_each_lea
             NextAction::new(
                 "ordy describe dependents",
                 "Describe `dependents`: its template, its parameters and its refusals."
+            ),
+            NextAction::new(
+                "ordy describe impact",
+                "Describe `impact`: its template, its parameters and its refusals."
             ),
             NextAction::new(
                 "ordy describe check",

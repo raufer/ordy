@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The tests that a change can reach, asked of repositories that `git` made: the case `docs/spec/cases/u05-selection.md`, whose tests are its first layer's; and one change asked with the cache empty and warm, of the working tree and of the history alone.
+
+use std::path::Path;
+use std::process::Output;
+
+use formats::Outcome;
+use toml::de::DeTable;
+
+use super::{answered, at, block, made, tables, text};
+use crate::lines::git;
+use crate::profile::{fresh, placed, ran};
+
+/// The case of a selection, as the tree holds it.
+const CASE: &str = include_str!("../../../../../../docs/spec/cases/u05-selection.md");
+
+/// Returns the value of the result that `printed` carries at each of `paths`, its keys one full stop apart, written out; or what it printed where it carries no result.
+fn held(printed: &Output, paths: &[&str]) -> Result<Vec<String>, String> {
+    let line = String::from_utf8_lossy(&printed.stdout).into_owned();
+    let output = formats::Output::read(&line).map_err(|_| line.clone())?;
+    let Outcome::Result { result, .. } = output.outcome() else {
+        return Err(line);
+    };
+    let at = |path: &&str| {
+        let found = path.split('.').try_fold(result, |value, key| {
+            key.parse::<usize>()
+                .map_or_else(|_| value.get(key), |place| value.get(place))
+        });
+        found.map_or_else(|| "nothing".to_owned(), ToString::to_string)
+    };
+    Ok(paths.iter().map(at).collect())
+}
+
+/// Returns the path of each test that the result of `printed` names, with its `by`, one space apart.
+fn tests(printed: &Output) -> Vec<String> {
+    let word = |place: usize, key: &str| {
+        let path = format!("tests.tests.{place}.{key}");
+        let held = held(printed, &[&path]).ok()?.pop()?;
+        Some(held.trim_matches('"').to_owned())
+    };
+    (0..20)
+        .map_while(|place| word(place, "path").filter(|path| path != "nothing"))
+        .enumerate()
+        .map(|(place, path)| format!("{path} {}", word(place, "by").unwrap_or_default()))
+        .collect()
+}
+
+/// Each line of the case's second layer that its program answers is as the case states it, and the tests that the change can reach are those of the first layer, the conftest apart.
+///
+/// Scenario: the case's second layer is read: its history, one commit that `HEAD` and `origin/main` name, made with `git`, and its tree written over it as the working tree; each of its command lines is run by the program, by the words that the case states, in that repository.
+///
+/// Expected behavior:
+/// - the lines of `impact` exit as the case states, `0`, and that of `query`, which no leaf answers, alone does not;
+/// - the tests that `ordy impact` names, with the conftest, are the files that the first layer selects on the head;
+/// - the test added is `changed` and the two others `reached`, `tests/test_rates.py` by a string and so as possible; and the chain of the first, asked by `--test`, is the one hop to the conftest by pytest's loading, with no line;
+/// - the decision is `everything`, by `unrecorded` alone, and no changed file is named as one that no test reaches.
+#[test]
+fn the_tests_of_the_case_of_a_selection_are_its_first_layer_s() {
+    let (first, second) = (block(CASE, "toml layer-1"), block(CASE, "toml layer-2"));
+    let first = DeTable::parse(&first).unwrap();
+    let second = DeTable::parse(&second).unwrap();
+    let layer = second.get_ref();
+    let history = at(layer, "history").unwrap().as_table().unwrap();
+    let (folder, home) = fresh("selection").unwrap();
+    let made = made((&folder, &home), history, at(layer, "tree").unwrap()).unwrap();
+    let chosen = tables(at(first.get_ref(), "selected").unwrap()).unwrap();
+    let on_head = |chosen: &&&DeTable<'_>| text(at(chosen, "on").unwrap()).unwrap() == "head";
+    let chosen = chosen.iter().find(on_head).unwrap();
+    let chosen: Vec<&str> = at(chosen, "files")
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|file| text(file.get_ref()).unwrap())
+        .collect();
+
+    let (wrong, answered) = answered((&folder, &home), layer).unwrap();
+
+    assert!(made.iter().all(|made| *made), "{made:?}");
+    assert_eq!(wrong.len(), 1, "{wrong:?}");
+    assert!(
+        wrong.iter().all(|wrong| wrong.starts_with("`ordy query ")),
+        "{wrong:?}"
+    );
+    let printed = |asked: &[&str]| {
+        let (_, printed) = answered.iter().find(|(words, _)| *words == asked).unwrap();
+        printed
+    };
+    let whole = printed(&["impact"]);
+    assert_eq!(
+        tests(whole),
+        [
+            "tests/api/test_api.py reached",
+            "tests/api/test_orders.py changed",
+            "tests/test_rates.py reached"
+        ]
+    );
+    let owed = tests(whole);
+    let owed = owed.iter().filter_map(|test| test.split(' ').next());
+    let mut listed: Vec<&str> = owed.chain(["tests/api/conftest.py"]).collect();
+    listed.sort_unstable();
+    assert_eq!(listed, chosen);
+    let fields = [
+        "decision",
+        "grounds.0.by",
+        "grounds.1",
+        "tests.tests.2.certainty",
+        "untested.files",
+    ];
+    assert_eq!(
+        held(whole, &fields).unwrap(),
+        [
+            "\"everything\"",
+            "\"unrecorded\"",
+            "nothing",
+            "\"possible\"",
+            "[]"
+        ]
+    );
+    let one = printed(&["impact", "--test", "tests/api/test_api.py"]);
+    assert_eq!(
+        held(one, &["tests.total", "tests.tests.0.chain"]).unwrap(),
+        [
+            "1",
+            r#"[{"file":"tests/api/test_api.py","imports":"tests/api/conftest.py","edge":"certain","when":"at import","mechanism":"conftest"}]"#
+        ]
+    );
+}
+
+/// The change's answer is the same whatever the cache holds, and the head asked as a revision of the history is answered as the working tree that holds the same files.
+///
+/// Scenario: a repository records `shop/orders.py`, which loads `shop/rates.py`, and a test of each, with an empty `shop/__init__.py`; then, in a second commit, an edited `rates.py`, the module `shop/fees.py`, which nothing loads, and a conftest over the tests. `impact --base HEAD~1` is asked with an empty cache, and again with what that run kept; `impact --at HEAD --base HEAD~1` with the same cache and with an empty one; and `impact --base HEAD~1` once `shop/fees.py` is written anew with the bytes it holds.
+///
+/// Expected behavior:
+/// - each run exits `0`, and the first line names both tests, which both reach `rates.py` or the conftest, and `shop/fees.py` as a file that no test reaches;
+/// - the second line is the first, byte for byte, and so is the line once a file is written anew with the same bytes;
+/// - the two lines of the history are one another's, and their result is the first's save that `working` is `false`.
+#[test]
+fn a_change_is_answered_the_same_whatever_the_cache_holds_and_of_the_history_as_of_the_tree() {
+    let (top, home) = fresh("impacted-cache").unwrap();
+    let recorded = |files: &[(&str, &str)]| {
+        for (path, text) in files {
+            placed(&top, path, text).unwrap();
+        }
+        assert!(git(&top, &home, &["add", "--all"]).unwrap());
+        let words = ["commit", "--quiet", "--no-verify", "-m", "step"];
+        assert!(git(&top, &home, &words).unwrap());
+    };
+    assert!(git(&top, &home, &["init", "--quiet"]).unwrap());
+    recorded(&[
+        ("shop/__init__.py", ""),
+        ("shop/orders.py", "from shop import rates\n"),
+        ("shop/rates.py", "RATE = 1\n"),
+        ("tests/test_orders.py", "from shop import orders\n"),
+        ("tests/test_rates.py", "from shop import rates\n"),
+    ]);
+    let fees = ("shop/fees.py", "FEE = 1\n");
+    recorded(&[
+        ("shop/rates.py", "RATE = 2\n"),
+        fees,
+        ("tests/conftest.py", ""),
+    ]);
+    let (kept, empty) = (home.join("kept"), home.join("empty"));
+    let asked = |words: &[&str], cache: &Path| {
+        let variables = [("HOME", home.as_path()), ("ORDY_CACHE_DIR", cache)];
+        let printed = ran(env!("CARGO_BIN_EXE_ordy"), words, &top, &variables).unwrap();
+        assert_eq!(printed.status.code(), Some(0), "{words:?}");
+        printed
+    };
+    let tree = ["impact", "--base", "HEAD~1"];
+    let history = ["impact", "--at", "HEAD", "--base", "HEAD~1"];
+
+    let cold = asked(&tree, &kept);
+    let warm = asked(&tree, &kept);
+    let (of_history, afresh) = (asked(&history, &kept), asked(&history, &empty));
+    placed(&top, fees.0, fees.1).unwrap();
+    let rewritten = asked(&tree, &kept);
+
+    assert_eq!(
+        tests(&cold),
+        [
+            "tests/test_orders.py reached",
+            "tests/test_rates.py reached"
+        ]
+    );
+    let fields = ["untested.files", "working"];
+    assert_eq!(
+        held(&cold, &fields).unwrap(),
+        ["[\"shop/fees.py\"]", "true"]
+    );
+    assert_eq!(cold.stdout, warm.stdout);
+    assert_eq!(cold.stdout, rewritten.stdout);
+    assert_eq!(of_history.stdout, afresh.stdout);
+    assert_eq!(held(&of_history, &fields[1..]).unwrap(), ["false"]);
+    let all = ["base", "commit", "grounds", "suite", "tests", "causes"];
+    assert_eq!(held(&of_history, &all).unwrap(), held(&cold, &all).unwrap());
+}

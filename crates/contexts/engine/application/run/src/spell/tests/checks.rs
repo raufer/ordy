@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The spelling of a check in its native reading: a breach's hops and its span, each with a line where its edge keeps one.
 
-use crate::check::{BaseAsked, Finding, Judged, Totals};
+use crate::check::{Finding, Judged, Totals};
 use crate::engine::{Asked, InMemory};
 use crate::profile::{Files, Profile, Unread};
 use crate::question::{Hop, HopWord, Sure};
+use crate::resolve::BaseAsked;
 
 /// Returns the check of the working tree that finds `finding` alone, new.
 fn judged(finding: Finding) -> Judged {

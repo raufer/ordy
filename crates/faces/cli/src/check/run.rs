@@ -45,13 +45,13 @@ fn plain(word: &str) -> bool {
         && word.split('/').all(|part| !part.starts_with('-'))
 }
 
-/// Returns the next action that checks the change against `branch`, a branch of a remote as the history shows it, where a command line can carry it.
-fn against(branch: &str) -> Option<NextAction> {
+/// Returns the next action that asks the leaf at `path` of the change against `branch`, a branch of a remote as the history shows it, where a command line can carry it; `what` says what it does of the change.
+pub(crate) fn against(path: &str, what: &str, branch: &str) -> Option<NextAction> {
     let (remote, name) = branch.split_once('/')?;
     plain(branch).then(|| {
         NextAction::new(
-            format!("{PROGRAM} {PATH} --base {branch}"),
-            format!("Check the change against the branch `{name}` of the remote `{remote}`."),
+            format!("{PROGRAM} {path} --base {branch}"),
+            format!("{what} against the branch `{name}` of the remote `{remote}`."),
         )
     })
 }
@@ -102,7 +102,9 @@ pub(crate) fn run(engine: &dyn Engine, asking: Asking<'_>, args: Map<String, Val
         }
         Err(refused) => {
             let offered = refused.offered.iter().filter(|_| here);
-            let offered: Vec<NextAction> = offered.filter_map(|branch| against(branch)).collect();
+            let offered: Vec<NextAction> = offered
+                .filter_map(|branch| against(PATH, "Check the change", branch))
+                .collect();
             next.splice(0..0, offered);
             self::refused(args, refused.refusal)
         }

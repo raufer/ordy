@@ -125,6 +125,7 @@ fn every_canonical_case_holds_on_the_reference_model() {
             "check.md",
             "compat.md",
             "graph.md",
+            "impact.md",
             "output.md",
             "profile.md",
             "questions.md",

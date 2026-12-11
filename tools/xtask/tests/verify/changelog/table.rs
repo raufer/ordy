@@ -84,13 +84,13 @@ fn the_page_s_table_and_the_committed_table_hold_the_same_surfaces_files_and_tie
     assert_eq!(page, committed);
 }
 
-/// The committed table holds the sixteen surfaces of the tree, four stable
-/// and twelve in preview, each with its files.
+/// The committed table holds the eighteen surfaces of the tree, four stable
+/// and fourteen in preview, each with its files.
 ///
 /// Scenario: the committed table of surfaces is read.
 ///
 /// Expected behavior:
-/// - it holds sixteen rows, in this order: the command `ordy describe`,
+/// - it holds eighteen rows, in this order: the command `ordy describe`,
 ///   stated by the goldens of the JSON output; the line, and what
 ///   `describe` returns, each stated by its schema; the registry, stated by
 ///   its data and the data's schema; the record, stated by its schema; the
@@ -99,12 +99,14 @@ fn the_page_s_table_and_the_committed_table_hold_the_same_surfaces_files_and_tie
 ///   stated by the goldens of its JSON output; what `why` returns, and
 ///   what `reach` and `dependents` return, each stated by its schema; and
 ///   the commands `ordy why`, `ordy reach` and `ordy dependents`, each
-///   stated by the goldens of its JSON output; a decision's record, stated
-///   by its schema; what `check` returns, stated by its schema; and the
+///   stated by the goldens of its JSON output; what `impact` returns,
+///   stated by its schema, and the command `ordy impact`, stated by the
+///   goldens of its JSON output; a decision's record, stated by its schema;
+///   what `check` returns, stated by its schema; and the
 ///   command `ordy check`, stated by the goldens of its JSON output;
-/// - the first four are stable, and the other twelve are in preview.
+/// - the first four are stable, and the other fourteen are in preview.
 #[test]
-fn the_committed_table_holds_the_sixteen_surfaces_of_the_tree_each_with_its_tier_and_its_files() {
+fn the_committed_table_holds_the_eighteen_surfaces_of_the_tree_each_with_its_tier_and_its_files() {
     let rows: Vec<(String, Tier, Vec<String>)> = table()
         .expect("the committed table reads")
         .rows
@@ -183,6 +185,16 @@ fn the_committed_table_holds_the_sixteen_surfaces_of_the_tree_each_with_its_tier
                 "ordy dependents",
                 Tier::Preview,
                 "crates/faces/cli/tests/it/goldens/questions/json/dependents*.json"
+            ),
+            row(
+                "impact.v0",
+                Tier::Preview,
+                "crates/formats/schemas/impact.v0.json"
+            ),
+            row(
+                "ordy impact",
+                Tier::Preview,
+                "crates/faces/cli/tests/it/goldens/impact/json/*.json"
             ),
             row(
                 "decision.v0",

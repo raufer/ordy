@@ -8,7 +8,7 @@ mod args;
 mod leaf;
 mod next;
 mod run;
-mod word;
+pub(crate) mod word;
 
 #[cfg(test)]
 mod tests;

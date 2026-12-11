@@ -21,13 +21,13 @@ mod rules;
 mod unread;
 
 /// The folder that every check here is asked of.
-const FOLDER: &str = "shop";
+pub(crate) const FOLDER: &str = "shop";
 
 /// The engine of these tests.
-type Checking = Building<MemoryFolders, Ruff, MemoryProjects, MemoryCaches>;
+pub(crate) type Checking = Building<MemoryFolders, Ruff, MemoryProjects, MemoryCaches>;
 
 /// Returns the tree of `files`, each a path and its bytes, of `revision`.
-fn tree(revision: Revision, files: &[(&str, &str)]) -> MemoryTree {
+pub(crate) fn tree(revision: Revision, files: &[(&str, &str)]) -> MemoryTree {
     files
         .iter()
         .fold(MemoryTree::new(revision), |tree, (path, bytes)| {
@@ -37,14 +37,14 @@ fn tree(revision: Revision, files: &[(&str, &str)]) -> MemoryTree {
 }
 
 /// Returns the tree of `files` at the commit `id`.
-fn commit(id: &str, files: &[(&str, &str)]) -> MemoryTree {
+pub(crate) fn commit(id: &str, files: &[(&str, &str)]) -> MemoryTree {
     tree(Revision::Fixed(id.to_owned()), files)
 }
 
 /// Returns the history whose commit `c1` holds `base` and its child `c2`
 /// holds `head`, `HEAD` at `c2`, and whose remote's default branch,
 /// `origin/main`, stands at `c1`.
-fn history(base: &[(&str, &str)], head: &[(&str, &str)]) -> MemoryRevisions {
+pub(crate) fn history(base: &[(&str, &str)], head: &[(&str, &str)]) -> MemoryRevisions {
     MemoryRevisions::new()
         .with("c1", commit("c1", base))
         .with_parents("c2", commit("c2", head), &["c1"])
@@ -56,7 +56,7 @@ fn history(base: &[(&str, &str)], head: &[(&str, &str)]) -> MemoryRevisions {
 /// Returns the engine over the folder `shop`, whose working tree holds
 /// `working` and whose history is `history`, its projects read by
 /// `projects`.
-fn engine(
+pub(crate) fn engine(
     working: &[(&str, &str)],
     history: MemoryRevisions,
     projects: MemoryProjects,
@@ -65,7 +65,11 @@ fn engine(
 }
 
 /// Returns the engine of [`engine`], whose working tree is `working`.
-fn engine_of(working: MemoryTree, history: MemoryRevisions, projects: MemoryProjects) -> Checking {
+pub(crate) fn engine_of(
+    working: MemoryTree,
+    history: MemoryRevisions,
+    projects: MemoryProjects,
+) -> Checking {
     Building::new(Outside {
         trees: MemoryFolders::new()
             .with(FOLDER, working)

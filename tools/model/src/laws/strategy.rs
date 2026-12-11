@@ -12,6 +12,7 @@ use crate::selector::{Own, Selector};
 
 use super::random::Random;
 
+mod change;
 mod derived;
 mod judged;
 mod missing;
@@ -20,6 +21,7 @@ mod sets;
 mod spelled;
 mod universes;
 
+pub use change::change;
 pub use derived::{between, changed, lacking, larger, learnt, renamed, rewired, shuffled, smaller};
 pub use judged::{judged, until};
 pub use moving::moved;

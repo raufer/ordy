@@ -4,7 +4,7 @@
 use formats::{Output, plain};
 use serde_json::Value;
 
-use crate::human::{check, compatible, profile, question};
+use crate::human::{check, compatible, impact, profile, question};
 
 /// How many spaces one level of nesting adds.
 const STEP: usize = 2;
@@ -66,6 +66,7 @@ pub fn render(output: &Output) -> String {
     let rendering = profile::rendering(output)
         .or_else(|| question::rendering(output))
         .or_else(|| check::rendering(output))
+        .or_else(|| impact::rendering(output))
         .or_else(|| compatible::rendering(output));
     if let Some(rendering) = rendering {
         return rendering;

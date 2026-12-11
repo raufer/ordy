@@ -7,29 +7,7 @@ use ports::{Tree, TreePath};
 
 use super::answer::Unjudged;
 use crate::build::Said;
-
-/// Returns `bytes` with each CRLF turned into LF, and nothing else
-/// changed: a lone CR stays as it is.
-fn lf(bytes: &[u8]) -> Vec<u8> {
-    let mut turned = Vec::with_capacity(bytes.len());
-    let mut each = bytes.iter().peekable();
-    while let Some(&byte) = each.next() {
-        if byte == b'\r' && each.peek() == Some(&&b'\n') {
-            continue;
-        }
-        turned.push(byte);
-    }
-    turned
-}
-
-/// Returns each file of the codebase that `said` says of, by its path,
-/// with the path of the file whose bytes it holds.
-fn bytes_of(said: &Said) -> BTreeMap<&str, &TreePath> {
-    said.bytes_of
-        .iter()
-        .map(|(path, of)| (path.as_str(), of))
-        .collect()
-}
+use crate::resolve::edited;
 
 /// Returns the head's files that are not read whole and that the change
 /// touches, in the order of their paths: each file not admitted or capped on
@@ -57,25 +35,21 @@ pub(crate) fn changed<'head, 'base, T: Tree, B: Tree>(
     if unread.is_empty() {
         return Vec::new();
     }
-    let head = bytes_of(said);
+    let head = said.files();
     let bases: Vec<(&B, BTreeMap<&str, &TreePath>)> = bases
         .iter()
-        .map(|(tree, said)| (tree, bytes_of(said)))
+        .map(|(tree, said)| (tree, said.files()))
         .collect();
     unread
         .into_iter()
         .filter(|path| {
-            let ours = head
-                .get(path)
-                .and_then(|of| tree.bytes(of).ok())
-                .map(|bytes| lf(&bytes));
+            let ours = head.get(path);
             bases.iter().enumerate().any(|(at, (base, theirs))| {
-                let theirs = theirs
-                    .get(path)
-                    .and_then(|of| base.bytes(of).ok())
-                    .map(|bytes| lf(&bytes));
-                let moved = named_at(at, path) != named(path);
-                ours.is_none() || theirs.is_none() || ours != theirs || moved
+                let edited = match (ours, theirs.get(path)) {
+                    (Some(ours), Some(theirs)) => edited((tree, ours), (*base, theirs)),
+                    (None, _) | (_, None) => true,
+                };
+                edited || named_at(at, path) != named(path)
             })
         })
         .map(str::to_owned)

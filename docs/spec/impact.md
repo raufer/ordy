@@ -1,6 +1,6 @@
 # The impact
 
-What `ordy impact` answers of a change: which tests of the head the change can reach, each with the chain that says why, which files pull them, and which of the files that it touches no test reaches. The head and the base are those of [`check.md`](check.md); the graphs are those of [`graph.md`](graph.md). This version reads no recording of a run, so what a test uses that no edge shows is not known, and its decision is always **everything**: run the whole suite, and read the tests listed as those that the change can reach first (3.2). This page states version `0` of the command's result, `impact.v0`, which is in preview. The tree of 6.1 of [`output.md`](output.md) lists the command. Section 7 names what holds each statement.
+What `ordy impact` answers of a change: which tests of the head the change can reach, each with the chain that says why, which files pull them, and which of the files that it touches no test reaches. The head and the base are those of [`check.md`](check.md); the graphs are those of [`graph.md`](graph.md). This version reads no recording of a run, so what a test uses that no edge shows is not known, and its decision is always **everything**: run the whole suite, and read the tests listed as those that the change can reach first (3.2). This page states version `0` of the command's result, `impact.v0`, and of a recording of a run, `recording.v0` (section 6), each in preview. The tree of 6.1 of [`output.md`](output.md) lists the command. Section 8 names what holds each statement.
 
 ## 1. The command
 
@@ -67,7 +67,35 @@ The change above, asked about one of its tests:
 1. With `--human`, or under `ORDY_OUTPUT=human`, a result is rendered as a few lines (section 7 of [`output.md`](output.md)): the head and the base, as a check's rendering has them; the decision, with each ground and its fix; how many tests of the suite are owed; each cause listed, with how many tests it pulls; each test listed, with its sentence and, where it holds one, its chain, a hop to a line; and the files that no test reaches. Each list says how many it leaves out.
 2. The rendering shows no fact that the line lacks, and it is not covered (7.3, 7.5 of [`output.md`](output.md)).
 
-## 6. What is not promised
+## 6. A recording
+
+No command of this version reads a recording yet: the published reader of `crates/formats` reads one, and this section states the format that it reads.
+
+1. A **recording** says what one run of a suite was seen to use, at one commit: for each path, which **actors** **opened**, **loaded**, **listed** or **checked** it. An actor is a test, a folder whose tests pytest was collecting, the **run** as a whole for what no test did, or a file of the codebase that did it for whoever loaded it first. Its format is `recording.v0`, in preview, and its committed schema is `crates/formats/schemas/recording.v0.json`, the schema of one of its lines, with the format that it states as its `$id`, `recording.v0`.
+2. A recording is text in UTF-8, one JSON object on each line, the last line ending with a line feed or not. The first line says what was recorded:
+
+   | Field | Type | Meaning |
+   |---|---|---|
+   | `format_version` | whole number | The version of this format: `0`. |
+   | `producer` | text | What wrote the recording, as a run's record's `producer` in [`record.md`](record.md). |
+   | `name` | text | The recording, by the name that its maker gives it. |
+   | `commit` | text | The commit of the history at which the suite ran. |
+   | `whole` | boolean | Whether the whole suite ran. |
+   | `actors` | list | Each actor, an object holding one key alone: `test`, a test's path; `folder`, a folder's path; `file`, a file's path; or `run`, holding `true`. |
+
+3. Each later line names one path, `path`, and holds, for each use that some actor made of it, the actors that made it, each by its place in `actors` counted from `0`: `opened`, `loaded`, `listed` and `checked`, each a list of whole numbers, and each left out where no actor made that use. A path is written from the repository's top, its parts joined by `/`, and none of its parts is empty, `.` or `..`, as 4.6 of [`record.md`](record.md) has it; `**` stands for the whole tree, for an actor that listed every path at once, as git's list of tracked files does. A text is never empty.
+4. A recording is read as 5.1 to 5.6 of [`record.md`](record.md) read a record, each line for a record: a line deeper than 64 levels is not read, before its version; then the first line's `format_version`, in its plain spelling, before any other field; and a field that the reader does not know is ignored. A recording is not read where its bytes are not UTF-8; where a line is no JSON object; where its first line's version is not `0`, or a field of a line is missing or holds what the format does not give it; where an actor holds no key of the four, or two; where a use names a place that `actors` does not hold; where a path is not one that 6.3 writes; or where two lines name one path.
+5. A recording of a whole run, whose test `tests/test_prices.py` opened `shop/prices.yaml`, listed `shop/plugins` and loaded `shop/plugins/tax.py`; whose folder `tests/api` checked that `shop/prices.yaml` exists while it was collected; whose file `shop/files.py` opened `shop/prices.yaml` for whoever loaded it first; and whose run as a whole listed the whole tree:
+
+   ```json
+   {"format_version":0,"producer":"example-recorder 1.0.0","name":"r7","commit":"9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b","whole":true,"actors":[{"test":"tests/test_prices.py"},{"folder":"tests/api"},{"run":true},{"file":"shop/files.py"}]}
+   {"path":"shop/prices.yaml","opened":[0,3],"checked":[1]}
+   {"path":"shop/plugins","listed":[0]}
+   {"path":"shop/plugins/tax.py","loaded":[0]}
+   {"path":"**","listed":[2]}
+   ```
+
+## 7. What is not promised
 
 - A narrowed answer: this version runs everything, and says why (3.2).
 - A call that loads a module whose name cannot be worked out, with no declaration of what it loads (2.73 of [`graph.md`](graph.md)): the graph does not hold such a call yet, so a test that only such a call joins to the change is missing from the list, and nothing says so but the decision, which stays everything.
@@ -78,9 +106,10 @@ The change above, asked about one of its tests:
 - A load that no edge of a graph shows, as 5.20 to 5.26 of [`graph.md`](graph.md) state: a test that only such a load joins to the change is missing from the list, and the file that it loads may stand in `untested`. Of pytest's: a test that the settings `python_files` or `testpaths` name and no name of 2.63 does, which is read as a source file (5.8, 5.20); an `__init__.py` in the repository's top, which no edge of pytest's loading reaches (2.65, 5.20); the plugins that `pytest_plugins` lists or that an installed package registers (5.20, 5.26), and the hooks and the code by which a conftest acts on every test of a run (5.23); the import modes `append` and `importlib`, the settings `pythonpath`, `rootdir`, `confcutdir` and `consider_namespace_packages`, read as the default mode reads them, and the folder from which `python -m pytest` starts (5.20, 5.26); what a file that stands in no basedir, as a source file that a test loads, imports through a basedir, and a statement with a level in a file that stands in a basedir and under no root, which reads as a missing import (5.26). Beside them: a module that a literal of one part names, as `importlib.import_module("helpers")` does (5.21); a module that is no `.py` file, as an extension module, or that a path hook finds (5.24); and a module that a script names by its bare name from its own folder (5.25).
 - Which of two starts as near a chain ends at, past the order that 2.5 and 2.6 state; and which file a lookup that moved reads, past the two that 2.6 asks, as a portion of a namespace package under another root or a folder that an `__init__.py` adds to its package's `__path__`: where the change edits only such a file, the chain ends at the file whose edges moved.
 - Which statement's lookup a folder's `__init__.py` is read by, past the line that an edge keeps (2.6): an edge that an earlier statement also gives keeps that statement's line, so where only a later statement's lookup moves, the chain ends at the start; two statements on one line share it, so where one of them moves, the chain may go on over the other's edge; and where the line that an edge keeps differs between the base and the head, the start's edge is read on the base.
+- Of a recording: whether a use that it names was a test's own or the runner's, and for how long a use is carried from one run to the next. A recording names what its maker saw, and is read as it is.
 - The time that an answer takes.
 
-## 7. What holds each statement
+## 8. What holds each statement
 
 | Statement | Held by |
 |---|---|
@@ -104,3 +133,7 @@ The change above, asked about one of its tests:
 | 4.1 to 4.3 | `crates/contexts/engine/application/run/src/impact/tests/chains.rs`, for the test asked about, reached, changed and not owed; `crates/contexts/engine/application/run/src/impact/tests/refused.rs`, for a value that is no one path and a path at which no test stands |
 | 3.1, 4.2, for what a result's length follows | `crates/contexts/engine/application/run/src/impact/tests/many.rs`, for a change that 2,000 tests reach by chains of 151 hops |
 | section 5 | `crates/faces/cli/tests/it/goldens/impact/human/`; it is not covered, so nothing holds its words |
+| 6.1, 6.2, 6.3, for the fields and the schema | `crates/formats/src/recording/tests/schema.rs`, which checks the table, the keys of an actor and the uses against `recording.v0.json`, and lines that the reader refuses against it |
+| 6.1 to 6.4, for what a recording is read as | `crates/formats/src/recording/tests/read.rs`, for every field, a field not known on each line, the last line feed and the order of paths and places; `crates/contexts/engine/infrastructure/recordings-files/tests/it/read.rs`, for a file read into the impact's recording |
+| 6.4, for what is not read | `crates/formats/src/recording/tests/refused.rs`, for bytes that are not UTF-8, no line, a line that is not JSON or no object, each spelling of another version before any other field, 64 levels and 65 before the version, each field missing or outside its values, a place past the actors and a path on two lines; `crates/contexts/engine/infrastructure/recordings-files/tests/it/read.rs`, for no file, no regular file and another version, each said apart |
+| the example recording of 6.5 | `crates/formats/src/recording/tests/schema.rs`, which reads it from this page, and `crates/formats/src/recording/tests/read.rs` |

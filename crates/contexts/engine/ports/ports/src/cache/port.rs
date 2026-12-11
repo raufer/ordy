@@ -58,6 +58,27 @@ pub trait Caches {
     /// a write that fails refuses nothing.
     fn keep_folders(&self, place: &Place, extractor: Extractor, folders: &[u8]) -> Stored;
 
+    /// Returns the bytes of the recording of a run that the last run of
+    /// the tree at `place` kept beside the facts that `extractor` reads:
+    /// none where no run kept one, where what was kept cannot be read, and
+    /// by default. Whether the bytes are of the recording that a run asks
+    /// for, by the key that they hold, is the caller's to judge. Reading
+    /// them refreshes them as reading a graph does.
+    fn recording(&self, place: &Place, extractor: Extractor) -> Option<Vec<u8>> {
+        let _ = (place, extractor);
+        None
+    }
+
+    /// Keeps `recording`, the bytes of a recording of a run laid out with
+    /// its key, for the next run of the tree at `place`, beside the facts
+    /// that `extractor` reads, in the place of any kept for it, and says
+    /// what the write did: a write that fails refuses nothing. By default
+    /// nothing is kept.
+    fn keep_recording(&self, place: &Place, extractor: Extractor, recording: &[u8]) -> Stored {
+        let _ = (place, extractor, recording);
+        Stored::NotWritten("these caches keep no recording".to_owned())
+    }
+
     /// Returns the cache of the fixed revisions of the repository that
     /// `repository` names, as a [`Place`] names it, for the facts that
     /// `extractor` reads: what the last run of any of its fixed revisions

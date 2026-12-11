@@ -13,10 +13,12 @@ publish = false
 [lints]
 workspace = true
 
-# What a parser gives: the facts of one file, which the domain states; and
+# What a parser gives: the facts of one file, which the domain states; a
+# recording as the impact asks it, which a reader of recordings gives; and
 # the one way in which bytes are written as text, a path's among them.
 [dependencies]
 facts.workspace = true
+impact.workspace = true
 written.workspace = true
 
 # The in-memory form of each trait passes that trait's suite, in the crate's

@@ -10,7 +10,9 @@ use std::time::SystemTime;
 use facts::{ContentId, Extractor};
 use ports::{Cache, Caches, GraphKey, Kept, Place, Stamp, Stored, TreePath, nanoseconds};
 
-use super::folder::{FOLDERS, GRAPH, NEWEST, PACK, REVISIONS, named, repository, repository_made};
+use super::folder::{
+    FOLDERS, GRAPH, NEWEST, PACK, RECORDING, REVISIONS, named, repository, repository_made,
+};
 use super::graph;
 use super::kept::{files_named, kept_most_recent};
 use super::opened::{Found, Opened};
@@ -71,6 +73,46 @@ impl DiskCaches {
     #[must_use]
     pub const fn new(root: Option<PathBuf>, begun: SystemTime) -> Self {
         Self { root, begun }
+    }
+
+    /// Returns the bytes of the file that the last run of the tree at
+    /// `place` kept beside its pack for `extractor`, its name ending in
+    /// `ending`, and refreshes it: none where none can be read.
+    fn beside(&self, place: &Place, extractor: Extractor, ending: &str) -> Option<Vec<u8>> {
+        let root = self.root.as_ref()?;
+        let Found::Opened(folder) = repository(root, extractor, &named(&place.repository)) else {
+            return None;
+        };
+        let own = format!("{}{ending}", named(&place.tree));
+        let bytes = folder.bounded(&own, LARGEST)?;
+        folder.refreshed(&own, self.begun);
+        Some(bytes)
+    }
+
+    /// Keeps `bytes`, which are `what`, beside the pack of the tree at
+    /// `place` for `extractor`, in a file whose name ends in `ending`, in
+    /// the place of any kept there, and says what the write did.
+    fn kept_beside(
+        &self,
+        place: &Place,
+        extractor: Extractor,
+        ending: &str,
+        bytes: &[u8],
+        what: &str,
+    ) -> Stored {
+        let Some(root) = self.root.as_ref() else {
+            return Stored::NotWritten("no folder of the cache is known".to_owned());
+        };
+        if u64::try_from(bytes.len()).map_or(true, |length| length > LARGEST) {
+            return Stored::NotWritten(format!("{what} would be larger than a pack may be"));
+        }
+        let own = format!("{}{ending}", named(&place.tree));
+        let done = repository_made(root, extractor, &named(&place.repository))
+            .and_then(|folder| folder.whole(&own, bytes));
+        match done {
+            Ok(()) => Stored::Written,
+            Err(why) => Stored::NotWritten(why),
+        }
     }
 }
 
@@ -144,14 +186,7 @@ impl Caches for DiskCaches {
     }
 
     fn folders(&self, place: &Place, extractor: Extractor) -> Option<Vec<u8>> {
-        let root = self.root.as_ref()?;
-        let Found::Opened(folder) = repository(root, extractor, &named(&place.repository)) else {
-            return None;
-        };
-        let own = format!("{}{FOLDERS}", named(&place.tree));
-        let memory = folder.bounded(&own, LARGEST)?;
-        folder.refreshed(&own, self.begun);
-        Some(memory)
+        self.beside(place, extractor, FOLDERS)
     }
 
     fn of_revisions(&self, repository: &Path, extractor: Extractor) -> Option<DiskCache> {
@@ -238,21 +273,21 @@ impl Caches for DiskCaches {
     }
 
     fn keep_folders(&self, place: &Place, extractor: Extractor, folders: &[u8]) -> Stored {
-        let Some(root) = self.root.as_ref() else {
-            return Stored::NotWritten("no folder of the cache is known".to_owned());
-        };
-        if u64::try_from(folders.len()).map_or(true, |length| length > LARGEST) {
-            return Stored::NotWritten(
-                "the memory of the folders would be larger than a pack may be".to_owned(),
-            );
-        }
-        let own = format!("{}{FOLDERS}", named(&place.tree));
-        let done = repository_made(root, extractor, &named(&place.repository))
-            .and_then(|folder| folder.whole(&own, folders));
-        match done {
-            Ok(()) => Stored::Written,
-            Err(why) => Stored::NotWritten(why),
-        }
+        self.kept_beside(
+            place,
+            extractor,
+            FOLDERS,
+            folders,
+            "the memory of the folders",
+        )
+    }
+
+    fn recording(&self, place: &Place, extractor: Extractor) -> Option<Vec<u8>> {
+        self.beside(place, extractor, RECORDING)
+    }
+
+    fn keep_recording(&self, place: &Place, extractor: Extractor, recording: &[u8]) -> Stored {
+        self.kept_beside(place, extractor, RECORDING, recording, "the recording")
     }
 }
 

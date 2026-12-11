@@ -4,7 +4,7 @@
 //! cache passes, `settled.rs` the one that it trusts a stamp only once
 //! settled, `disk.rs` those of a cache whose store can be damaged or
 //! closed to writing, `graph.rs` those of a tree's graph, `folders.rs` those of the memory of
-//! a tree's folders, and `planted.rs`
+//! a tree's folders, `recording.rs` that of a recording, and `planted.rs`
 //! the caches that lie, which the checks' own tests hold them to.
 
 mod checks;
@@ -12,6 +12,7 @@ mod disk;
 mod folders;
 mod graph;
 mod kept;
+mod recording;
 mod settled;
 
 #[cfg(test)]
@@ -32,4 +33,5 @@ pub use graph::{
     assert_refuses_nothing_when_a_graph_is_not_written,
 };
 pub use kept::EXTRACTOR;
+pub use recording::assert_keeps_a_recording_for_the_next_run;
 pub use settled::assert_trusts_a_stamp_only_once_settled;

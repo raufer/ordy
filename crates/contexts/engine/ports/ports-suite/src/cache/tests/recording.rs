@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The check of the recording of a run, held to the caches that lie: each
+//! lie fails the check by the check's own words, and caches that do not
+//! lie pass it.
+
+use super::super::planted::{Lie, planted};
+use super::super::recording::assert_keeps_a_recording_for_the_next_run;
+
+/// A cache that says that it kept a recording and keeps none fails the check.
+///
+/// Scenario: a cache that says that it kept a recording, and keeps none, is held to keeping a recording for the next run.
+///
+/// Expected behavior:
+/// - the check panics, saying that a recording kept is written, and the next run is given its bytes as kept.
+#[test]
+#[should_panic(
+    expected = "a recording kept is written, and the next run is given its bytes as kept"
+)]
+fn a_cache_that_forgets_its_recording_fails_the_check() {
+    assert_keeps_a_recording_for_the_next_run(&planted(Lie::ForgetsRecordings));
+}
+
+/// A cache that keeps one recording for each repository, whichever tree is asked, fails the check.
+///
+/// Scenario: a cache that keeps one recording for each repository is held to keeping a recording for the next run.
+///
+/// Expected behavior:
+/// - the check panics, saying that another extractor, another tree and another repository are given none.
+#[test]
+#[should_panic(expected = "another extractor, another tree and another repository are given none")]
+fn a_cache_that_keeps_one_recording_for_each_repository_fails_the_check() {
+    assert_keeps_a_recording_for_the_next_run(&planted(Lie::KeepsRecordingsByRepository));
+}
+
+/// A cache that keeps every extractor's recording as one fails the check.
+///
+/// Scenario: a cache that keeps one recording whatever the extractor is held to keeping a recording for the next run.
+///
+/// Expected behavior:
+/// - the check panics, saying that another extractor, another tree and another repository are given none.
+#[test]
+#[should_panic(expected = "another extractor, another tree and another repository are given none")]
+fn a_cache_that_keeps_one_recording_for_every_extractor_fails_the_check() {
+    assert_keeps_a_recording_for_the_next_run(&planted(Lie::RecordingsOfAnyExtractor));
+}
+
+/// A cache that does not lie passes the check.
+///
+/// Scenario: a cache that lies in no way about recordings, one that forgets its folders, is held to keeping a recording for the next run.
+///
+/// Expected behavior:
+/// - the check passes: a place that no run kept a recording for gives none, a recording kept is given back, other places and extractors are given none, and a recording kept again takes the place of the first.
+#[test]
+fn a_cache_that_does_not_lie_about_recordings_passes_the_check() {
+    assert_keeps_a_recording_for_the_next_run(&planted(Lie::ForgetsFolders));
+}

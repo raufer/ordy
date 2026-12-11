@@ -13,8 +13,11 @@
 //! cache ([`Cache`], with [`Caches`], which gives the cache of a tree's
 //! [`Place`]), what an earlier run kept of a tree's facts, found by a
 //! file's [`Stamp`] or by its bytes' content id, and the graph of its
-//! last run, kept under a [`GraphKey`]. Recordings and the worker
-//! each arrive as a folder beside them. It holds the trait of a parser too
+//! last run, kept under a [`GraphKey`], and the recording of a run that it
+//! kept, laid out with its key. It holds the trait of what reads a
+//! recording of a run from a file that a caller names ([`Recordings`]),
+//! into the impact's own recording, asked by path; the worker arrives as
+//! a folder beside them. It holds the trait of a parser too
 //! ([`Parser`]), which reads one file's bytes into its facts, with the
 //! encoding that a file declares ([`declared_encoding`]), and the
 //! trait of what reads a project's file ([`Projects`]) into what it states
@@ -46,11 +49,13 @@
 mod cache;
 mod parser;
 mod project;
+mod recording;
 mod tree;
 
 pub use cache::{Cache, Caches, GraphKey, Kept, MemoryCache, MemoryCaches, REVISIONS_KEPT, Stored};
 pub use parser::{MemoryParser, Parser, declared_encoding};
 pub use project::{Beside, MemoryProjects, Projects, Reading, StatedRoot, Tool, Value};
+pub use recording::{MemoryRecordings, Recordings, RecordingsError};
 
 pub use tree::{
     Carried, Changes, DefaultBase, Entry, Ignoring, LeftOut, MemoryFolders, MemoryRevisions,

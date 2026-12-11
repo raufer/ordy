@@ -39,6 +39,8 @@ struct Store {
     /// The memory of its folders that each place's last run kept, for
     /// each extractor.
     folders: BTreeMap<(Place, Extractor), Vec<u8>>,
+    /// The recording that each place's last run kept, for each extractor.
+    recordings: BTreeMap<(Place, Extractor), Vec<u8>>,
     /// What the last run of a fixed revision of each repository kept, for
     /// each extractor, with the start of the run that wrote it.
     revisions: BTreeMap<(PathBuf, Extractor), (Held, i128)>,
@@ -85,8 +87,8 @@ enum Slot {
 }
 
 /// Holds the caches of every place in memory: what a test states that
-/// earlier runs kept, each file's facts, each place's graph and the memory
-/// of its folders.
+/// earlier runs kept, each file's facts, each place's graph, the memory
+/// of its folders and the recording that its last run kept.
 ///
 /// Its clones share one store, so a run's write is read by the next run
 /// that a clone gives a cache to. A place that no run wrote starts from
@@ -203,6 +205,21 @@ impl Caches for MemoryCaches {
         store
             .folders
             .insert((place.clone(), extractor), folders.to_vec());
+        Stored::Written
+    }
+
+    fn recording(&self, place: &Place, extractor: Extractor) -> Option<Vec<u8>> {
+        let store = self.store.lock().ok()?;
+        store.recordings.get(&(place.clone(), extractor)).cloned()
+    }
+
+    fn keep_recording(&self, place: &Place, extractor: Extractor, recording: &[u8]) -> Stored {
+        let Ok(mut store) = self.store.lock() else {
+            return Stored::NotWritten("a run stopped while it wrote the store".to_owned());
+        };
+        store
+            .recordings
+            .insert((place.clone(), extractor), recording.to_vec());
         Stored::Written
     }
 

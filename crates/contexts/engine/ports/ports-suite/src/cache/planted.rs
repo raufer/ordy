@@ -74,6 +74,12 @@ pub(super) enum Lie {
     KeepsFoldersByRepository,
     /// It keeps every extractor's memory of folders as one.
     FoldersOfAnyExtractor,
+    /// It says that it kept a recording, and keeps none.
+    ForgetsRecordings,
+    /// It keeps one recording for each repository, whichever tree is asked.
+    KeepsRecordingsByRepository,
+    /// It keeps every extractor's recording as one.
+    RecordingsOfAnyExtractor,
 }
 
 /// Holds what was kept of one place.
@@ -99,6 +105,9 @@ struct Store {
     /// The memory of its folders kept for each place, by its repository,
     /// tree and extractor.
     folders: BTreeMap<(PathBuf, PathBuf, Option<Extractor>), Vec<u8>>,
+    /// The recording kept for each place, by its repository, tree and
+    /// extractor.
+    recordings: BTreeMap<(PathBuf, PathBuf, Option<Extractor>), Vec<u8>>,
 }
 
 /// Holds the caches that lie in one way, and whether the store is damaged
@@ -280,9 +289,47 @@ impl Caches for Planted {
             .insert(self.folders_at(place, extractor), folders.to_vec());
         Stored::Written
     }
+
+    fn recording(&self, place: &Place, extractor: Extractor) -> Option<Vec<u8>> {
+        let store = self.store.lock().ok()?;
+        store
+            .recordings
+            .get(&self.recording_at(place, extractor))
+            .cloned()
+    }
+
+    fn keep_recording(&self, place: &Place, extractor: Extractor, recording: &[u8]) -> Stored {
+        if self.lie == Lie::ForgetsRecordings {
+            return Stored::Written;
+        }
+        let Ok(mut store) = self.store.lock() else {
+            return Stored::NotWritten("a run stopped".to_owned());
+        };
+        store
+            .recordings
+            .insert(self.recording_at(place, extractor), recording.to_vec());
+        Stored::Written
+    }
 }
 
 impl Planted {
+    /// Returns where the recording of `place` is kept for `extractor`: by
+    /// its repository, its tree and the extractor, or, where it lies so, by
+    /// its repository alone or with no extractor.
+    fn recording_at(
+        &self,
+        place: &Place,
+        extractor: Extractor,
+    ) -> (PathBuf, PathBuf, Option<Extractor>) {
+        let tree = if self.lie == Lie::KeepsRecordingsByRepository {
+            PathBuf::new()
+        } else {
+            place.tree.clone()
+        };
+        let extractor = (self.lie != Lie::RecordingsOfAnyExtractor).then_some(extractor);
+        (place.repository.clone(), tree, extractor)
+    }
+
     /// Returns where the memory of the folders of `place` is kept for
     /// `extractor`: by its repository, its tree and the extractor, or,
     /// where it lies so, by its repository alone or with no extractor.

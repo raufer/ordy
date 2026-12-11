@@ -3,8 +3,9 @@
 //!
 //! Of what that line names, the crate holds today what a graph says: the
 //! tests that the change touches, and those that reach a start, each with
-//! why, as `docs/spec/impact.md` states them. It holds no policy and reads
-//! no recording.
+//! why, as `docs/spec/impact.md` states them; and a [`Recording`], what one
+//! recorded run of the suite was seen to use, asked by path, which no stage
+//! asks yet. It holds no policy.
 //!
 //! A [`Change`] is the graph of one base aligned with the head's, the files
 //! that the change touches, and those that may load any file. Its starts
@@ -48,10 +49,12 @@
 
 mod change;
 mod owed;
+mod recording;
 mod selection;
 mod untested;
 mod walk;
 
 pub use change::Change;
 pub use owed::{Chain, Owed, Reason, Start, Step};
+pub use recording::{Actor, Ran, Recorded, Recording, Use, Used};
 pub use selection::{Cause, Selection, select};

@@ -113,6 +113,8 @@ where
             working: asked.revision().is_none(),
             base: resolved.base,
             configuration,
+            refuses: ruled.refuses,
+            totals: ruled.totals,
             rules: ruled.rules,
             new: ruled.new,
             owed: ruled.owed,

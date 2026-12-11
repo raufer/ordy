@@ -43,7 +43,7 @@ Owns:
 - **description**: what `describe` returns: the tree or a leaf, under one key that names it.
 - **leaf**: a command of the tree, as its description declares it: path, template, parameters, result, examples, effect and errors.
 - **effect**: what a leaf does to what it works on: read, write or destructive.
-- **record**: what a run leaves for a program to read: the rules it was asked to judge, each with its mode and verdict, and its findings.
+- **record**: what a run leaves for a program to read: the rules it was asked to judge, each with its mode and verdict, its findings, and whether it refuses the change.
 - **fingerprint**: with a finding's code, the identity of its breach.
 - **hop**: one edge of a chain, in a record or an answer of `why` alike: the file, its line where the edge keeps one, the file or the package it loads, whether the edge is certain, its hop word and its mechanism.
 - **proof**: the witness that an answer of `why` carries, `Proof`.

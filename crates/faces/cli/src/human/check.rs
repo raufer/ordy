@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The rendering of a check in the native reading: the base and the configuration, the head's profile in a few lines, each new breach with its chain and its cause, each rule's counts, and the exit's word (section 6 of `docs/spec/check.md`), made from the output alone.
+//! The rendering of a check in the native reading: the base and the configuration, the head's profile in a few lines, each new breach that the record names with its chain and its cause, how many more there are and of which rules, each rule's counts, and the exit's word (section 6 of `docs/spec/check.md`), made from the output alone.
 
 use std::fmt::Write as _;
 
@@ -147,6 +147,38 @@ fn breach(text: &mut String, finding: &Finding) {
     }
 }
 
+/// Writes to `text` how many new breaches `record` counts and does not name, where there are any, and of which rules: each named rule with a new breach that is not named, and how many are of rules that are not named.
+fn rest(text: &mut String, record: &Record) {
+    let more = record
+        .findings
+        .total()
+        .saturating_sub(record.findings.count());
+    if more == 0 {
+        return;
+    }
+    let mut left = more;
+    let mut of: Vec<String> = Vec::new();
+    for rule in record.rules.items() {
+        let findings = record.findings.items().iter();
+        let named = findings.filter(|finding| finding.code == rule.id).count();
+        let counted = rule.counts.map_or(0, |counts| counts.new.total());
+        let unnamed = counted.saturating_sub(u64::try_from(named).unwrap_or(u64::MAX));
+        if unnamed > 0 {
+            of.push(format!("{unnamed} of {}", plain(&rule.id)));
+            left = left.saturating_sub(unnamed);
+        }
+    }
+    if left > 0 {
+        of.push(format!("{left} of rules not named here"));
+    }
+    let _ = writeln!(
+        text,
+        "and {}, counted and not named: {}",
+        counted(more, "more new breach", "more new breaches"),
+        of.join(", "),
+    );
+}
+
 /// Writes one rule's counts to `text`, with the missing imports that it leaves undecided.
 fn counts(text: &mut String, rule: &RuleRecord) {
     let split = |split: &formats::Split| split.certain.saturating_add(split.possible);
@@ -175,18 +207,7 @@ fn counts(text: &mut String, rule: &RuleRecord) {
     }
 }
 
-/// Returns whether a held rule of `record` has a new certain breach or was not judged, so that the check refuses the change (5.1 of `docs/spec/check.md`).
-fn refuses(record: &Record) -> bool {
-    record.rules.iter().any(|rule| {
-        let new = rule
-            .counts
-            .as_ref()
-            .is_some_and(|counts| counts.new.certain > 0);
-        rule.mode == formats::Mode::Hold && (new || rule.verdict == Verdict::NotJudged)
-    })
-}
-
-/// Returns the rendering of `output` when it is a check's record in the native reading, and `None` for any other output: the first line, the profile's lines, each new breach, each rule's counts, and the exit's word, `refused` where a held rule has a new certain breach or was not judged and `--exit-zero` was not given, and `passed` otherwise; then the commands that may follow.
+/// Returns the rendering of `output` when it is a check's record in the native reading, and `None` for any other output: the first line, the profile's lines, each new breach that it names, how many more there are and of which rules, each rule's counts, and the exit's word, `refused` where the record says that the run refuses the change and `--exit-zero` was not given, and `passed` otherwise; then the commands that may follow.
 pub(crate) fn rendering(output: &Output) -> Option<String> {
     let Outcome::Result { args, result } = output.outcome() else {
         return None;
@@ -199,16 +220,18 @@ pub(crate) fn rendering(output: &Output) -> Option<String> {
     profiled(&mut text, &record);
     for finding in record
         .findings
+        .items()
         .iter()
         .filter(|finding| finding.state == State::New)
     {
         breach(&mut text, finding);
     }
-    for rule in &record.rules {
+    rest(&mut text, &record);
+    for rule in record.rules.items() {
         counts(&mut text, rule);
     }
     let zero = args.get("exit_zero").and_then(Value::as_bool) == Some(true);
-    let word = if refuses(&record) && !zero {
+    let word = if record.refuses && !zero {
         "refused: a held rule has a new certain breach, or was not judged"
     } else {
         "passed"

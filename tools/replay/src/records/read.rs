@@ -77,14 +77,14 @@ fn proof(names: &[String], member: Member, hops: &[[String; 2]]) -> Option<Proof
 /// The first name of the record, of a finding's fingerprint or of a hop's
 /// two files, that is not read as one module, with why.
 fn answered<'r>(record: &'r Record, roots: &Roots) -> Result<Commit, Unnamed<'r>> {
-    let findings = record.findings.iter();
+    let findings = record.findings.items().iter();
     let read = findings.map(|finding| named(finding, roots));
     let read = read.collect::<Result<Vec<Named>, Unnamed<'r>>>()?;
     let mut rules = BTreeMap::new();
-    for rule in &record.rules {
+    for rule in record.rules.items() {
         let (mut breaches, mut units) = (BTreeSet::new(), BTreeSet::new());
         let mut proofs: BTreeMap<Vec<String>, BTreeSet<Proof>> = BTreeMap::new();
-        let of_rule = record.findings.iter().zip(&read);
+        let of_rule = record.findings.items().iter().zip(&read);
         for (finding, Named { names, hops }) in
             of_rule.filter(|(finding, _)| finding.code == rule.id)
         {
@@ -112,6 +112,17 @@ fn answered<'r>(record: &'r Record, roots: &Roots) -> Result<Commit, Unnamed<'r>
     Ok(Commit::Answered(rules))
 }
 
+/// Returns why `record` cannot be compared, where it names fewer breaches or rules than it counts (8.23 of `docs/spec/record.md`); none where it names them all.
+fn cut(record: &Record) -> Option<&'static str> {
+    if record.findings.truncated() {
+        Some("The record counts breaches that it does not name, so it cannot be compared.")
+    } else if record.rules.truncated() {
+        Some("The record counts rules that it does not name, so it cannot be compared.")
+    } else {
+        None
+    }
+}
+
 /// Reads `text`, a file of records, into the answers of each commit, each name read under `roots`, the codebase's roots.
 ///
 /// Each line that holds something is one record, read by
@@ -127,13 +138,17 @@ fn answered<'r>(record: &'r Record, roots: &Roots) -> Result<Commit, Unnamed<'r>
 /// # Errors
 ///
 /// An [`Unread`] at the first line that is not a record of version 0,
-/// that holds a name which is not read as one module, or that is a second
-/// record of a commit.
+/// that names fewer breaches or rules than it counts, that holds a name
+/// which is not read as one module, or that is a second record of a
+/// commit.
 pub fn read(text: &str, roots: &Roots) -> Result<Answers, Unread> {
     let mut answers = Answers::new();
     for (number, line) in lines(text) {
         let record =
             Record::read(line).map_err(|refused| Unread::at(number, refused.to_string()))?;
+        if let Some(why) = cut(&record) {
+            return Err(Unread::at(number, why.to_owned()));
+        }
         let commit = answered(&record, roots).map_err(|(name, why)| {
             Unread::at(
                 number,

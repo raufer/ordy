@@ -69,8 +69,9 @@ pub fn findings<'j, R: Role>(
 }
 
 /// Returns the finding of `breach` on `graph`; none where its proof starts
-/// at no file.
-fn finding<'j, R: Role>(graph: &Graph<'_, R>, breach: &'j Breach<R>) -> Option<Finding<'j, R>> {
+/// at no file: a rule's starts at a member's.
+#[must_use]
+pub fn finding<'j, R: Role>(graph: &Graph<'_, R>, breach: &'j Breach<R>) -> Option<Finding<'j, R>> {
     let (start, chain) = match &breach.proof {
         Proof::Chain(witness) => (start(witness), witness.hops.clone()),
         Proof::Hop(hop) => (Some(hop.from()), vec![*hop]),

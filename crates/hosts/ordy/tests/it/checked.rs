@@ -66,7 +66,7 @@ pub(crate) fn fingerprints(record: &Record) -> (Vec<Vec<String>>, Vec<Vec<String
             .map(|finding| finding.fingerprint.clone())
             .collect()
     };
-    (of(&record.findings), of(owed))
+    (of(record.findings.items()), of(owed))
 }
 
 /// A fresh clone is checked against its remote's default branch, whose merge base with `HEAD` is `HEAD` itself, so that nothing is new and the check exits `0`, however much the codebase owes.
@@ -140,7 +140,7 @@ fn work_that_no_commit_holds_is_the_head_and_its_new_cycle_exits_four() {
         fingerprints(&record),
         (pair("c.py", "d.py"), pair("a.py", "b.py"))
     );
-    let new = &record.findings[0];
+    let new = &record.findings.items()[0];
     let caused: Vec<&str> = new
         .cause
         .as_deref()
@@ -181,13 +181,14 @@ fn work_whose_new_cycle_a_possible_edge_closes_is_reported_and_exits_zero() {
         fingerprints(&record),
         (pair("shop/a.py", "shop/b.py"), pair("a.py", "b.py"))
     );
-    let new = &record.findings[0];
+    let new = &record.findings.items()[0];
     assert_eq!(
         (new.verdict, new.state, new.fix.is_some()),
         (formats::Verdict::PossiblyBroken, formats::State::New, true)
     );
     let cycle = record
         .rules
+        .items()
         .iter()
         .find(|rule| rule.id == "ordy/no-cycle-at-import");
     let counts = cycle.and_then(|rule| rule.counts.as_ref()).unwrap();

@@ -34,5 +34,8 @@ pub mod explained;
 pub mod import_linter;
 pub mod records;
 
+#[cfg(test)]
+mod written;
+
 pub use answers::{Answer, Answers, Commit, Judged, Proof, Unread, under};
 pub use compare::{Comparison, Difference, Explained, Failure, Outcome, compare};

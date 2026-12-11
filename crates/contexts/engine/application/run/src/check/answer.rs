@@ -23,21 +23,19 @@ pub struct Split {
     pub possible: usize,
 }
 
-impl Split {
-    /// Returns the split with one more breach, certain where `sure` is.
-    #[must_use]
-    pub const fn and(self, sure: Sure) -> Self {
-        match sure {
-            Sure::Certain => Self {
-                certain: self.certain.saturating_add(1),
-                ..self
-            },
-            Sure::Possible => Self {
-                possible: self.possible.saturating_add(1),
-                ..self
-            },
-        }
-    }
+/// How many rules a check judged, and how many breaches of each standing
+/// there are over all of them: of each, the check names some (4.1 of
+/// `docs/spec/check.md`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Totals {
+    /// The rules.
+    pub rules: usize,
+    /// The new breaches.
+    pub new: usize,
+    /// The owed breaches.
+    pub owed: usize,
+    /// The base's breaches that the head pays.
+    pub paid: usize,
 }
 
 /// The missing imports of a rule's subject that the rule leaves undecided,
@@ -147,9 +145,9 @@ pub struct Paid {
 }
 
 /// What a check answers: the head's commit and whether its working tree was
-/// read, the base, the configuration read, each rule's judgement, the
-/// head's breaches, new and owed, the base's breaches that it pays, the
-/// head's profile, and whether the top holds import-linter's contracts.
+/// read, the base, the configuration read, whether it refuses the change,
+/// how many rules and breaches there are, those that it names, the head's
+/// profile, and whether the top holds import-linter's contracts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Judged {
     /// The head's commit.
@@ -160,16 +158,19 @@ pub struct Judged {
     pub base: BaseAsked,
     /// The configuration read, where one was.
     pub configuration: Option<Configured>,
-    /// Each rule's judgement, in the order of the rules.
+    /// Whether the check refuses the change (5.1 of `docs/spec/check.md`).
+    pub refuses: bool,
+    /// How many rules and breaches there are, named below or not.
+    pub totals: Totals,
+    /// The judgements of the rules named, in the order of their ids.
     pub rules: Vec<Judgement>,
-    /// The new breaches, in the order of the rules and then of their
-    /// identities.
-    pub new: Vec<Finding>,
-    /// The owed breaches, in the order of their codes and then their
+    /// The new breaches named, in the order of their codes and then their
     /// fingerprints.
+    pub new: Vec<Finding>,
+    /// The owed breaches named, the first ones in the same order.
     pub owed: Vec<Finding>,
-    /// The base's breaches that the head pays, in the order of their codes
-    /// and then their fingerprints.
+    /// The base's breaches that the head pays and that are named, the first
+    /// ones in the same order.
     pub paid: Vec<Paid>,
     /// The head's profile.
     pub profile: Profile,

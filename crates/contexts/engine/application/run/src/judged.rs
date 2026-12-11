@@ -2,6 +2,7 @@
 //! A check in the native reading, in the engine's own words.
 
 pub use crate::check::{
-    Configured, Finding, IgnoredPath, Judged, Judgement, Paid, Split, Undecided, Unjudged, Verdict,
+    Configured, Finding, IgnoredPath, Judged, Judgement, Paid, Split, Totals, Undecided, Unjudged,
+    Verdict,
 };
 pub use crate::resolve::{BaseAsked, Side, Unresolved};

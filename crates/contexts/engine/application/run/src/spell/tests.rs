@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The spelling of the question `profile`: the published profile, the bound of each list, and the refusal; `projects.rs`, the list by project and the two totals of the standard library; `questions.rs`, the questions `why`, `reach` and `dependents`; `elsewhere.rs`, the folder of a refusal, never the engine's.
+//! The spelling of the question `profile`: the published profile, the bound of each list, and the refusal; `projects.rs`, the list by project and the two totals of the standard library; `questions.rs`, the questions `why`, `reach` and `dependents`; `checks.rs`, a check in its native reading; `elsewhere.rs`, the folder of a refusal, never the engine's.
 
 use formats::{Code, Reason};
 
@@ -10,6 +10,7 @@ use crate::profile::{
     Unread, Why,
 };
 
+mod checks;
 mod elsewhere;
 mod links;
 mod projects;

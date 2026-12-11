@@ -15,7 +15,8 @@ mod unread;
 pub(crate) mod tests;
 
 pub use answer::{
-    Configured, Finding, IgnoredPath, Judged, Judgement, Paid, Split, Undecided, Unjudged, Verdict,
+    Configured, Finding, IgnoredPath, Judged, Judgement, Paid, Split, Totals, Undecided, Unjudged,
+    Verdict,
 };
 pub(crate) use configured::configured;
 pub(crate) use judging::{Moves, ruled};

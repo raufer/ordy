@@ -41,7 +41,7 @@ impl<'given> Folders<'given> {
         let mut packages = BTreeMap::new();
         for path in paths {
             let (folder, name) = split(path);
-            if name == kind::CONFTEST {
+            if name == kind::CONFTEST_FILE {
                 conftests.insert(folder, *path);
             } else if name == INIT {
                 packages.insert(folder, *path);
@@ -73,7 +73,7 @@ impl<'given> Folders<'given> {
     pub(super) fn packages(&self, path: &str) -> Vec<&'given str> {
         let (folder, name) = split(path);
         let held = |folder| self.packages.get(folder).copied();
-        if name == kind::CONFTEST {
+        if name == kind::CONFTEST_FILE {
             let named = |folder: &&str| facts::identifier(split(folder).1);
             upward(folder).take_while(named).map_while(held).collect()
         } else if name.starts_with(kind::PREFIX) || name.ends_with(kind::SUFFIX) {

@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Routes that the edges of a string and of a declaration alone close, beside an import statement, which the compatible reading does not follow.
+# Each tree with import-linter 2.15's answers on grimp 3.20, run on the tree with its `path` lines on Python's path.
+
+case a-string-and-a-declaration
+path .
+file pkg/__init__.py
+file pkg/a.py
+| import importlib
+|
+| importlib.import_module("pkg.b")
+file pkg/b.py
+| x = 1
+file pkg/c.py
+| import importlib
+|
+|
+| def load(name):
+|     return importlib.import_module(name)  # ordy: loads(pkg.b)
+file pkg/d.py
+| import pkg.a
+file .importlinter
+| [importlinter]
+| root_package = pkg
+|
+| [importlinter:contract:string]
+| name = a not b
+| type = forbidden
+| source_modules =
+|     pkg.a
+| forbidden_modules =
+|     pkg.b
+|
+| [importlinter:contract:declared]
+| name = c not b
+| type = forbidden
+| source_modules =
+|     pkg.c
+| forbidden_modules =
+|     pkg.b
+contract string kept
+ignored 0
+contract declared kept
+ignored 0
+end

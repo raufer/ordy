@@ -21,7 +21,7 @@ name = "check-command"
 kind = "added"
 breaks = false
 surfaces = ["ordy describe", "ordy profile", "ordy check", "compatible.v0", "registry.v1"]
-text = "`ordy check --compat` reads a repository's import-linter contracts as import-linter 2.15 reads them, finds its modules as grimp 3.20 finds them, judges each contract as native rules, judges an exhaustive `layers` contract's undeclared modules as import-linter does, answers each contract's verdict with the pairs of modules that break it and its undeclared modules, and exits 0 where every contract is kept and no contract's id is given twice, and 1 otherwise, a contract not judged counting as not kept, as `docs/spec/compat.md` states; it refuses a missing contract file by `no_contract_file`, and by `invalid_contract_file` one that does not read or that names a root package which is not a top-level package of the repository."
+text = "`ordy check --compat` reads a repository's import-linter contracts and judges each as native rules, as `docs/spec/compat.md` states: it answers each contract's verdict with the pairs of modules that break it and, for an exhaustive `layers` contract, its undeclared modules; exits 0 where every contract is kept and no contract's id is given twice, 1 otherwise, a contract not judged counting as not kept, and 0 with `--exit-zero`; and refuses, each by the reason that page names, a contract file that it cannot find or read and one that names no root package it can take."
 
 [[change]]
 name = "check-names-what-it-counts"

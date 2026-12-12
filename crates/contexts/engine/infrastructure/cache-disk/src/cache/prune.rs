@@ -13,7 +13,9 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-use super::folder::{FACTS, FOLDERS, GRAPH, NEWEST, PACK, PRUNED, REVISIONS, TAG, TAGGED};
+use super::folder::{
+    FACTS, FOLDERS, GRAPH, NEWEST, PACK, PRUNED, RECORDING, REVISIONS, TAG, TAGGED,
+};
 use super::kept::graph_named;
 use super::opened::{Found, Opened};
 
@@ -76,15 +78,21 @@ fn as_written(name: &str, ours: impl Fn(&str) -> bool) -> bool {
 
 /// Returns whether `name` is that of a file that the cache writes in a
 /// repository's folder: a pack, the pack of its fixed revisions, a graph,
-/// a memory of folders, the name of the newest, or any of them as a write
-/// left it behind.
+/// a memory of folders, a recording, the name of the newest, or any of
+/// them as a write left it behind.
 fn written_here(name: &str) -> bool {
     let pack = |name: &str| name.strip_suffix(PACK).is_some_and(hexadecimal);
     let graph = |name: &str| name.strip_suffix(GRAPH).is_some_and(hexadecimal);
     let folders = |name: &str| name.strip_suffix(FOLDERS).is_some_and(hexadecimal);
+    let recording = |name: &str| name.strip_suffix(RECORDING).is_some_and(hexadecimal);
     let revisions = |name: &str| name.strip_suffix(PACK) == Some(REVISIONS);
     as_written(name, |name| {
-        pack(name) || revisions(name) || graph(name) || folders(name) || name == NEWEST
+        pack(name)
+            || revisions(name)
+            || graph(name)
+            || folders(name)
+            || recording(name)
+            || name == NEWEST
     })
 }
 
@@ -156,9 +164,9 @@ pub(super) fn pruned(root: &Path, begun: SystemTime) {
     }
 }
 
-/// Prunes the folder `folder` of one repository: each pack, graph and
-/// memory of folders, and each file left behind, that is older than 30
-/// days, and so each graph of a fixed revision in its folder of them,
+/// Prunes the folder `folder` of one repository: each pack, graph, memory
+/// of folders and recording of a run, and each file left behind, that is
+/// older than 30 days, and so each graph of a fixed revision in its folder of them,
 /// which goes where it is left empty; the name of its newest where that
 /// pack is gone, and the folder itself where it is left empty.
 fn repository_pruned(folder: &Path, begun: SystemTime) {

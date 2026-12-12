@@ -5,9 +5,10 @@
 use facts::ContentId;
 use ordy_ports::{Cache, Caches, GraphKey, Kept, MemoryCaches, Place, Stamp, Stored, TreePath};
 use ports_suite::cache::{
-    EXTRACTOR, assert_keeps_a_graph_for_the_next_run, assert_keeps_each_place_apart,
-    assert_keeps_folders_for_the_next_run, assert_keeps_for_the_next_run,
-    assert_keeps_from_threads, assert_trusts_a_stamp_only_once_settled,
+    EXTRACTOR, assert_keeps_a_graph_for_the_next_run, assert_keeps_a_recording_for_the_next_run,
+    assert_keeps_each_place_apart, assert_keeps_folders_for_the_next_run,
+    assert_keeps_for_the_next_run, assert_keeps_from_threads,
+    assert_trusts_a_stamp_only_once_settled,
 };
 
 /// The caches in memory keep what one run kept for the next run of the place, and nothing else.
@@ -89,6 +90,19 @@ fn the_caches_in_memory_keep_a_graph_for_the_next_run() {
 #[test]
 fn the_caches_in_memory_keep_the_memory_of_folders_for_the_next_run() {
     assert_keeps_folders_for_the_next_run(&MemoryCaches::new());
+}
+
+/// The caches in memory keep the recording of a run for the next run of its place and extractor alone.
+///
+/// Scenario: caches in memory are held to the suite's keeping of a recording for the next run.
+///
+/// Expected behavior:
+/// - a place that no run kept a recording for gives none, and a recording kept is written and given back as kept;
+/// - another extractor, another tree of the repository and another repository are each given none;
+/// - a recording kept again takes the place of the first.
+#[test]
+fn the_caches_in_memory_keep_a_recording_for_the_next_run() {
+    assert_keeps_a_recording_for_the_next_run(&MemoryCaches::new());
 }
 
 /// Returns the id of the files of the `number`th revision, 40 hexadecimal digits.

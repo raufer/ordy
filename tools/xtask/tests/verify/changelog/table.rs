@@ -84,13 +84,13 @@ fn the_page_s_table_and_the_committed_table_hold_the_same_surfaces_files_and_tie
     assert_eq!(page, committed);
 }
 
-/// The committed table holds the eighteen surfaces of the tree, four stable
-/// and fourteen in preview, each with its files.
+/// The committed table holds the nineteen surfaces of the tree, four stable
+/// and fifteen in preview, each with its files.
 ///
 /// Scenario: the committed table of surfaces is read.
 ///
 /// Expected behavior:
-/// - it holds eighteen rows, in this order: the command `ordy describe`,
+/// - it holds nineteen rows, in this order: the command `ordy describe`,
 ///   stated by the goldens of the JSON output; the line, and what
 ///   `describe` returns, each stated by its schema; the registry, stated by
 ///   its data and the data's schema; the record, stated by its schema; the
@@ -101,12 +101,12 @@ fn the_page_s_table_and_the_committed_table_hold_the_same_surfaces_files_and_tie
 ///   the commands `ordy why`, `ordy reach` and `ordy dependents`, each
 ///   stated by the goldens of its JSON output; what `impact` returns,
 ///   stated by its schema, and the command `ordy impact`, stated by the
-///   goldens of its JSON output; a decision's record, stated by its schema;
-///   what `check` returns, stated by its schema; and the
+///   goldens of its JSON output; a decision's record, and a recording of a
+///   run, each stated by its schema; what `check` returns, stated by its schema; and the
 ///   command `ordy check`, stated by the goldens of its JSON output;
-/// - the first four are stable, and the other fourteen are in preview.
+/// - the first four are stable, and the other fifteen are in preview.
 #[test]
-fn the_committed_table_holds_the_eighteen_surfaces_of_the_tree_each_with_its_tier_and_its_files() {
+fn the_committed_table_holds_the_nineteen_surfaces_of_the_tree_each_with_its_tier_and_its_files() {
     let rows: Vec<(String, Tier, Vec<String>)> = table()
         .expect("the committed table reads")
         .rows
@@ -200,6 +200,11 @@ fn the_committed_table_holds_the_eighteen_surfaces_of_the_tree_each_with_its_tie
                 "decision.v0",
                 Tier::Preview,
                 "crates/formats/schemas/decision.v0.json"
+            ),
+            row(
+                "recording.v0",
+                Tier::Preview,
+                "crates/formats/schemas/recording.v0.json"
             ),
             row(
                 "compatible.v0",

@@ -10,7 +10,7 @@ use ports::{
     Changes, Entry, Ignoring, Moved, Place, Revision, Stamp, Token, Tree, TreeError, TreePath,
 };
 
-use super::disk::{Disk, Links, looked, stamped};
+use super::disk::{Disk, Links, looked};
 use super::failure::unreadable;
 use super::fold::Fold;
 use super::index;
@@ -242,7 +242,7 @@ impl Tree for GitTree {
                     .top
                     .join(gix::path::from_byte_slice(path.as_bytes()).ok()?);
                 let metadata = looked(&place, path.as_bytes()).ok()??;
-                let stamp = metadata.is_file().then(|| stamped(&metadata))?;
+                let stamp = metadata.is_file().then(|| Stamp::of(&metadata))?;
                 if let Ok(mut kept) = self.stamps.lock() {
                     kept.insert(path.clone(), Some(stamp));
                 }

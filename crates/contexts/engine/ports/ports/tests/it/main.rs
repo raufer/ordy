@@ -6,5 +6,6 @@
 mod cache;
 mod parser;
 mod project;
+mod recording;
 mod through;
 mod tree;

@@ -3,6 +3,7 @@
 //! reading it: by these an earlier run's cache of the tree is found and
 //! trusted.
 
+use std::fs::Metadata;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -200,6 +201,44 @@ impl Stamp {
             device: u64::from_le_bytes(next(8).try_into().unwrap_or_default()),
             record: u64::from_le_bytes(next(8).try_into().unwrap_or_default()),
             mode: u32::from_le_bytes(next(4).try_into().unwrap_or_default()),
+        }
+    }
+}
+
+impl Stamp {
+    /// Returns the stamp of a file that `metadata` says: its size, the
+    /// times of its last change of bytes and of record, and, on a system of
+    /// Unix's kind, its device, record and mode; elsewhere, the time at
+    /// which it was made stands for the second time, and the rest are
+    /// naught.
+    #[must_use]
+    pub fn of(metadata: &Metadata) -> Self {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let at = |seconds: i64, nanoseconds: i64| {
+                i128::from(seconds) * 1_000_000_000 + i128::from(nanoseconds)
+            };
+            Self {
+                size: metadata.size(),
+                modified: at(metadata.mtime(), metadata.mtime_nsec()),
+                changed: at(metadata.ctime(), metadata.ctime_nsec()),
+                device: metadata.dev(),
+                record: metadata.ino(),
+                mode: metadata.mode(),
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            let at = |time: std::io::Result<SystemTime>| time.map_or(0, nanoseconds);
+            Self {
+                size: metadata.len(),
+                modified: at(metadata.modified()),
+                changed: at(metadata.created()),
+                device: 0,
+                record: 0,
+                mode: 0,
+            }
         }
     }
 }

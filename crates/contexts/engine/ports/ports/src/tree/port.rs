@@ -333,6 +333,21 @@ pub trait Revisions {
         })
     }
 
+    /// Returns when the commit that `name` names was made, as the history
+    /// records its committer's time, in seconds from the start of 1970 in
+    /// UTC, as [`Revisions::commit`] resolves a name; the same on every
+    /// machine and on any day, so that an answer that reads it is too.
+    ///
+    /// By default the history names no commit, as [`Revisions::commit`].
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Revisions::commit`]; [`TreeError::Unreadable`], when the
+    /// commit cannot be read.
+    fn made(&self, name: &str) -> Result<i64, TreeError> {
+        self.commit(name).map(|_| 0)
+    }
+
     /// Returns each merge base of the commits that `one` and `other` name,
     /// by the history's ids, in the order of the ids: each commit that both
     /// reach through their parents, itself among them, that no other such

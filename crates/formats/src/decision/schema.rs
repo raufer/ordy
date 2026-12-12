@@ -8,6 +8,7 @@
 
 use serde_json::{Value, json};
 
+use crate::record::hop_schema;
 use crate::{DECISION_VERSION, TestedBy, UnnarrowedBy};
 
 /// The committed JSON Schema of a decision's record, version 0, as its file holds it.
@@ -19,6 +20,20 @@ const DIALECT: &str = "https://json-schema.org/draft/2020-12/schema";
 /// Returns the schema of a text, which is never empty.
 fn text() -> Value {
     json!({ "type": "string", "minLength": 1 })
+}
+
+/// Returns the schema of a hop of a test's chain: a hop of a record, save
+/// that its `when` stands only where its edge has a hop word, which a use
+/// that a recording shows has not.
+fn hop() -> Value {
+    let mut hop = hop_schema();
+    if let Some(fields) = hop.as_object_mut() {
+        fields.insert(
+            "required".to_owned(),
+            json!(["file", "imports", "edge", "mechanism"]),
+        );
+    }
+    hop
 }
 
 /// Returns the JSON Schema of a decision's record, version 0.
@@ -41,29 +56,37 @@ pub fn decision_schema() -> Value {
             "recording": text(),
             "decision": { "enum": ["narrowed", "everything"] },
             "tests": { "type": "array", "items": { "$ref": "#/$defs/Test" } },
-            "grounds": { "type": "array", "items": { "$ref": "#/$defs/Ground" } }
+            "grounds": { "type": "array", "items": { "$ref": "#/$defs/Ground" } },
+            "at_least": {
+                "description": "On a decision `everything`, the test files that the change owes at least, each as `tests` holds one.",
+                "type": "array",
+                "items": { "$ref": "#/$defs/Test" }
+            }
         },
         "required": ["format_version", "producer", "base", "commit", "changed", "decision"],
         "$defs": {
             "Test": {
-                "description": "A test file that the change owes, with why.",
+                "description": "A test file that the change owes, with why, and its chain where the record gives it.",
                 "type": "object",
                 "properties": {
                     "path": text(),
                     "by": { "enum": tested },
-                    "says": text()
+                    "says": text(),
+                    "chain": { "type": "array", "items": { "$ref": "#/$defs/Hop" } }
                 },
                 "required": ["path", "by", "says"]
             },
             "Ground": {
-                "description": "Why the decision could not be narrowed.",
+                "description": "Why the decision could not be narrowed, and the paths that it is about where it is about paths.",
                 "type": "object",
                 "properties": {
                     "by": { "enum": unnarrowed },
-                    "says": text()
+                    "says": text(),
+                    "paths": { "type": "array", "items": text() }
                 },
                 "required": ["by", "says"]
-            }
+            },
+            "Hop": hop()
         }
     })
 }

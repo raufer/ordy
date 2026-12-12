@@ -22,7 +22,7 @@
 //!
 //! ```
 //! use graph::{Alignment, Base, Builder, Certainty, Graph, Head, Kind, Loads, Snapshot};
-//! use ordy_impact::{Change, select};
+//! use ordy_impact::{Change, Chains, select};
 //!
 //! let mut builder = Builder::default();
 //! builder.file("rates.py", Kind::Source);
@@ -40,7 +40,7 @@
 //!
 //! let aligned = Alignment::of(base, head);
 //! let change = Change::new(&aligned, ["rates.py"], []);
-//! let selection = select(&head, &[change]);
+//! let selection = select(&head, &[change], Chains::Left);
 //!
 //! assert_eq!(selection.tests[0].path, "test_rates.py");
 //! assert_eq!(selection.causes[0].start, "rates.py");
@@ -48,13 +48,17 @@
 //! ```
 
 mod change;
+mod grounds;
 mod owed;
 mod recording;
+mod seen;
 mod selection;
 mod untested;
 mod walk;
 
-pub use change::Change;
+pub use change::{Change, suite};
+pub use grounds::{CEILING, FRESH_FOR, Group, fresh, group, passes};
 pub use owed::{Chain, Owed, Reason, Start, Step};
 pub use recording::{Actor, Ran, Recorded, Recording, Use, Used};
-pub use selection::{Cause, Selection, select};
+pub use seen::{Touch, Touches};
+pub use selection::{Cause, Chains, Selection, select};

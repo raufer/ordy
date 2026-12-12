@@ -6,7 +6,8 @@ use std::sync::Arc;
 
 use ordy_cli::{Form, Stream, Tree, answer, tree};
 use run::impacted::{
-    BaseAsked, Cause, End, Ground, Impacted, Owed, Owing, Sought, Unimpacted, Unresolved,
+    BaseAsked, Cause, End, Ground, Impacted, Link, Owed, Owing, Sought, Unimpacted, Unrecorded,
+    Unresolved,
 };
 use run::{Hop, HopWord, InMemory, Sure};
 
@@ -27,8 +28,12 @@ fn idle(asked: &str, suite: usize) -> Impacted {
             commits: vec!["9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b".to_owned()],
             shallow: false,
         },
-        grounds: vec![Ground::Unrecorded],
-        suite,
+        changed: Vec::new(),
+        recording: None,
+        grounds: vec![Ground::Unrecorded(Unrecorded::NotGiven)],
+        suite: (0..suite)
+            .map(|at| format!("tests/test_{at:04}.py"))
+            .collect(),
         tests: Vec::new(),
         causes: Vec::new(),
         standing: None,
@@ -42,6 +47,7 @@ fn reached(path: &str, sure: Sure, end: End, hops: usize) -> Owed {
     Owed {
         path: path.to_owned(),
         why: Owing::Reached { sure, end, hops },
+        chain: None,
     }
 }
 
@@ -54,15 +60,16 @@ fn example() -> Impacted {
     };
     Impacted {
         grounds: vec![
-            Ground::Unrecorded,
             Ground::Unparsed {
                 files: vec!["shop/rates.py".to_owned()],
             },
+            Ground::Unrecorded(Unrecorded::NotGiven),
         ],
         tests: vec![
             Owed {
                 path: "tests/test_fees.py".to_owned(),
                 why: Owing::Changed,
+                chain: None,
             },
             reached("tests/test_orders.py", Sure::Certain, rates(), 2),
             reached("tests/test_prices.py", Sure::Possible, rates(), 1),
@@ -76,13 +83,15 @@ fn example() -> Impacted {
 
 /// Returns [`example`] asked about `tests/test_orders.py`, with its chain of two hops.
 fn chained() -> Impacted {
-    let hop = |file: &str, line: u32, imports: &str, when: HopWord| Hop {
-        file: file.to_owned(),
-        line: Some(line),
-        imports: imports.to_owned(),
-        sure: Sure::Certain,
-        when,
-        mechanism: "import statement".to_owned(),
+    let hop = |file: &str, line: u32, imports: &str, when: HopWord| {
+        Link::Edge(Hop {
+            file: file.to_owned(),
+            line: Some(line),
+            imports: imports.to_owned(),
+            sure: Sure::Certain,
+            when,
+            mechanism: "import statement".to_owned(),
+        })
     };
     Impacted {
         asked: Some(Sought {
@@ -114,7 +123,7 @@ fn long() -> Impacted {
             };
             let sure = match end {
                 End::LoadsAny(_) => Sure::Possible,
-                End::Moved(_) | End::Touched(_) => Sure::Certain,
+                End::Moved(_) | End::Touched(_) | End::Listed(_) => Sure::Certain,
             };
             reached(&path, sure, end, hops)
         })
@@ -126,7 +135,7 @@ fn long() -> Impacted {
         .iter()
         .filter_map(|test| match &test.why {
             Owing::Changed => None,
-            Owing::Reached { end, .. } => Some(Cause {
+            Owing::Reached { end, .. } | Owing::Recorded { end, .. } => Some(Cause {
                 start: end.path().to_owned(),
                 tests: 1,
             }),
@@ -274,4 +283,56 @@ fn the_two_example_lines_of_the_impact_s_page_are_the_goldens_of_their_cases() {
             "the page does not hold the line of `{case}`"
         );
     }
+}
+
+/// `--out` writes the decision's record and the tests to run, in place of an earlier answer's; where it cannot, the line is refused `unwritable_output` and no earlier list of tests is left.
+///
+/// Scenario: under cargo's folder for test files, a folder holds an earlier answer's `tests.txt`; the page's change is asked with `--out` naming it; then a second folder holds an earlier `tests.txt` and a folder named `decision.json`, which no file can be moved onto, and the change is asked with `--out` naming that.
+///
+/// Expected behavior:
+/// - the first exits `0`, and the folder holds `decision.json`, one line, `everything`, and `tests.txt`, the suite's 214 tests, a line each;
+/// - the second is refused `unwritable_output`, exit `1`, naming the folder; and its folder holds no `tests.txt`, nor any file half written.
+#[test]
+fn out_writes_the_decision_and_the_tests_and_leaves_no_earlier_list_where_it_cannot() {
+    let room = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("impact-out");
+    let (written, locked) = (room.join("written"), room.join("locked"));
+    let _ = std::fs::remove_dir_all(&room);
+    std::fs::create_dir_all(locked.join("decision.json")).unwrap();
+    std::fs::create_dir_all(&written).unwrap();
+    for folder in [&written, &locked] {
+        std::fs::write(folder.join("tests.txt"), "tests/test_old.py\n").unwrap();
+    }
+    let page = of_the_page(None, Ok(example()));
+    let asked = |folder: &PathBuf| {
+        let line = ["impact", "--out", &folder.display().to_string()].map(str::to_owned);
+        answer(&page, &line, None, AT)
+    };
+
+    let wrote = asked(&written);
+    let refused = asked(&locked);
+
+    assert_eq!(wrote.exit(), 0, "{}", wrote.text());
+    let decision = std::fs::read_to_string(written.join("decision.json")).unwrap();
+    let tests = std::fs::read_to_string(written.join("tests.txt")).unwrap();
+    assert_eq!(decision.lines().count(), 1);
+    assert!(
+        decision.contains(r#""decision":"everything""#),
+        "{decision}"
+    );
+    assert_eq!(
+        (tests.lines().count(), tests.lines().next()),
+        (214, Some("tests/test_0000.py"))
+    );
+    assert_eq!(refused.exit(), 1, "{}", refused.text());
+    assert!(
+        refused.text().contains(r#""reason":"unwritable_output""#),
+        "{}",
+        refused.text()
+    );
+    let mut left: Vec<String> = std::fs::read_dir(&locked)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    left.sort();
+    assert_eq!(left, ["decision.json"]);
 }

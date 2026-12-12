@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::{Ground, GroundBy, IMPACT_SCHEMA, Impact, Pull, Reachable, ReachableBy, Suite};
+use super::{Ground, GroundBy, IMPACT_SCHEMA, Impact, Link, Pull, Reachable, ReachableBy, Suite};
 use crate::{Base, BaseFrom, Edge, Hop, HopWord, SHOWN, Shown};
 
 /// Returns whether `value` meets the committed schema of the result.
@@ -20,7 +20,7 @@ fn reached(path: &str, chain: Option<Vec<Hop>>) -> Reachable {
             certainty: Edge::Possible,
             start: "shop/rates.py".to_owned(),
             hops: 1,
-            chain,
+            chain: chain.map(|hops| hops.into_iter().map(Link::Edge).collect()),
         },
         says: "It may reach it.".to_owned(),
     }
@@ -39,6 +39,7 @@ fn result(grounds: Vec<Ground>, tests: Vec<Reachable>) -> Impact {
             commits: vec!["c1".to_owned()],
             shallow: false,
         },
+        recording: None,
         grounds,
         suite: Suite { total: 40, owed },
         tests: Shown::of(tests),
@@ -282,4 +283,92 @@ fn a_ground_is_owed_where_the_decision_is_everything_and_a_cause_need_be_no_file
     assert!(!later.is_valid(&groundless), "{groundless}");
     assert!(later.is_valid(&narrowed), "{narrowed}");
     assert!(valid(&fileless), "{fileless}");
+}
+
+/// A narrowed result holds no ground and names its recording, and a test that a recording owes shows its use as a hop with no line and no hop word; a result that is everything holds each ground's word, those about paths with their paths.
+///
+/// Scenario: a result with no ground, its recording `r7`, and one test by `recorded` whose chain is an edge of the graph and then a use that the recording shows; and one with a ground of each of the six words, the four about paths each with one path, and a test owed at least.
+///
+/// Expected behavior:
+/// - the first says `narrowed`, holds `recording` and an empty `grounds`, and its last hop is `recorded`, certain, with no `line` and no `when`; it meets the schema;
+/// - the second says `everything`, its grounds in their order, each about paths with its path; it meets the schema, and does not once its decision is `narrowed`.
+#[test]
+fn a_narrowed_result_names_its_recording_and_a_recorded_hop_holds_no_line_or_hop_word() {
+    let edge = Hop {
+        file: "tests/test_rates.py".to_owned(),
+        line: Some(3),
+        imports: "shop/files.py".to_owned(),
+        edge: Edge::Certain,
+        when: HopWord::AtImport,
+        mechanism: "import statement".to_owned(),
+    };
+    let used = Link::Recorded {
+        file: "shop/files.py".to_owned(),
+        imports: "shop/rates.yaml".to_owned(),
+    };
+    let test = Reachable {
+        path: "tests/test_rates.py".to_owned(),
+        by: ReachableBy::Recorded {
+            certainty: Edge::Certain,
+            start: "shop/rates.yaml".to_owned(),
+            hops: 2,
+            chain: Some(vec![Link::Edge(edge), used]),
+        },
+        says: "It opens it.".to_owned(),
+    };
+    let narrowed = Impact {
+        recording: Some("r7".to_owned()),
+        ..result(Vec::new(), vec![test])
+    };
+    let one = || Shown::of(vec!["a.txt".to_owned()]);
+    let words = [
+        GroundBy::Input(one()),
+        GroundBy::Unparsed(one()),
+        GroundBy::Unread(one()),
+        GroundBy::Recorded(one()),
+        GroundBy::Ceiling,
+        GroundBy::Unrecorded,
+    ];
+    let grounds = words.map(|by| Ground {
+        by,
+        says: "A ground.".to_owned(),
+        fix: "Mend it.".to_owned(),
+    });
+    let everything = result(grounds.to_vec(), vec![reached("tests/test_a.py", None)]).value();
+
+    let value = narrowed.value();
+    let hop = &value["tests"]["tests"][0]["chain"][1];
+    assert_eq!(
+        (&value["decision"], &value["recording"], &value["grounds"]),
+        (&json!("narrowed"), &json!("r7"), &json!([]))
+    );
+    assert_eq!(
+        hop,
+        &json!({"file": "shop/files.py", "imports": "shop/rates.yaml", "edge": "certain", "mechanism": "recorded"})
+    );
+    assert_eq!(value["tests"]["tests"][0]["by"], "recorded");
+    assert!(valid(&value));
+    let said: Vec<&Value> = everything["grounds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|ground| &ground["by"])
+        .collect();
+    assert_eq!(
+        said,
+        [
+            "input",
+            "unparsed",
+            "unread",
+            "recorded",
+            "ceiling",
+            "unrecorded"
+        ]
+    );
+    assert_eq!(everything["grounds"][2]["paths"]["paths"], json!(["a.txt"]));
+    assert_eq!(everything["decision"], "everything");
+    assert!(valid(&everything));
+    let mut wrong = everything;
+    wrong["decision"] = json!("narrowed");
+    assert!(!valid(&wrong));
 }

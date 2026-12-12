@@ -7,9 +7,11 @@ use std::fmt;
 use serde_json::{Map, Value};
 
 use crate::depth::levels;
+use crate::impact::RECORDED;
 use crate::version::reads_as;
 use crate::{
-    DECISION_VERSION, DEPTH, Decided, Decision, Tested, TestedBy, Unnarrowed, UnnarrowedBy,
+    DECISION_VERSION, DEPTH, Decided, Decision, Edge, Hop, HopWord, Link, Tested, TestedBy,
+    Unnarrowed, UnnarrowedBy,
 };
 
 /// Why a line was not read as a decision's record.
@@ -129,8 +131,63 @@ fn member<T>(
     named(&given).ok_or(refuse(field, expected))
 }
 
+/// Returns the texts of the list at `key` of `fields`, none where the record does not give it.
+fn texts(
+    fields: &Map<String, Value>,
+    key: &str,
+    field: &'static str,
+) -> Result<Vec<String>, DecisionError> {
+    let expected = "a list of texts that are not empty";
+    match fields.get(key) {
+        None => Ok(Vec::new()),
+        Some(Value::Array(items)) => items
+            .iter()
+            .map(|item| {
+                let text = item.as_str().filter(|text| !text.is_empty());
+                text.map(str::to_owned).ok_or(refuse(field, expected))
+            })
+            .collect(),
+        Some(_) => Err(refuse(field, expected)),
+    }
+}
+
+/// Returns the hop of a chain that `fields` hold: one that a recording
+/// shows where its mechanism is `recorded` and it holds no hop word.
+fn link(fields: &Map<String, Value>) -> Result<Link, DecisionError> {
+    let file = text(fields, "file", "tests.chain.file")?;
+    let imports = text(fields, "imports", "tests.chain.imports")?;
+    let mechanism = text(fields, "mechanism", "tests.chain.mechanism")?;
+    let edge: (fn(&str) -> Option<Edge>, _) = (Edge::named, "`certain` or `possible`");
+    let edge = member(fields, "edge", "tests.chain.edge", edge)?;
+    if mechanism == RECORDED && !fields.contains_key("when") {
+        return Ok(Link::Recorded { file, imports });
+    }
+    let line = match fields.get("line") {
+        None => None,
+        Some(line) => Some(
+            line.as_u64()
+                .filter(|line| *line > 0)
+                .ok_or(refuse("tests.chain.line", "a whole number from 1"))?,
+        ),
+    };
+    let when: (fn(&str) -> Option<HopWord>, _) =
+        (HopWord::named, "`at import`, `later` or `for types only`");
+    let when = member(fields, "when", "tests.chain.when", when)?;
+    Ok(Link::Edge(Hop {
+        file,
+        line,
+        imports,
+        edge,
+        when,
+        mechanism,
+    }))
+}
+
 /// Returns the test's record that `fields` hold.
 fn tested(fields: &Map<String, Value>) -> Result<Tested, DecisionError> {
+    let chain = objects(fields, "chain", "tests.chain")?
+        .map(|hops| hops.into_iter().map(link).collect::<Result<Vec<_>, _>>())
+        .transpose()?;
     Ok(Tested {
         path: text(fields, "path", "tests.path")?,
         by: member(
@@ -143,6 +200,7 @@ fn tested(fields: &Map<String, Value>) -> Result<Tested, DecisionError> {
             ),
         )?,
         says: text(fields, "says", "tests.says")?,
+        chain,
     })
 }
 
@@ -159,6 +217,7 @@ fn unnarrowed(fields: &Map<String, Value>) -> Result<Unnarrowed, DecisionError> 
             ),
         )?,
         says: text(fields, "says", "grounds.says")?,
+        paths: texts(fields, "paths", "grounds.paths")?,
     })
 }
 
@@ -175,9 +234,10 @@ fn decided(
 ) -> Result<Decided, DecisionError> {
     match (word, tests, grounds) {
         ("narrowed", Some(tests), None) => Ok(Decided::Narrowed(tests)),
-        ("everything", None, Some(grounds)) if !grounds.is_empty() => {
-            Ok(Decided::Everything(grounds))
-        }
+        ("everything", None, Some(grounds)) if !grounds.is_empty() => Ok(Decided::Everything {
+            grounds,
+            at_least: None,
+        }),
         ("narrowed", _, _) => Err(unheld(
             word,
             "a decision `narrowed` has `tests` and no `grounds`",
@@ -290,12 +350,25 @@ impl Decision {
                     .collect::<Result<Vec<_>, _>>()
             })
             .transpose()?;
+        let at_least = objects(&fields, "at_least", "at_least")?
+            .map(|tests| tests.into_iter().map(tested).collect::<Result<Vec<_>, _>>())
+            .transpose()?;
         let mut decided = decided(&word, tests, grounds)?;
         held(&changed, &decided)?;
         changed.sort();
+        let by_path = |one: &Tested, other: &Tested| one.path.cmp(&other.path);
         match &mut decided {
-            Decided::Narrowed(tests) => tests.sort_by(|one, other| one.path.cmp(&other.path)),
-            Decided::Everything(grounds) => grounds.sort(),
+            Decided::Narrowed(tests) => tests.sort_by(by_path),
+            Decided::Everything {
+                grounds,
+                at_least: given,
+            } => {
+                grounds.sort();
+                *given = at_least.map(|mut tests| {
+                    tests.sort_by(by_path);
+                    tests
+                });
+            }
         }
         Ok(Self {
             producer,

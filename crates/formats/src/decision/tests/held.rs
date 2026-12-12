@@ -142,6 +142,7 @@ fn a_test_whose_path_is_a_conftest_is_refused() {
         path: "tests/api/my_conftest.py".to_owned(),
         by: TestedBy::Reached,
         says: "`tests/test_rates.py` may reach `shop/rates.py`.".to_owned(),
+        chain: None,
     }]);
 
     for path in ["tests/api/conftest.py", "conftest.py"] {

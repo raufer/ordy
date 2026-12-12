@@ -72,7 +72,7 @@ fn answer(decision: Decision, paths: &mut Paths) -> (Change, Answer) {
         .map(|path| paths.number(path))
         .collect();
     let selected = match &decision.decided {
-        Decided::Everything(_) => Selected::Everything,
+        Decided::Everything { .. } => Selected::Everything,
         Decided::Narrowed(tests) => {
             Selected::Narrowed(tests.iter().map(|test| paths.number(&test.path)).collect())
         }

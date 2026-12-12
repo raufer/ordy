@@ -83,8 +83,8 @@ fn the_example_decision_of_the_page_is_read_and_meets_the_schema() {
 /// Scenario: the committed schema is read for the names of the properties and the required names of a decision's record, a test's record and a ground, and for the `enum` of `decision` and of each `by`.
 ///
 /// Expected behavior:
-/// - a decision's record's fields are those of section 9's table, all required but `recording`, `tests` and `grounds`;
-/// - a test's record holds `path`, `by` and `says`, and a ground `by` and `says`, all required;
+/// - a decision's record's fields are those of section 9's table, all required but `recording`, `tests`, `grounds` and `at_least`;
+/// - a test's record holds `path`, `by`, `says` and `chain`, and a ground `by`, `says` and `paths`, all required but `chain` and `paths`;
 /// - `decision` is `narrowed` or `everything`;
 /// - a test's `by` is one of the four words of its table, and a ground's one of the eight of its table, each in the page's order.
 #[test]
@@ -109,7 +109,8 @@ fn the_schema_gives_each_table_of_the_page_its_fields_and_words() {
                 "recording",
                 "decision",
                 "tests",
-                "grounds"
+                "grounds",
+                "at_least"
             ],
             [
                 "format_version",
@@ -123,11 +124,11 @@ fn the_schema_gives_each_table_of_the_page_its_fields_and_words() {
     );
     assert_eq!(
         table("/$defs/Test"),
-        json!([["path", "by", "says"], ["path", "by", "says"]])
+        json!([["path", "by", "says", "chain"], ["path", "by", "says"]])
     );
     assert_eq!(
         table("/$defs/Ground"),
-        json!([["by", "says"], ["by", "says"]])
+        json!([["by", "says", "paths"], ["by", "says"]])
     );
     assert_eq!(
         values("/properties/decision"),

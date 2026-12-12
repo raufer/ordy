@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use ports::{Stamp, TreeError, TreePath};
 
-use super::disk::{Disk, Found, What, looked, split, stamped};
+use super::disk::{Disk, Found, What, looked, split};
 use super::failure;
 use super::place::at_most;
 use super::rules::MOST;
@@ -211,7 +211,7 @@ impl Disk {
             Some(What::Folder) => (What::Folder, None),
             Some(What::LinkText | What::Nested | What::Other) => return Ok(None),
             None => match looked(&at.place, &at.path)? {
-                Some(metadata) if metadata.is_file() => (What::File, Some(stamped(&metadata))),
+                Some(metadata) if metadata.is_file() => (What::File, Some(Stamp::of(&metadata))),
                 Some(metadata) if metadata.is_symlink() => (What::Link, None),
                 Some(metadata) if metadata.is_dir() => (What::Folder, None),
                 Some(_) | None => return Ok(None),

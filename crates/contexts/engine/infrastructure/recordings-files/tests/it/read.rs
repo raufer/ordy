@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! What a file of a recording is read as, through the published reader, and each reason that it is not.
+
+use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+
+use impact::{Actor, Ran, Recorded, Recording};
+use ordy_recordings_files::{READER, RecordingFiles};
+use ports::{Recordings, RecordingsError};
+
+use crate::fresh;
+
+/// A recording of part of a run with one actor of each key, whose paths are each used in one way.
+const RECORDING: &str = concat!(
+    r#"{"format_version":0,"producer":"example-recorder 1.0.0","name":"r7","commit":"9a0b","whole":false,"actors":[{"test":"tests/test_a.py"},{"folder":"tests"},{"run":true},{"file":"shop/files.py"}]}"#,
+    "\n",
+    r#"{"path":"shop/prices.yaml","opened":[0,3],"checked":[1]}"#,
+    "\n",
+    r#"{"path":"shop/plugins/tax.py","loaded":[0]}"#,
+    "\n",
+    r#"{"path":"**","listed":[2]}"#,
+    "\n",
+);
+
+/// Writes `bytes` to the file `name` of `folder`, and returns its path.
+fn written(folder: &Path, name: &str, bytes: &[u8]) -> std::path::PathBuf {
+    let file = folder.join(name);
+    let done = fs::write(&file, bytes);
+    assert!(done.is_ok(), "{} is written: {done:?}", file.display());
+    file
+}
+
+/// A file of a recording is read into the impact's own recording, each actor, use and path as the file states it.
+///
+/// Scenario: a file holds a recording of part of a run, `r7` at `9a0b`, whose actors are a test, a folder, the run and a file, and whose three paths are opened and checked, loaded, and listed.
+///
+/// Expected behavior:
+/// - it is read as the recording made of the same parts: the name, the commit as its revision, a part of the suite, the four actors, and each path with its places;
+/// - the reader's number is `READER`, 1.
+#[test]
+fn a_file_is_read_into_the_impact_s_recording_as_it_states() {
+    let file = written(&fresh("read"), "r.jsonl", RECORDING.as_bytes());
+    let recorded = Recorded {
+        name: "r7".to_owned(),
+        revision: "9a0b".to_owned(),
+        ran: Ran::Part,
+        actors: vec![
+            Actor::Test("tests/test_a.py".to_owned()),
+            Actor::Folder("tests".to_owned()),
+            Actor::Run,
+            Actor::File("shop/files.py".to_owned()),
+        ],
+    };
+    let expected = Recording::new(
+        recorded,
+        [
+            (
+                "shop/prices.yaml".to_owned(),
+                [vec![0, 3], vec![], vec![], vec![1]],
+            ),
+            (
+                "shop/plugins/tax.py".to_owned(),
+                [vec![], vec![0], vec![], vec![]],
+            ),
+            ("**".to_owned(), [vec![], vec![], vec![2], vec![]]),
+        ],
+    );
+
+    let read = RecordingFiles.read(&file);
+
+    assert_eq!(read, Ok(expected));
+    assert_eq!((RecordingFiles.reader(), READER), (1, 1));
+}
+
+/// Each reason that a file is not read as a recording is said apart: no file, no regular file, another version, and bytes that do not read.
+///
+/// Scenario: the reader is asked for a path where nothing stands, for a path beneath a file, for a folder, for a file whose first line states version 1, and for files that are not JSON and not UTF-8.
+///
+/// Expected behavior:
+/// - nothing there and beneath a file are each absent, with no stamp;
+/// - the folder is refused, as no file, with no stamp;
+/// - version 1 is of an unknown version, which states `1`;
+/// - the file that is not JSON is not read, with the reader's words for line 1; the one that is not UTF-8 is not read, as such.
+#[test]
+fn each_reason_that_a_file_is_not_read_is_said_apart() {
+    let folder = fresh("refused");
+    let absent = folder.join("none.jsonl");
+    let beneath = written(&folder, "plain", b"x").join("r.jsonl");
+    let version = written(
+        &folder,
+        "v1.jsonl",
+        RECORDING
+            .replacen("\"format_version\":0", "\"format_version\":1", 1)
+            .as_bytes(),
+    );
+    let not_json = written(&folder, "bad.jsonl", b"{\"format_version\":");
+    let not_text = written(&folder, "bytes.jsonl", &[0xFF, b'\n']);
+    let said = |file: &Path| match RecordingFiles.read(file) {
+        Err(RecordingsError::NotRead { said, .. }) => said,
+        other => format!("{other:?}"),
+    };
+
+    assert_eq!(
+        [&absent, &beneath].map(|file| (RecordingFiles.stamp(file), RecordingFiles.read(file))),
+        [&absent, &beneath].map(|file| (None, Err(RecordingsError::Absent { file: file.clone() })))
+    );
+    assert_eq!(
+        (RecordingFiles.stamp(&folder), RecordingFiles.read(&folder)),
+        (
+            None,
+            Err(RecordingsError::Refused {
+                file: folder.clone(),
+                said: "it is no file".to_owned()
+            })
+        )
+    );
+    assert_eq!(
+        RecordingFiles.read(&version),
+        Err(RecordingsError::UnknownVersion {
+            file: version.clone(),
+            found: "1".to_owned()
+        })
+    );
+    assert!(said(&not_json).starts_with("Line 1 of the recording is not JSON: "));
+    assert_eq!(
+        said(&not_text),
+        "The recording is not UTF-8. Give the reader a recording of version 0."
+    );
+}
+
+/// A file that the system does not let the run read is refused with the system's words, apart from a path where nothing stands.
+///
+/// Scenario: a file that holds a recording is set to the mode `000`, so that its owner may not read it, and is read; its mode is given back at the end.
+///
+/// Expected behavior:
+/// - it is refused, not absent, and what is said is what the system says of reading it.
+#[cfg(unix)]
+#[test]
+fn a_file_that_the_system_does_not_let_the_run_read_is_refused_with_its_words() {
+    let folder = fresh("denied");
+    let file = written(&folder, "denied.jsonl", RECORDING.as_bytes());
+    let closed = fs::set_permissions(&file, fs::Permissions::from_mode(0o000));
+    assert!(closed.is_ok(), "{} is closed: {closed:?}", file.display());
+
+    let read = RecordingFiles.read(&file);
+    let system = fs::read(&file).map_err(|error| error.to_string());
+    let _ = fs::set_permissions(&file, fs::Permissions::from_mode(0o600));
+
+    let said = system.expect_err("the system refuses to read a file of mode 000");
+    assert_eq!(read, Err(RecordingsError::Refused { file, said }));
+}

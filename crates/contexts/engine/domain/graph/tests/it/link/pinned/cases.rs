@@ -13,6 +13,10 @@ use ordy_graph::{LazyMode, StatedRoot, States};
 use super::Input;
 use crate::recorded::facts_of;
 
+mod called;
+
+use called::of_calls;
+
 /// Returns the facts of a file that holds `imports`, each at the top level
 /// on a line of its own from the first, and `defined`, each a name with
 /// what defines it and whether it stands under `if TYPE_CHECKING:`.
@@ -445,8 +449,8 @@ fn of_basedirs() -> Input {
 }
 
 /// Returns the cases written by hand, of names, of roots, of how missing
-/// imports fail, of what pytest loads, of what strings and declarations
-/// load and of what a statement imports through pytest's basedirs.
+/// imports fail, of what pytest loads, of what strings, declarations and
+/// calls load and of what a statement imports through pytest's basedirs.
 pub(super) fn cases() -> Vec<Input> {
     let mut cases = of_names();
     cases.extend(of_roots());
@@ -454,6 +458,7 @@ pub(super) fn cases() -> Vec<Input> {
     cases.push(of_installing());
     cases.push(of_pytest());
     cases.push(of_strings());
+    cases.push(of_calls());
     cases.push(of_basedirs());
     cases
 }

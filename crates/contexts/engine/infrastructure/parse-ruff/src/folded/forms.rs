@@ -285,26 +285,57 @@ impl<'a, 's> Folder<'a, 's> {
             return Folding::anything();
         };
         let owner = owner.id.as_str();
-        let Some(named) = self.scopes.named(scope, owner) else {
-            return Folding::anything();
-        };
         match attribute.attr.id.as_str() {
             "parent" if owner == "__spec__" && self.scopes.given(scope, owner) => {
                 Folding::anchored(Start::Package)
             }
-            "__name__" => match self.scopes.lookup(scope, &named) {
-                Found::In(binder) if !self.scopes.unseen(binder) => {
-                    match self.scopes.ways(binder, &named) {
-                        [How::Import(at)] => Folding::anchored(Start::Imported(*at)),
-                        _ => Folding::anything(),
-                    }
-                }
-                Found::In(_) | Found::Unbound | Found::Class(..) | Found::Unknown => {
-                    Folding::anything()
-                }
-            },
+            "__name__" => self.imported(owner, scope),
             _ => Folding::anything(),
         }
+    }
+
+    /// Returns the anchor of the module that the one import binding `owner`
+    /// in the scope at `scope` binds; any value where no one import binds
+    /// it there.
+    fn imported(&self, owner: &'a str, scope: usize) -> Folding {
+        let Some(named) = self.scopes.named(scope, owner) else {
+            return Folding::anything();
+        };
+        match self.scopes.lookup(scope, &named) {
+            Found::In(binder) if !self.scopes.unseen(binder) => {
+                match self.scopes.ways(binder, &named) {
+                    [How::Import(at)] => Folding::anchored(Start::Imported(*at)),
+                    _ => Folding::anything(),
+                }
+            }
+            Found::In(_) | Found::Unbound | Found::Class(..) | Found::Unknown => {
+                Folding::anything()
+            }
+        }
+    }
+
+    /// Returns the prefix of the names that a call listing the modules of
+    /// `path`, read in the scope at `scope`, gives where it is given no
+    /// prefix: where `path` is `X.__path__` of an imported `X`, or
+    /// `__path__` alone, its module's, the anchor followed by a dot; any
+    /// string otherwise.
+    pub(super) fn path(&mut self, path: &'a Expr, scope: usize) -> Folding {
+        let anchored = if let Expr::Name(name) = path
+            && name.id.as_str() == "__path__"
+        {
+            Folding::anchored(Start::Module)
+        } else if let Expr::Attribute(attribute) = path
+            && attribute.attr.id.as_str() == "__path__"
+            && let Expr::Name(owner) = &*attribute.value
+        {
+            self.imported(owner.id.as_str(), scope)
+        } else {
+            return Folding::any_string();
+        };
+        if anchored.start.is_none() {
+            return Folding::any_string();
+        }
+        self.text(anchored, ".")
     }
 
     /// Returns the value of the name `name`, read in the scope at `scope`.

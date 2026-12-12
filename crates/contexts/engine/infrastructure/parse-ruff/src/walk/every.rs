@@ -2,13 +2,14 @@
 //! Goes through every expression that a statement writes, wherever it runs
 //! and whatever it is: a decorator, a default, an annotation, the body of a
 //! `lambda`, a field of an f-string or of a t-string, a pattern of a
-//! `case`. It looks for the strings (`strings.rs`), the chains
-//! (`chains.rs`) and the calls of pytest (`pytest.rs`) that the facts keep;
-//! and, wherever it runs, a method called on `globals()`, which binds the
-//! module's `__name__`, and a `:=` or a `case` capture of a name that the
-//! scope declares `global`, which binds it in the module's scope (2.6). A
-//! `lambda`'s body is a scope of its own, which declares nothing `global`:
-//! a `:=` there binds the lambda's own name.
+//! `case`. It looks for the strings and the calls that name modules
+//! (`strings.rs`), the chains (`chains.rs`) and the calls of pytest
+//! (`pytest.rs`) that the facts keep; and, wherever it runs, a method
+//! called on `globals()`, which binds the module's `__name__`, and a `:=`
+//! or a `case` capture of a name that the scope declares `global`, which
+//! binds it in the module's scope (2.6). A `lambda`'s body is a scope of
+//! its own, which declares nothing `global`: a `:=` there binds the
+//! lambda's own name.
 //!
 //! The statements say when their expressions are looked at
 //! (`statements.rs`), each where it is written, so that the innermost
@@ -258,6 +259,7 @@ impl<'a> Walk<'a> {
                     self.spelled.rebinds_module_name();
                 }
                 self.folded(expression, call.range_start.to_usize());
+                self.keep_call(call);
                 self.requested_by(call);
                 self.look_arguments(&call.arguments);
                 self.wait(&call.func);

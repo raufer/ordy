@@ -19,7 +19,7 @@ use crate::walk::{Read, read};
 /// to what is read, to the parser's pin, to the version of one of Unicode's
 /// tables that the parser reads names with, to the grammar that a file is
 /// read under, or to a bound.
-pub const EXTRACTOR: Extractor = Extractor::new(10);
+pub const EXTRACTOR: Extractor = Extractor::new(12);
 
 /// What [`extract`] gives over the fixed inputs of `src/pinned.rs`, as a
 /// digest, with the number of the extractor that gave it. A change to what
@@ -29,7 +29,7 @@ pub const EXTRACTOR: Extractor = Extractor::new(10);
 /// changed, by the toolchain, the random generator, the seal or the inputs,
 /// is written again at the same number, with the reason in that change.
 #[cfg(test)]
-pub(crate) const PINNED: (u32, &str) = (10, "a6652de3e2de9df8");
+pub(crate) const PINNED: (u32, &str) = (12, "bf93fd8ad1ef4c2a");
 
 /// The crates of Unicode's tables that the parser reads names with, each at
 /// the version that [`EXTRACTOR`] was made with: which characters a name
@@ -188,7 +188,7 @@ pub(crate) fn on_a_stack_of_its_own<T: Send>(read: impl Fn() -> T + Sync) -> Res
 /// statement at the top not read at each of `left_out`.
 fn reading(text: &str, lines: &Lines<'_>, left_out: &[usize]) -> (ParseStatus, Read) {
     let tree = parse(text);
-    let folds = if tree.computes() {
+    let folds = if tree.computes() || tree.names_a_loader(text) {
         folds(tree.statements(), text.len(), left_out)
     } else {
         Folds::default()
@@ -224,5 +224,6 @@ fn facts(content: ContentId, parse: ParseStatus, caps: Vec<Cap>, said: Read) -> 
         catching: said.catching,
         installs: said.installs,
         main_guards: said.main_guards,
+        calls: said.calls,
     }
 }

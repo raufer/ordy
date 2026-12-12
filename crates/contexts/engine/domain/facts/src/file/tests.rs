@@ -226,6 +226,7 @@ fn thirteen_deep(class: &Body, method: &Body, function: &Body, guards: [Guard; 1
         catching: Vec::new(),
         installs: false,
         main_guards: Vec::new(),
+        calls: Vec::new(),
     }
 }
 

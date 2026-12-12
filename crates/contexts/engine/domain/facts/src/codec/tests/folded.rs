@@ -3,7 +3,7 @@
 //! from postcard's wire format, as `golden.rs` and `appended.rs` write those
 //! of minor 0 and minor 1; minor 1's bytes of the same file read with the
 //! list of minor 2 empty; minor 2's bytes, kept as its golden, read with the
-//! lists of minor 3 and minor 4 empty; and the one check of coherence over what a folded
+//! lists of minor 3, minor 4 and minor 5 empty; and the one check of coherence over what a folded
 //! string holds. Each seal is the first 8 bytes of the SHA-256 of the
 //! version and of every byte after the seal, as Python's `hashlib` gives it
 //! for the bytes written out here, and the content id is the SHA-256 that
@@ -40,16 +40,16 @@ const FOLDING_SEAL_1: &str = "6661c3ecc900c1a5";
 
 /// What the writer and the reader say of facts of a file whose text was not
 /// read that say anything.
-const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request, a pragma, a folded string, a clause that catches, names installed at load or a main guard";
+const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request, a pragma, a folded string, a clause that catches, names installed at load, a main guard or a call";
 
 /// What the writer and the reader say of facts that name an enclosure that
 /// they do not hold.
-const STANDS_NOWHERE: &str = "a definition, an import, a string, a chain, a fixture, a request, a folded string or an enclosure stands in an enclosure that the facts do not hold before it, or a fixture's body is none of them";
+const STANDS_NOWHERE: &str = "a definition, an import, a string, a chain, a fixture, a request, a folded string, a call or an enclosure stands in an enclosure that the facts do not hold before it, or a fixture's body is none of them";
 
 /// What the writer and the reader say of a folded string that names an
 /// import that the facts do not hold, or whose known strings are not each
 /// once and in order.
-const MISREAD: &str = "a folded string starts with an import that the facts do not hold, or its known strings are not each once and in order";
+const MISREAD: &str = "a folded string or a call starts with an import that the facts do not hold, or its known strings are not each once and in order";
 
 /// Returns a text of `text`.
 fn owned(text: &str) -> String {
@@ -116,6 +116,7 @@ fn unfolded() -> Facts {
         catching: Vec::new(),
         installs: false,
         main_guards: Vec::new(),
+        calls: Vec::new(),
     }
 }
 
@@ -219,8 +220,8 @@ fn folded_strings() -> Vec<u8> {
 ///
 /// Expected behavior:
 /// - the module holds 138 bytes;
-/// - minor 2's bytes, the version 2.2, the seal, the fields of minor 0 and the lists of minor 1, then the three folded strings, as written out below, 184 of them, read as the facts, their lists of minor 3 and minor 4 empty;
-/// - the facts are written as the same fields under version 2.4, then three bytes, for the empty lists of minor 3 and minor 4 and for a file that installs nothing, sealed: 187 bytes;
+/// - minor 2's bytes, the version 2.2, the seal, the fields of minor 0 and the lists of minor 1, then the three folded strings, as written out below, 184 of them, read as the facts, their lists of minor 3, minor 4 and minor 5 empty;
+/// - the facts are written as the same fields under version 2.5, then four bytes, for the empty lists of minor 3, minor 4 and minor 5 and for a file that installs nothing, sealed: 188 bytes;
 /// - they read back as the facts that wrote them.
 #[test]
 fn minor_2_appends_the_folded_strings_after_the_whole_of_minor_1_s_lists() {
@@ -235,9 +236,9 @@ fn minor_2_appends_the_folded_strings_after_the_whole_of_minor_1_s_lists() {
     assert_eq!(Facts::decode(&minor_2), Ok(facts.clone()));
     assert_eq!(
         encoded,
-        sealed(&[0x02, 0x04], &joined(&[&lists, &[0x00; 3]]))
+        sealed(&[0x02, 0x05], &joined(&[&lists, &[0x00; 4]]))
     );
-    assert_eq!(encoded.len(), 187);
+    assert_eq!(encoded.len(), 188);
     assert_eq!(Facts::decode(&encoded), Ok(facts));
 }
 
@@ -268,10 +269,10 @@ fn a_reader_of_minor_2_reads_minor_1_s_bytes_with_the_folded_strings_empty() {
 }
 
 /// Returns the bytes of `facts` in the wire format, sealed under version
-/// 2.4, with no check: what the crate's own writer writes of no facts that
+/// 2.5, with no check: what the crate's own writer writes of no facts that
 /// do not hold together.
 fn unchecked(facts: &Facts) -> Vec<u8> {
-    sealed(&[0x02, 0x04], &postcard::to_allocvec(facts).unwrap())
+    sealed(&[0x02, 0x05], &postcard::to_allocvec(facts).unwrap())
 }
 
 /// Returns the members that the writer and the reader refuse, each with

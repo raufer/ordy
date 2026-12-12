@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The edges of each file's strings and declarations, given to a builder, and the names that its declarations list that name nothing (2.69 to 2.76 and 2.82 of `docs/spec/graph.md`).
+//! The edges of each file's strings, calls that name modules and declarations, given to a builder, with the names that its declarations list that name nothing and the calls whose names it does not work out (2.69 to 2.76, 2.82 and 2.83 to 2.86 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::num::NonZeroU32;
 use std::rc::Rc;
 
 use super::asked::{Ask, By, asks, dotted};
 use crate::build::Builder;
-use crate::edge::Certainty;
+use crate::edge::{Certainty, Loads};
+use crate::line::{rank, word};
 use crate::link::codebase::TOP;
 use crate::link::fold::{Edges, keep, put_edges};
 use crate::link::names::Named;
@@ -23,12 +25,17 @@ pub const STRING: &str = "string";
 /// that a call loads (2.73).
 pub const DECLARED: &str = "declared";
 
+/// The label of an edge to a file under a package whose modules a call of
+/// its file lists (2.84).
+pub const DISCOVERY: &str = "discovery";
+
 /// The files under each package that the start of an open folded string
 /// names, by the folders of the package, each list read once.
 type Under = BTreeMap<Vec<u32>, Rc<[usize]>>;
 
-/// Gives `builder` the edges of each file's strings and declarations, and
-/// what its declarations write that gives no edge (2.69 to 2.76): to each
+/// Gives `builder` the edges of each file's strings and declarations, what
+/// its declarations write that gives no edge (2.69 to 2.76), and each call
+/// whose names it does not work out (2.86); the edges go to each
 /// file that a name gives, as the name of an import is looked up, through
 /// the basedir that the file stands in and others too (2.82), at the
 /// end and on the way, save the file itself and the files that it loads
@@ -48,21 +55,54 @@ pub(crate) fn give(linking: &mut Linking<'_, '_>, builder: &mut Builder) {
         for (verb, line) in &asks.other {
             builder.declared_other(written.path, *line, verb);
         }
+        for (line, called) in &asks.unresolved {
+            builder.unresolved_call(written.path, *line, called);
+        }
         if asks.names.is_empty() {
             continue;
         }
-        let own = own(linking, file, written.path, named.as_ref());
+        let mut read = Read {
+            file,
+            path: written.path,
+            named: named.as_ref(),
+            own: None,
+            under: &mut under,
+        };
         let mut edges = Edges::new();
-        for ask in &asks.names {
-            let read = Read {
-                file,
-                own: &own,
-                under: &mut under,
-            };
+        for ask in &once(asks.names) {
             read.one(linking, builder, ask, &mut edges);
         }
         put_edges(builder, written.path, edges, &|target| linking.path(target));
     }
+}
+
+/// Returns `asks` with each ask but a declaration's once for its name, its
+/// way and its hop word, at its least line, and each declaration as it is:
+/// what each of the others gives is possible, and of one certainty an edge
+/// keeps its least line (2.32), so that a name that a file writes many
+/// times, as its calls do at each place, is read once.
+fn once(asks: Vec<Ask>) -> Vec<Ask> {
+    let mut least: BTreeMap<(String, By, Loads), Option<NonZeroU32>> = BTreeMap::new();
+    let mut kept = Vec::new();
+    for ask in asks {
+        if ask.by == By::Declared {
+            kept.push(ask);
+            continue;
+        }
+        let line = least
+            .entry((ask.name, ask.by, ask.loads))
+            .or_insert(ask.line);
+        if rank(word(ask.line)) < rank(word(*line)) {
+            *line = ask.line;
+        }
+    }
+    kept.extend(least.into_iter().map(|((name, by, loads), line)| Ask {
+        name,
+        by,
+        loads,
+        line,
+    }));
+    kept
 }
 
 /// Returns the files that the file at `file`, whose path is `path` and
@@ -94,30 +134,50 @@ fn own(
     own
 }
 
-/// One file while its names are read: its place, the files that its own
-/// module name loads, and the files under each package read so far.
-struct Read<'own, 'under> {
+/// One file while its names are read: its place, its path and its module
+/// name, the files that its own module name loads once they are read, and
+/// the files under each package read so far.
+struct Read<'file, 'given, 'under> {
     /// The file's place in the codebase's list.
     file: usize,
-    /// The file itself and the packages on the way to its own module name.
-    own: &'own BTreeSet<usize>,
+    /// The file's path.
+    path: &'file str,
+    /// The file's module name.
+    named: Option<&'file Named<'given>>,
+    /// The file itself and the packages on the way to its own module name,
+    /// read at the first file that one of its names gives: a file whose
+    /// names give none never reads them, as a portion of a namespace
+    /// package that asks only for a module of the standard library does,
+    /// whose own name may be looked up through every root that holds a
+    /// portion.
+    own: Option<BTreeSet<usize>>,
     /// The files under each package read so far.
     under: &'under mut Under,
 }
 
-impl Read<'_, '_> {
+impl Read<'_, '_, '_> {
+    /// Returns whether the file is the file at `target` or loads it before
+    /// itself (2.72), reading what it loads so at the first such question.
+    fn is_own(&mut self, linking: &mut Linking<'_, '_>, target: usize) -> bool {
+        let (file, path, named) = (self.file, self.path, self.named);
+        let own = self
+            .own
+            .get_or_insert_with(|| own(linking, file, path, named));
+        own.contains(&target)
+    }
+
     /// Keeps among `edges` the edges of `ask`, and gives `builder` the edges
     /// to the files under a package that it names, where it is the start of
     /// an open folded string, and the name where a declaration lists it and
     /// it names nothing.
     fn one(
-        self,
+        &mut self,
         linking: &mut Linking<'_, '_>,
         builder: &mut Builder,
         ask: &Ask,
         edges: &mut Edges,
     ) {
-        let path = linking.path(self.file).unwrap_or_default();
+        let path = self.path;
         if !dotted(&ask.name) {
             if ask.by == By::Declared {
                 builder.declared_missing(path, ask.line, &ask.name);
@@ -132,11 +192,12 @@ impl Read<'_, '_> {
         let label = match ask.by {
             By::String | By::Open => STRING,
             By::Declared => DECLARED,
+            By::Discovery => DISCOVERY,
         };
         for (target, _, certainty) in folded.edges {
-            if !self.own.contains(&target) {
+            if !self.is_own(linking, target) {
                 let certainty = match ask.by {
-                    By::String | By::Open => Certainty::Possible,
+                    By::String | By::Open | By::Discovery => Certainty::Possible,
                     By::Declared => certainty,
                 };
                 keep(edges, (target, ask.loads, label), (certainty, ask.line));
@@ -145,7 +206,7 @@ impl Read<'_, '_> {
         if ask.by == By::Declared && !folded.missing.is_empty() {
             builder.declared_missing(path, ask.line, &ask.name);
         }
-        if ask.by != By::Open {
+        if !matches!(ask.by, By::Open | By::Discovery) {
             return;
         }
         let deciding = linking.deciding(self.file, &asked);
@@ -162,12 +223,16 @@ impl Read<'_, '_> {
                 .under
                 .entry(folders)
                 .or_insert_with(|| index.under(&way.path).into());
-            beneath.extend(files.iter().filter(|file| !self.own.contains(file)));
+            for file in Rc::clone(files).iter() {
+                if !self.is_own(linking, *file) {
+                    beneath.insert(*file);
+                }
+            }
         }
         let to: Vec<&str> = beneath
             .iter()
             .filter_map(|file| linking.path(*file))
             .collect();
-        builder.edges(path, &to, Certainty::Possible, ask.loads, STRING, ask.line);
+        builder.edges(path, &to, Certainty::Possible, ask.loads, label, ask.line);
     }
 }

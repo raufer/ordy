@@ -31,7 +31,7 @@ const fn stamp(size: u64) -> Stamp {
     }
 }
 
-/// Returns a record that holds a row with a stamp and one with none, every count, a file not admitted, one capped and one that installs names, a project of each reading, a missing import at an ignored path, and some bytes as its snapshot.
+/// Returns a record that holds a row with a stamp and one with none, every count, a file not admitted, one capped and one that installs names, a call whose name its file does not work out, a project of each reading, a missing import at an ignored path, and some bytes as its snapshot.
 fn record() -> Record {
     let mut statements = Statements {
         external: 3,
@@ -64,6 +64,11 @@ fn record() -> Record {
         not_admitted: vec!["broken.py".to_owned()],
         capped: vec!["deep.py".to_owned()],
         installers: vec!["plugins.py".to_owned()],
+        unresolved: vec![graph::UnresolvedCall {
+            file: "plugins.py".to_owned(),
+            called: "importlib.import_module".to_owned(),
+            line: std::num::NonZeroU32::new(12).unwrap(),
+        }],
         projects: vec![
             stated(
                 "a",

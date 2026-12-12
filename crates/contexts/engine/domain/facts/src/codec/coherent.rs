@@ -3,18 +3,22 @@
 //! that the writer and the reader share, so that the writer refuses exactly
 //! what the reader would.
 
-use crate::file::{Anchor, Clause, Facts, Folded, Guard, ParseStatus, Values, Within};
+use crate::file::{Anchor, Clause, Facts, Guard, ParseStatus, Values, Within};
 
 /// What is said of facts of a file whose text was not read that say
 /// something.
-const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request, a pragma, a folded string, a clause that catches, names installed at load or a main guard";
+const SAYS_NOTHING: &str = "a file whose text was not read says nothing, and these facts hold an enclosure, a definition, an import, a name list, a cap, a string, a chain, a fixture, a request, a pragma, a folded string, a clause that catches, names installed at load, a main guard or a call";
 
 /// What is said of facts that name an enclosure that they do not hold.
-const STANDS_NOWHERE: &str = "a definition, an import, a string, a chain, a fixture, a request, a folded string or an enclosure stands in an enclosure that the facts do not hold before it, or a fixture's body is none of them";
+const STANDS_NOWHERE: &str = "a definition, an import, a string, a chain, a fixture, a request, a folded string, a call or an enclosure stands in an enclosure that the facts do not hold before it, or a fixture's body is none of them";
 
 /// What is said of a folded string that names an import that the facts do
 /// not hold, or whose known strings are not each once, in order.
-const MISREAD: &str = "a folded string starts with an import that the facts do not hold, or its known strings are not each once and in order";
+const MISREAD: &str = "a folded string or a call starts with an import that the facts do not hold, or its known strings are not each once and in order";
+
+/// What is said of calls that end on a line before the one that they start
+/// on, or that are not in the order of where they start.
+const NO_CALL: &str = "a call ends on a line before the one that it starts on, or the calls are not in the order of where they start";
 
 /// What is said of a clause that catches which is not a `try` clause that
 /// the facts hold, or of clauses that are not each once and in order.
@@ -30,31 +34,17 @@ const NO_MAIN: &str = "a main guard is not a branch of an `if` at the module's t
 /// in an enclosure names one that the facts hold, an enclosure one before
 /// itself, as a fixture's body is one that they hold; and a folded string
 /// names an import that they hold, and lists its known strings each once,
-/// in order; each clause that catches is a `try` clause that they hold,
-/// each once and in order; and each main guard is a branch of an `if` at
-/// the module's top level that they hold, each once and in order.
+/// in order, as a call does; each clause that catches is a `try` clause
+/// that they hold, each once and in order; each main guard is a branch of
+/// an `if` at the module's top level that they hold, each once and in
+/// order; and each call ends on its first line or after it, in the order
+/// of where the calls start.
 pub(super) fn incoherent(facts: &Facts) -> Option<&'static str> {
     let read_nothing = match facts.header.parse {
         ParseStatus::NotUtf8 { .. } | ParseStatus::Encoded { .. } => true,
         ParseStatus::Valid | ParseStatus::Invalid(_) => false,
     };
-    let said = !(facts.enclosures.is_empty()
-        && facts.definitions.is_empty()
-        && facts.imports.is_empty()
-        && facts.lazy_modules.is_empty()
-        && facts.all.is_empty()
-        && facts.header.caps.is_empty()
-        && facts.strings.is_empty()
-        && facts.chains.is_empty()
-        && facts.fixtures.is_empty()
-        && facts.requests.is_empty()
-        && facts.pytest_plugins.is_empty()
-        && facts.pragmas.is_empty()
-        && facts.folded.is_empty()
-        && facts.catching.is_empty()
-        && !facts.installs
-        && facts.main_guards.is_empty());
-    if read_nothing && said {
+    if read_nothing && says_anything(facts) {
         return Some(SAYS_NOTHING);
     }
     let held = |index: Option<u32>, below: usize| {
@@ -76,36 +66,36 @@ pub(super) fn incoherent(facts: &Facts) -> Option<&'static str> {
         .all(|each| held(each.within, all) && held(Some(each.body), all));
     let requests = facts.requests.iter().all(|each| held(each.within, all));
     let folded = facts.folded.iter().all(|each| held(each.within, all));
-    let stands =
-        enclosures && definitions && imports && strings && chains && fixtures && requests && folded;
+    let calls = facts.calls.iter().all(|each| held(each.within, all));
+    let stands = enclosures
+        && definitions
+        && imports
+        && strings
+        && chains
+        && fixtures
+        && requests
+        && folded
+        && calls;
     if !stands {
         return Some(STANDS_NOWHERE);
     }
+    let imported = facts.imports.len();
     let read = facts
         .folded
         .iter()
-        .all(|each| reads(each, facts.imports.len()));
+        .map(|each| (each.start, &each.value))
+        .chain(facts.calls.iter().map(|each| (each.start, &each.value)))
+        .all(|(start, value)| reads(start, value, imported));
     if !read {
         return Some(MISREAD);
     }
-    let clauses = facts.catching.iter().all(|catching| {
-        let held = usize::try_from(catching.clause)
-            .ok()
-            .and_then(|index| facts.enclosures.get(index));
-        held.is_some_and(|enclosure| {
-            matches!(
-                enclosure.within,
-                Within::Guard(Guard::Try(Clause::Try { .. }))
-            )
-        })
-    });
-    let ordered = facts
-        .catching
-        .is_sorted_by(|one, next| one.clause < next.clause);
-    if !(clauses && ordered) {
+    if !clauses_hold(facts) {
         return Some(NO_CLAUSE);
     }
-    (!guards_hold(facts)).then_some(NO_MAIN)
+    if !guards_hold(facts) {
+        return Some(NO_MAIN);
+    }
+    (!calls_hold(facts)).then_some(NO_CALL)
 }
 
 /// Returns whether each main guard of `facts` is a branch of an `if` at the
@@ -122,16 +112,72 @@ fn guards_hold(facts: &Facts) -> bool {
     guards && facts.main_guards.is_sorted_by(|one, next| one < next)
 }
 
-/// Returns whether `folded` names an import among the first `imports`, if
-/// it names one, and lists its known strings each once, in order.
-fn reads(folded: &Folded, imports: usize) -> bool {
-    let named = match folded.start {
+/// Returns whether a folded string's or a call's value, after `start`,
+/// names an import among the first `imports`, if it names one, and lists
+/// its known strings each once, in order.
+fn reads(start: Option<Anchor>, value: &Values, imports: usize) -> bool {
+    let named = match start {
         Some(Anchor::Imported(index)) => usize::try_from(index).is_ok_and(|index| index < imports),
         Some(Anchor::Module | Anchor::Package) | None => true,
     };
-    let ordered = match &folded.value {
+    let ordered = match value {
         Values::Known(strings) => strings.is_sorted_by(|one, next| one < next),
         Values::Open { .. } => true,
     };
     named && ordered
+}
+
+/// Returns whether `facts` say anything beyond their header's parse
+/// status: whether they hold an enclosure, a definition, an import, a name
+/// list, a cap, a string, a chain, a fixture, a request, a pragma, a
+/// folded string, a clause that catches, a main guard or a call, or
+/// install names.
+fn says_anything(facts: &Facts) -> bool {
+    !(facts.enclosures.is_empty()
+        && facts.definitions.is_empty()
+        && facts.imports.is_empty()
+        && facts.lazy_modules.is_empty()
+        && facts.all.is_empty()
+        && facts.header.caps.is_empty()
+        && facts.strings.is_empty()
+        && facts.chains.is_empty()
+        && facts.fixtures.is_empty()
+        && facts.requests.is_empty()
+        && facts.pytest_plugins.is_empty()
+        && facts.pragmas.is_empty()
+        && facts.folded.is_empty()
+        && facts.catching.is_empty()
+        && !facts.installs
+        && facts.main_guards.is_empty()
+        && facts.calls.is_empty())
+}
+
+/// Returns whether each clause that `facts` say catches is a `try` clause
+/// that they hold, each once and in order.
+fn clauses_hold(facts: &Facts) -> bool {
+    let clauses = facts.catching.iter().all(|catching| {
+        let held = usize::try_from(catching.clause)
+            .ok()
+            .and_then(|index| facts.enclosures.get(index));
+        held.is_some_and(|enclosure| {
+            matches!(
+                enclosure.within,
+                Within::Guard(Guard::Try(Clause::Try { .. }))
+            )
+        })
+    });
+    let ordered = facts
+        .catching
+        .is_sorted_by(|one, next| one.clause < next.clause);
+    clauses && ordered
+}
+
+/// Returns whether each call of `facts` ends on its first line or after
+/// it, the calls in the order of where they start.
+fn calls_hold(facts: &Facts) -> bool {
+    let ends = facts.calls.iter().all(|call| call.last >= call.place.line);
+    let ordered = facts
+        .calls
+        .is_sorted_by(|one, next| one.place <= next.place);
+    ends && ordered
 }

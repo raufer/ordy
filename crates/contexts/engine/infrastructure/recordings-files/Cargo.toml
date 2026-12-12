@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "ordy-recordings-files"
+description = "Recordings of what tests read, read from files in their published form."
+version = "0.0.3"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# A release alone publishes this crate, and no release exists.
+publish = false
+
+[lints]
+workspace = true
+
+# The trait that this crate implements, the published reader of a
+# recording, and the impact's own recording, which it reads a file into.
+[dependencies]
+formats.workspace = true
+impact.workspace = true
+ports.workspace = true
+
+# What every reader of recordings must do.
+[dev-dependencies]
+ports-suite.workspace = true

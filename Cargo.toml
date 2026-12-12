@@ -16,6 +16,7 @@ members = [
     "crates/contexts/engine/infrastructure/cache-disk",
     "crates/contexts/engine/infrastructure/parse-ruff",
     "crates/contexts/engine/infrastructure/project-files",
+    "crates/contexts/engine/infrastructure/recordings-files",
     "crates/contexts/engine/infrastructure/tree-git",
     "crates/contexts/engine/ports/ports",
     "crates/contexts/engine/ports/ports-suite",

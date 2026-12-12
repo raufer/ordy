@@ -43,12 +43,17 @@ type Under = BTreeMap<Vec<u32>, Rc<[usize]>>;
 /// before itself; and to every file under a package that the
 /// start of an open folded string names. An edge of a string is possible,
 /// and one of a declaration as sure as its import would be. A path given
-/// twice is read once.
-pub(crate) fn give(linking: &mut Linking<'_, '_>, builder: &mut Builder) {
+/// twice is read once. Only the files that `linked` says, by their places,
+/// are read.
+pub(crate) fn give(
+    linking: &mut Linking<'_, '_>,
+    builder: &mut Builder,
+    linked: &dyn Fn(usize) -> bool,
+) {
     let codebase = linking.codebase;
     let mut under = Under::new();
     for (file, written) in codebase.files.iter().enumerate() {
-        if linking.lookups.index().first(written.path) != Some(file) {
+        if linking.lookups.index().first(written.path) != Some(file) || !linked(file) {
             continue;
         }
         let named = linking.named.get(file).cloned().flatten();

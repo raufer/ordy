@@ -15,7 +15,7 @@ The change touches `tests/api/conftest.py`, `shop/prices.yaml`, `uv.lock` and `s
 Sketches:
 
 - **Sketch, [`selector.md`](../selector.md) 5:** what `changed:` names as a selector; here what the change touches, which is 2.1 of [`impact.md`](../impact.md) for the Python files, is written out as paths.
-- **Sketch, [`impact.md`](../impact.md) 6:** a test selected because its recording says that it opened `shop/prices.yaml`, and a policy that widens the selection for `uv.lock`.
+- **Sketch, [`impact.md`](../impact.md) 7:** a test selected because its recording says that it opened `shop/prices.yaml`, and a policy that widens the selection for `uv.lock`.
 
 ```toml layer-1
 [graphs.base]
@@ -75,7 +75,7 @@ Only `query` takes a selector, and it is quoted. Its answer is a sketch:
 - **Sketch, [`output.md`](../output.md) 6.1:** the last command and its answer, since no leaf of the output page's tree is `query`.
 
 ```toml layer-2
-waits_for = ["output.md 6.1", "impact.md 6", "selector.md 5"]
+waits_for = ["output.md 6.1", "impact.md 7", "selector.md 5"]
 
 [tree]
 "tests/api/conftest.py" = "import pytest\n\n\n@pytest.fixture\ndef client():\n    return 'api'\n"

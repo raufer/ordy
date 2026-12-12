@@ -40,6 +40,10 @@ pub(super) const GRAPH: &str = ".graph";
 /// beside its pack.
 pub(super) const FOLDERS: &str = ".folders";
 
+/// The ending of the file that keeps the recording of a run that a tree's
+/// last run kept, beside its pack.
+pub(super) const RECORDING: &str = ".recording";
+
 /// The name of the folder, in a repository's folder, that keeps the graph
 /// of each of its fixed revisions, `<id of the files>.graph`; and, with
 /// [`PACK`], of the pack of what the runs of its fixed revisions kept.

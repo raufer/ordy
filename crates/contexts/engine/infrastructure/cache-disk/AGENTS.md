@@ -3,7 +3,7 @@ An adapter of the engine's `infrastructure`. It holds what a run kept of a tree,
 
 ## Rules
 
-- **What cannot be read is read as nothing kept, and a write that fails refuses nothing,** so that a cache changes a run's cost and never its answer: a pack of another major, cut short, with a byte changed or out of order is no pack. Held by [`src/cache/tests.rs`](src/cache/tests.rs) and by [`tests/it/suite.rs`](tests/it/suite.rs).
+- **What cannot be read is read as nothing kept, and a write that fails refuses nothing,** so that a cache changes a run's cost and never its answer: a pack or a recording of another major or key, cut short, with a byte changed or out of order is none. Held by `src/cache/tests.rs`, `src/cache/recording/tests.rs` and `tests/it/suite.rs`.
 - **A pack is found by its repository, then by its tree, and a tree with no pack starts from its repository's newest, by content id alone;** no pack is read for another repository. Held by `the_caches_on_disk_keep_each_place_apart`.
 - **Fixed revisions share `revisions.pack` and keep `revisions/<id of the files>.graph`, the `REVISIONS_KEPT` read last,** as `DiskCaches` says. Held by `tests/it/revisions.rs`.
 - **A stamp is trusted only once settled, as the port says.** Held by `the_caches_on_disk_trust_a_stamp_only_once_settled`.

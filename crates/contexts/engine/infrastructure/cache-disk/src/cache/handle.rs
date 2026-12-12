@@ -8,6 +8,7 @@ use std::sync::Mutex;
 use std::time::SystemTime;
 
 use facts::{ContentId, Extractor};
+use impact::Recording;
 use ports::{Cache, Caches, GraphKey, Kept, Place, Stamp, Stored, TreePath, nanoseconds};
 
 use super::folder::{
@@ -18,6 +19,7 @@ use super::kept::{files_named, kept_most_recent};
 use super::opened::{Found, Opened};
 use super::pack::{Content, LARGEST, Pack, written};
 use super::prune::pruned;
+use super::recording::{from_laid, laid};
 
 /// Gives the cache of each tree's place from one folder: a folder for each
 /// codec's major and extractor, a folder in it for each repository, and in
@@ -33,7 +35,10 @@ use super::prune::pruned;
 /// refreshes the time of both files once a day, as an unchanged write
 /// does, and prunes as a write does, once a day at most. The memory of a
 /// tree's folders is kept beside them the same way, as the bytes that the
-/// tree gave, and its file's time is refreshed once a day when it is read.
+/// tree gave, and its file's time is refreshed once a day when it is read;
+/// and so is a recording of a run, in `<tree>.recording`, laid out under
+/// the key that the run gives, so that one kept under another key, or that
+/// cannot be read, is none.
 ///
 /// The fixed revisions of a repository share one pack, `revisions.pack`,
 /// which holds every path of the last run of one of them with its stamp,
@@ -282,12 +287,19 @@ impl Caches for DiskCaches {
         )
     }
 
-    fn recording(&self, place: &Place, extractor: Extractor) -> Option<Vec<u8>> {
-        self.beside(place, extractor, RECORDING)
+    fn recording(&self, place: &Place, extractor: Extractor, key: &[u8]) -> Option<Recording> {
+        from_laid(&self.beside(place, extractor, RECORDING)?, key)
     }
 
-    fn keep_recording(&self, place: &Place, extractor: Extractor, recording: &[u8]) -> Stored {
-        self.kept_beside(place, extractor, RECORDING, recording, "the recording")
+    fn keep_recording(
+        &self,
+        place: &Place,
+        extractor: Extractor,
+        key: &[u8],
+        recording: &Recording,
+    ) -> Stored {
+        let bytes = laid(recording, key);
+        self.kept_beside(place, extractor, RECORDING, &bytes, "the recording")
     }
 }
 

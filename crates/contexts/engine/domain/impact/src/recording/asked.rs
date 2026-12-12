@@ -1,9 +1,25 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A recording asked by path: its paths in one text, in their order, and its uses' places in one list.
+//! A recording asked by path: its paths in one text, in their order, and its uses' places in one list, and the parts that it is made of.
 
 use std::collections::BTreeMap;
 
 use super::recorded::{Actor, Recorded, Use, Used};
+
+/// The parts that a recording is made of, as [`Recording::parts`] gives
+/// them and [`Recording::of_parts`] takes them back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Parts<'r> {
+    /// Every path, one after another, in their order.
+    pub paths: &'r str,
+    /// Where each path ends in `paths`, in the order of the paths.
+    pub ends: &'r [u32],
+    /// Where each use of each path ends in `places`, four for a path, in
+    /// the order of the paths and of [`Use::ALL`].
+    pub marks: &'r [u32],
+    /// The places of the actors of every use, path after path and use
+    /// after use.
+    pub places: &'r [u32],
+}
 
 /// What one recorded run of the suite was seen to use, asked by path.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -57,6 +73,56 @@ impl Recording {
         recording
     }
 
+    /// Returns the recording of `recorded` made of `paths` and of its ends,
+    /// marks and places, as [`Recording::parts`] gives them: none where they
+    /// do not hold together, as where the last end does not close the text
+    /// of the paths, the marks are not four for a path or the last does not
+    /// close the places, a path or a use is not found where its ends and
+    /// marks say, or the paths do not stand in their order once each.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ordy_impact::{Ran, Recorded, Recording};
+    ///
+    /// let recorded = Recorded { name: "r7".to_owned(), revision: "9a0b".to_owned(), ran: Ran::Whole, actors: Vec::new() };
+    /// let recording = Recording::new(recorded.clone(), [("a.yaml".to_owned(), [vec![0], vec![], vec![], vec![]])]);
+    ///
+    /// let parts = recording.parts();
+    /// let numbers = [parts.ends, parts.marks, parts.places].map(<[u32]>::to_vec);
+    /// let again = Recording::of_parts(recorded.clone(), parts.paths.to_owned(), numbers);
+    /// assert_eq!(again, Some(recording));
+    /// let cut = Recording::of_parts(recorded, "a.yam".to_owned(), [vec![6], vec![1, 1, 1, 1], vec![0]]);
+    /// assert_eq!(cut, None);
+    /// ```
+    #[must_use]
+    pub fn of_parts(
+        recorded: Recorded,
+        paths: String,
+        [ends, marks, places]: [Vec<u32>; 3],
+    ) -> Option<Self> {
+        let recording = Self {
+            recorded,
+            paths,
+            ends,
+            marks,
+            places,
+        };
+        recording.holds().then_some(recording)
+    }
+
+    /// Returns the parts that the recording is made of: the text of its
+    /// paths, and its ends, marks and places.
+    #[must_use]
+    pub fn parts(&self) -> Parts<'_> {
+        Parts {
+            paths: &self.paths,
+            ends: &self.ends,
+            marks: &self.marks,
+            places: &self.places,
+        }
+    }
+
     /// Returns what was recorded: its name, its revision, how much of the suite ran, and its actors.
     #[must_use]
     pub const fn recorded(&self) -> &Recorded {
@@ -102,6 +168,19 @@ impl Recording {
         (0..self.len()).filter_map(|index| self.at(index))
     }
 
+    /// Returns whether the recording holds together: the last end closes the text of the paths, the marks are four for a path and the last closes the places, every path and use is found where its ends and marks say, and the paths stand in their order once each.
+    fn holds(&self) -> bool {
+        let last = |ends: &[u32]| ends.last().map_or(0, |end| end_of(*end));
+        last(&self.ends) == self.paths.len()
+            && self.marks.len() == self.ends.len() * 4
+            && last(&self.marks) == self.places.len()
+            && self.paths().count() == self.len()
+            && self
+                .paths()
+                .zip(self.paths().skip(1))
+                .all(|(one, next)| one.path < next.path)
+    }
+
     /// Returns what the recording says of its path at `index` in the order of the paths.
     fn at(&self, index: usize) -> Option<Used<'_>> {
         let start = index.checked_sub(1).map_or(Some(0), |before| {
@@ -127,6 +206,6 @@ fn width(length: usize) -> u32 {
 }
 
 /// Returns an end that a recording keeps as an index.
-pub(super) fn end_of(end: u32) -> usize {
+fn end_of(end: u32) -> usize {
     usize::try_from(end).unwrap_or(usize::MAX)
 }

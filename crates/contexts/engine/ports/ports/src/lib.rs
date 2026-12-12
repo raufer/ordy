@@ -14,7 +14,7 @@
 //! [`Place`]), what an earlier run kept of a tree's facts, found by a
 //! file's [`Stamp`] or by its bytes' content id, and the graph of its
 //! last run, kept under a [`GraphKey`], and the recording of a run that it
-//! kept, laid out with its key. It holds the trait of what reads a
+//! kept, under the key that the run gives. It holds the trait of what reads a
 //! recording of a run from a file that a caller names ([`Recordings`]),
 //! into the impact's own recording, asked by path; the worker arrives as
 //! a folder beside them. It holds the trait of a parser too

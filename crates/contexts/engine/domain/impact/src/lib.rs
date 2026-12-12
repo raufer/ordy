@@ -56,5 +56,5 @@ mod walk;
 
 pub use change::Change;
 pub use owed::{Chain, Owed, Reason, Start, Step};
-pub use recording::{Actor, Ran, Recorded, Recording, Use, Used};
+pub use recording::{Actor, Parts, Ran, Recorded, Recording, Use, Used};
 pub use selection::{Cause, Selection, select};

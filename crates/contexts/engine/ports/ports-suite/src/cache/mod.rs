@@ -5,7 +5,8 @@
 //! settled, `disk.rs` those of a cache whose store can be damaged or
 //! closed to writing, `graph.rs` those of a tree's graph, `folders.rs` those of the memory of
 //! a tree's folders, `recording.rs` that of a recording, and `planted.rs`
-//! the caches that lie, which the checks' own tests hold them to.
+//! the caches that lie, each in one of the ways that `lie.rs` names, which
+//! the checks' own tests hold them to.
 
 mod checks;
 mod disk;
@@ -15,6 +16,8 @@ mod kept;
 mod recording;
 mod settled;
 
+#[cfg(test)]
+mod lie;
 #[cfg(test)]
 mod planted;
 #[cfg(test)]

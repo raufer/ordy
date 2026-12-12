@@ -11,11 +11,9 @@ use super::super::recording::assert_keeps_a_recording_for_the_next_run;
 /// Scenario: a cache that says that it kept a recording, and keeps none, is held to keeping a recording for the next run.
 ///
 /// Expected behavior:
-/// - the check panics, saying that a recording kept is written, and the next run is given its bytes as kept.
+/// - the check panics, saying that a recording kept is written, and the next run is given it as kept.
 #[test]
-#[should_panic(
-    expected = "a recording kept is written, and the next run is given its bytes as kept"
-)]
+#[should_panic(expected = "a recording kept is written, and the next run is given it as kept")]
 fn a_cache_that_forgets_its_recording_fails_the_check() {
     assert_keeps_a_recording_for_the_next_run(&planted(Lie::ForgetsRecordings));
 }
@@ -44,12 +42,24 @@ fn a_cache_that_keeps_one_recording_for_every_extractor_fails_the_check() {
     assert_keeps_a_recording_for_the_next_run(&planted(Lie::RecordingsOfAnyExtractor));
 }
 
+/// A cache that gives the recording kept whatever key it is asked by fails the check.
+///
+/// Scenario: a cache that gives its recording under any key is held to keeping a recording for the next run.
+///
+/// Expected behavior:
+/// - the check panics, saying that a recording asked by another key is given none.
+#[test]
+#[should_panic(expected = "a recording asked by another key is given none")]
+fn a_cache_that_gives_its_recording_under_any_key_fails_the_check() {
+    assert_keeps_a_recording_for_the_next_run(&planted(Lie::RecordingsOfAnyKey));
+}
+
 /// A cache that does not lie passes the check.
 ///
 /// Scenario: a cache that lies in no way about recordings, one that forgets its folders, is held to keeping a recording for the next run.
 ///
 /// Expected behavior:
-/// - the check passes: a place that no run kept a recording for gives none, a recording kept is given back, other places and extractors are given none, and a recording kept again takes the place of the first.
+/// - the check passes: a place that no run kept a recording for gives none, a recording kept is given back, other places, extractors and keys are given none, and a recording kept again takes the place of the first.
 #[test]
 fn a_cache_that_does_not_lie_about_recordings_passes_the_check() {
     assert_keeps_a_recording_for_the_next_run(&planted(Lie::ForgetsFolders));

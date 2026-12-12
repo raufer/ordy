@@ -1,12 +1,12 @@
 Which tests a change owes: a selection, why each test is in it, and the policy that may only widen it.
-A crate of the engine's `domain`. Of what its line names it holds the tests that a change owes by the graph, each with why and its chain, what pulls them, and the touched files that no test reaches; and a recording, asked by path and laid out as bytes for a run to keep, which no stage asks yet; no policy. It depends on `graph`, and on `facts` for the seal of a recording's bytes; its tests on the reference model.
+A crate of the engine's `domain`. Of what its line names it holds the tests that a change owes by the graph, each with why and its chain, what pulls them, and the touched files that no test reaches; and a recording, asked by path, which no stage asks yet; no policy. It depends on `graph` alone, and its tests on the reference model.
 
 ## Rules
 
 - **The tests owed are found by one walk, back from the starts on the base's graph, and are those of two whole walks, one on each graph,** so that a change costs one walk and misses no route of either side: before the first start of a route no file's edges differ (2.4 of [`docs/spec/impact.md`](../../../../../docs/spec/impact.md)). Held by `tests/it/drawn.rs`, on changes drawn at random, against the reference model's two walks.
 - **A test's chain is the model's witness to the starts, then one hop more to a touched file where an edge that differs goes to one,** so that a chain is the same on every run and ends at what the change touches (2.5, 2.6). Held by `tests/it/drawn.rs` and by `tests/it/ends.rs`, a case for each end.
 - **A file that may load any file is asked apart from the starts, after them,** so that a certain chain is never hidden by a file that only may load the change (2.7). Held by `tests/it/ends.rs`.
-- **A recording is asked by path in one search, its paths in one text and its places in one list, and its laid-out bytes are read back the same under their key alone, and as none where any byte differs,** so that a run keeps a recording of a whole suite as a few runs of bytes and never reads one that was damaged or kept for another file. Held by `tests/it/recording.rs`.
+- **A recording is asked by path in one search, its paths in one text and its places in one list, its parts, and parts that do not hold together are no recording,** so that a recording of a whole suite is a few runs of bytes that a cache keeps as they are. Held by `tests/it/recording.rs`, and by `ordy-cache-disk`'s tests of a recording laid out.
 - **A selection says only what the graphs give: which run is owed, and what a file's bytes are, stay with whoever asks,** so that the crate reads no file and the decision is made in one place. Held by nothing yet.
 
 ## Language
@@ -21,7 +21,7 @@ Owns:
 - **recording**: what one recorded run of the suite was seen to use, at one revision, asked by path, `Recording`, with what was recorded, `Recorded`.
 - **actor**: who made a use that a recording holds: a test, a folder whose tests were being collected, the run as a whole, or a file of the codebase, `Actor`.
 - **use**: what an actor did with a path: opened, loaded, listed or checked, `Use`; a path's uses, `Used`.
-- **laid out**: said of a recording written as bytes under a key that the caller gives, with its seal, for a run to keep.
+- **parts**: the text of a recording's paths and its ends, marks and places, which a cache lays out, `Parts`.
 
 Reads from below: graph, base, head, alignment, difference, edge, certain, possible, point, hop word, mechanism, route, witness and test module, as [`graph`](../graph/AGENTS.md) defines them.
 

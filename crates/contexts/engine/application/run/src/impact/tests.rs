@@ -67,6 +67,9 @@ fn owed(impacted: &Impacted) -> Vec<(&str, String)> {
                         End::Touched(path) => path.clone(),
                         End::Moved(path) => format!("moved {path}"),
                         End::LoadsAny(path) => format!("any {path}"),
+                        End::UnresolvedCall { path, called, line } => {
+                            format!("unresolved {path}:{line} {called}")
+                        }
                     };
                     format!("{sure}{hops} {end}")
                 }

@@ -226,6 +226,7 @@ pub(crate) fn facts_of(text: &Text) -> Facts {
         catching: Vec::new(),
         installs: false,
         main_guards: Vec::new(),
+        calls: Vec::new(),
     }
 }
 

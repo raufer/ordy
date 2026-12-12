@@ -4,9 +4,10 @@
 //! and `names.rs` what the file defines, imports and lists, `string.rs`
 //! and `chain.rs` its dotted strings and its chains, `pytest.rs` its
 //! fixtures and their requests, `pragma.rs` its comments' directives,
-//! `folded.rs` the values of its computed strings,
-//! `within.rs` the bodies and guards that a statement stands in, and
-//! `place.rs` where a thing is written.
+//! `folded.rs` the values of its computed strings and of its calls that
+//! import, list or run modules by their names, `within.rs` the bodies and
+//! guards that a statement stands in, and `place.rs` where a thing is
+//! written.
 
 mod chain;
 mod content;
@@ -29,7 +30,7 @@ pub use chain::Chain;
 pub use content::ContentId;
 pub use definition::{Defined, Definition};
 pub use facts::Facts;
-pub use folded::{Anchor, Folded, Values};
+pub use folded::{Anchor, Call, Callee, Folded, Values};
 pub use header::{Cap, Extractor, Header, ParseStatus, Unparsed};
 pub use import::{Import, ImportText, Imported, Origin};
 pub use names::{Change, Extent, Names};

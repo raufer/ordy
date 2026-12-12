@@ -9,9 +9,9 @@
 
 use std::collections::BTreeSet;
 
-use super::catching::catches_astray;
-use super::guarded::guards_astray;
-use super::silenced::says_something;
+use super::super::catching::catches_astray;
+use super::super::silenced::says_something;
+use super::astray::{anchored_past, calls_astray, out_of_order, stands_nowhere};
 use crate::{
     Anchor, Autouse, Body, Cap, Change, Clause, Defined, Definition, Enclosure, Extent, Facts,
     Fixture, FixtureName, FixtureValue, Folded, Guard, Import, Imported, Names, Origin,
@@ -356,74 +356,6 @@ impl Seen {
     }
 }
 
-/// Returns whether a definition, an import, a string, a chain, a fixture, a
-/// request, a folded string or an enclosure of `facts` names an enclosure
-/// that the facts do not hold before it, or a fixture's body is none of
-/// them.
-fn stands_nowhere(facts: &Facts) -> bool {
-    let past = |within: Option<u32>, below: usize| {
-        within.is_some_and(|index| usize::try_from(index).map_or(true, |index| index >= below))
-    };
-    let all = facts.enclosures.len();
-    facts
-        .enclosures
-        .iter()
-        .enumerate()
-        .any(|(at, enclosure)| past(enclosure.inside, at))
-        || facts.definitions.iter().any(|each| past(each.within, all))
-        || facts.imports.iter().any(|each| past(each.within, all))
-        || facts.strings.iter().any(|each| past(each.within, all))
-        || facts.chains.iter().any(|each| past(each.within, all))
-        || facts.requests.iter().any(|each| past(each.within, all))
-        || facts.folded.iter().any(|each| past(each.within, all))
-        || facts
-            .fixtures
-            .iter()
-            .any(|each| past(each.within, all) || past(Some(each.body), all))
-}
-
-/// Returns whether a folded string of `facts` starts with an import past
-/// those that the facts hold.
-fn anchored_past(facts: &Facts) -> bool {
-    let imports = facts.imports.len();
-    facts.folded.iter().any(|each| match each.start {
-        Some(Anchor::Imported(index)) => {
-            usize::try_from(index).map_or(true, |index| index >= imports)
-        }
-        Some(Anchor::Module | Anchor::Package) | None => false,
-    })
-}
-
-/// Returns whether a folded string of `facts` lists its known strings out
-/// of order, or one twice.
-fn out_of_order(facts: &Facts) -> bool {
-    facts.folded.iter().any(|each| match &each.value {
-        Values::Known(strings) => strings.windows(2).any(|pair| pair[0] >= pair[1]),
-        Values::Open { .. } => false,
-    })
-}
-
-/// Returns whether `facts` say what cannot be, which the writer and the
-/// reader refuse: those of a file whose text was not read that say
-/// something, those that name an enclosure that they do not hold, those
-/// whose folded string names an import that they do not hold or lists its
-/// known strings out of order, those that say a clause catches that is
-/// no `try` clause that they hold, and those whose main guard is no branch
-/// of a top-level `if` that they hold. The tests' own reading, which calls
-/// nothing of the codec.
-pub(super) fn says_what_cannot_be(facts: &Facts) -> bool {
-    let not_read = matches!(
-        facts.header.parse,
-        ParseStatus::NotUtf8 { .. } | ParseStatus::Encoded { .. }
-    );
-    (not_read && says_something(facts))
-        || stands_nowhere(facts)
-        || anchored_past(facts)
-        || out_of_order(facts)
-        || catches_astray(facts)
-        || guards_astray(facts)
-}
-
 /// Returns the words for what `drawn` holds, in their order.
 pub(super) fn census(drawn: &[Facts]) -> Vec<String> {
     let mut seen = Seen::default();
@@ -442,6 +374,9 @@ pub(super) fn census(drawn: &[Facts]) -> Vec<String> {
         if catches_astray(facts) {
             seen.saw("a clause said to catch that is no try clause held");
         }
+        if calls_astray(facts) {
+            seen.saw("a call that ends before it starts");
+        }
         seen.list(&facts.definitions, "some definitions");
         seen.list(&facts.imports, "some imports");
         seen.list(&facts.lazy_modules, "some lazy modules");
@@ -455,6 +390,15 @@ pub(super) fn census(drawn: &[Facts]) -> Vec<String> {
         seen.list(&facts.folded, "some folded strings");
         seen.list(&facts.catching, "some clauses that catch");
         seen.list(&facts.main_guards, "some main guards");
+        seen.list(&facts.calls, "some calls");
+        for call in &facts.calls {
+            seen.saw(&format!("callee {:?}", call.callee));
+            seen.saw(if call.called.is_some() {
+                "a call that names what it calls"
+            } else {
+                "a call that names nothing"
+            });
+        }
         if facts.installs {
             seen.saw("a file that installs names");
         }

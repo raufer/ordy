@@ -53,7 +53,7 @@ pub(super) struct Asked<'given> {
 /// than the level's count, and then what follows the dots (2.23). `Err`
 /// holds the dots and the module named after them, where the file has no
 /// package or the level leaves no part of it.
-fn from_the_top(origin: &Origin, named: Option<&Named<'_>>) -> Result<String, String> {
+pub(super) fn from_the_top(origin: &Origin, named: Option<&Named<'_>>) -> Result<String, String> {
     match origin {
         Origin::Absolute { module } => Ok(module.clone()),
         Origin::Relative { level, module } => {

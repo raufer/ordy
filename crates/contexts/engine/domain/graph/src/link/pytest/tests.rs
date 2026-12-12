@@ -51,6 +51,7 @@ fn holding(imports: &[(&str, u32)]) -> Facts {
         catching: Vec::new(),
         installs: false,
         main_guards: Vec::new(),
+        calls: Vec::new(),
     }
 }
 

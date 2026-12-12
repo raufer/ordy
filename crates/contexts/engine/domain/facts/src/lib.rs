@@ -25,6 +25,10 @@
 //! ([`Facts::installs`]). Minor 4 appends each main guard, the body of a
 //! top-level `if __name__ == "__main__":` ([`Facts::main_guards`]), from
 //! which [`Facts::in_main_guard`] says whether a statement stands in one.
+//! Minor 5 appends each call that imports a module by its name, lists the
+//! modules under a package or runs Python ([`Call`]), by which call it is
+//! ([`Callee`]), with what its argument that names modules may be, as a
+//! folded string's value is read.
 //! They are a function of the file's bytes and of the extractor alone, so a
 //! store keys them by the content id, the SHA-256 of the bytes, and by
 //! nothing else.
@@ -76,11 +80,12 @@
 //!     catching: Vec::new(),
 //!     installs: false,
 //!     main_guards: Vec::new(),
+//!     calls: Vec::new(),
 //! };
 //!
 //! let encoded = facts.encode()?;
 //!
-//! assert_eq!(encoded.get(..2), Some(&[2, 4][..]));
+//! assert_eq!(encoded.get(..2), Some(&[2, 5][..]));
 //! assert_eq!(Facts::decode(&encoded)?, facts);
 //! assert_eq!(facts.imports[0].binds(), Some("json"));
 //! # Ok::<(), Box<dyn std::error::Error>>(())
@@ -92,9 +97,9 @@ mod identifier;
 
 pub use codec::{DecodeError, EncodeError, VERSION, Version, seal};
 pub use file::{
-    Anchor, Autouse, Body, Cap, Catches, Catching, Chain, Change, Clause, ContentId, Defined,
-    Definition, Enclosure, Extent, Extractor, Facts, Fixture, FixtureName, FixtureValue, Folded,
-    Guard, Header, Import, ImportText, Imported, Literal, Names, Origin, ParseStatus, Place,
-    Pragma, Raised, Request, Requested, Unparsed, Values, Within,
+    Anchor, Autouse, Body, Call, Callee, Cap, Catches, Catching, Chain, Change, Clause, ContentId,
+    Defined, Definition, Enclosure, Extent, Extractor, Facts, Fixture, FixtureName, FixtureValue,
+    Folded, Guard, Header, Import, ImportText, Imported, Literal, Names, Origin, ParseStatus,
+    Place, Pragma, Raised, Request, Requested, Unparsed, Values, Within,
 };
 pub use identifier::identifier;

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A computed string's values, kept where they may name a module or a
-//! package.
+//! package, and a call that imports a module by its name, lists the modules
+//! under a package or runs Python, with what its argument that names
+//! modules may be.
+
+use std::num::NonZeroU32;
 
 use serde::{Deserialize, Serialize};
 
@@ -79,4 +83,97 @@ pub enum Anchor {
     /// own `__name__`: a module aliased in `sys.modules` reports its own,
     /// as `os.path` reports `posixpath`, and that is left to linking.
     Imported(u32),
+}
+
+/// Holds one call whose called name, the last name of what is called as
+/// written, is one that [`Callee`] names, wherever it stands: what it is,
+/// what is called, and what the argument that names its modules may be, as
+/// the file's own text sets it, after a name that the file's place gives,
+/// where it starts with one.
+///
+/// The value is read as a folded string is (`Folded`), with three
+/// differences: every value is kept, a text of one part and any string
+/// among them, so that a call whose argument the text does not work out is
+/// known as one; an argument that the call is not given is any string; and
+/// the path that a call that lists modules is given, `X.__path__` for a
+/// name `X` that one import binds, or `__path__` alone, is read as the
+/// prefix that its names would have, the anchor followed by a dot. A call
+/// is kept once for each place that it stands at, however many share a
+/// value.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Call {
+    /// Which call it is, by its called name.
+    pub callee: Callee,
+    /// What is called, as written, where it is a chain of names,
+    /// `importlib.import_module`; none where the chain stands on something
+    /// else, as `load().import_module` does, which the callees of minor 5
+    /// never are: such a call is of another function.
+    pub called: Option<String>,
+    /// A name that the file's place gives, which the value starts with,
+    /// where it starts with one.
+    pub start: Option<Anchor>,
+    /// What follows the anchor, or the whole value where there is none.
+    pub value: Values,
+    /// Where the call starts: the start of what is called.
+    pub place: Place,
+    /// The last line that the call is written on, its closing bracket's.
+    pub last: NonZeroU32,
+    /// The innermost body or guard that it stands in, by its index among the
+    /// facts' enclosures; none at the top level of its module.
+    pub within: Option<u32>,
+}
+
+/// Names a call by its called name, with the argument whose value
+/// [`Call`] holds, by its place among the positional arguments or by its
+/// keyword, as `CPython` 3.15, `unittest.mock` and pytest name them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Callee {
+    /// `walk_packages(path, prefix)`, `pkgutil`'s: it lists each module in
+    /// the folders of `path`, and imports each package that it finds there
+    /// to list the modules beneath it in turn; each name that it gives
+    /// starts with `prefix`. The value is `prefix`, where it is given and
+    /// is no empty text, and else the prefix that `path` gives.
+    WalkPackages,
+    /// `iter_modules(path, prefix)`, `pkgutil`'s: it lists each module in
+    /// the folders of `path`, and imports none; each name starts with
+    /// `prefix`. The value is read as [`Callee::WalkPackages`]'s.
+    IterModules,
+    /// `import_module(name, package)`, `importlib`'s: it imports the module
+    /// that `name` names, and the packages on the way, `name` read from
+    /// `package` where it starts with a dot. The value is `name`.
+    ImportModule,
+    /// `__import__(name, globals, locals, fromlist, level)`, the built-in:
+    /// it imports `name`, read at `level` from the package that `globals`
+    /// gives, and each module of `fromlist` beneath it. The value is
+    /// `name`, after as many dots as a literal `level` of 1 or more counts,
+    /// the relative name that a `from` statement writes, and followed by
+    /// any string where `fromlist` is given, after a dot unless it is the
+    /// dots alone; any string where `level` is no literal integer.
+    Import,
+    /// `importorskip(modname, minversion, reason)`, pytest's: it imports
+    /// `modname`, and skips the test where that fails. The value is
+    /// `modname`.
+    ImportOrSkip,
+    /// `find_spec(name, package)`, `importlib.util`'s: it imports the
+    /// package that holds the module that `name` names, and finds that
+    /// module without running it. The value is `name`.
+    FindSpec,
+    /// `resolve_name(name)`, `pkgutil`'s: it imports the module that
+    /// `name` names before a `:`, or else the longest start of `name` that
+    /// imports, and gives the object that the rest names. The value is
+    /// `name`.
+    ResolveName,
+    /// `patch(target, …)`, `unittest.mock`'s, or of `mock` or of pytest's
+    /// `mocker`: it imports `target` but for its last part, by
+    /// `resolve_name`, while the patch is applied. The value is `target`.
+    Patch,
+    /// A child program: Python that a call of `subprocess`, `os` or
+    /// `asyncio` runs on an argument list, by `-c` and its code or by `-m`
+    /// and a module, or code that `exec` or `compile` is given. The value
+    /// is the name of each module that the code imports or that `-m`
+    /// runs.
+    Program,
+    /// pytest run as a child program, by `-m pytest`: the value is each
+    /// path that it is given.
+    Pytest,
 }

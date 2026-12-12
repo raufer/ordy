@@ -1,58 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Relinking held equal to linking: some files of a codebase drawn from a seed, linked alone from the facts of the files that linking asks for, give the edges, the edges into external packages and their lines that the whole codebase linked gives them.
+//! Relinking held equal to linking: some files of a codebase drawn from a seed, linked alone from the facts of the files that linking asks for, give the module name, the edges, the edges into external packages and their lines that the whole codebase linked gives them.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::num::NonZeroU32;
 
-use facts::{ContentId, Extractor, Facts, Header, ParseStatus};
+use facts::Facts;
 use fastrand::Rng;
-use ordy_graph::{
-    Certainty, Codebase, Graph, Head, Loads, Reading, Relinked, extends_its_path, link, relink,
-};
+use ordy_graph::{Codebase, Graph, Head, Relinked, Relinking, Rows, extends_its_path, link};
 
 use crate::written::{Written, in_projects, written};
 
-/// The facts of a file that says nothing: what the codebase relinked
-/// gives for each file whose facts are not read, so that a read of them
-/// would change what linking gives.
-fn nothing() -> Facts {
-    Facts {
-        header: Header {
-            extractor: Extractor::new(1),
-            content: ContentId::of(b""),
-            parse: ParseStatus::Valid,
-            caps: Vec::new(),
-        },
-        enclosures: Vec::new(),
-        definitions: Vec::new(),
-        imports: Vec::new(),
-        lazy_modules: Vec::new(),
-        all: Vec::new(),
-        strings: Vec::new(),
-        chains: Vec::new(),
-        fixtures: Vec::new(),
-        requests: Vec::new(),
-        pytest_plugins: Vec::new(),
-        pragmas: Vec::new(),
-        folded: Vec::new(),
-        catching: Vec::new(),
-        installs: false,
-        main_guards: Vec::new(),
-        calls: Vec::new(),
-    }
-}
-
-/// One file as a graph holds it: its edges, each by its target's path,
-/// its certainty, its hop word, its label and its line; its edges into
-/// external packages, each by the package's name, its hop word and its
-/// line; and its module name.
-type Rows = (
-    BTreeSet<(String, Certainty, Loads, String, Option<NonZeroU32>)>,
-    BTreeSet<(String, Loads, Option<NonZeroU32>)>,
-    Option<String>,
-);
-
-/// Returns the file at `path` as `graph` holds it.
+/// Returns the file at `path` as `graph` holds it: its module name, its
+/// edges and its edges into external packages, each with its line.
 fn rows(graph: &Graph<'_, Head>, path: &str) -> Rows {
     let Some(file) = graph.file(path) else {
         return Rows::default();
@@ -76,13 +34,16 @@ fn rows(graph: &Graph<'_, Head>, path: &str) -> Rows {
             graph.external_line(external),
         )
     });
-    let module = graph.module(file).map(str::to_owned);
-    (edges.collect(), externals.collect(), module)
+    Rows {
+        module: graph.module(file).map(str::to_owned),
+        edges: edges.collect(),
+        externals: externals.collect(),
+    }
 }
 
 /// What relinking some files of a drawn codebase gave: each file's edges,
 /// how many times it was linked, and how many files' facts it read.
-struct Relinking {
+struct Gave {
     /// The edges of each file linked, by its path.
     rows: BTreeMap<String, Rows>,
     /// How many times the files were linked before none was wanted.
@@ -91,59 +52,40 @@ struct Relinking {
     read: usize,
 }
 
-/// Returns what relinking `linked`, files of `drawn`, gives: linked first
-/// with their own facts alone, and again with the facts of each file
-/// wanted, every other file given facts that say nothing; or why it came
-/// to no end: a refusal of linking or of the freeze, or a round that wants
-/// no file that it had not read.
-fn relinked(
-    drawn: &Written,
-    facts: &[Facts],
-    linked: &BTreeSet<&str>,
-) -> Result<Relinking, String> {
-    let empty = nothing();
+/// Returns what relinking `linked`, files of `drawn` whose facts are
+/// `facts`, gives: linked first with their own facts alone, and again with
+/// the facts of each file wanted, no other file's facts given; or why it
+/// came to no end: a refusal, or a round that wants no file that it had
+/// not read.
+fn relinked(drawn: &Written, facts: &[Facts], linked: &BTreeSet<&str>) -> Result<Gave, String> {
     let found = drawn.found_to_link();
-    let extending: BTreeSet<&str> = drawn
-        .paths
-        .iter()
-        .zip(facts)
-        .filter(|(_, facts)| extends_its_path(facts))
-        .map(|(path, _)| path.as_str())
-        .collect();
+    let paths: Vec<&str> = drawn.paths.iter().map(String::as_str).collect();
+    let by_path: BTreeMap<&str, &Facts> = paths.iter().copied().zip(facts).collect();
+    let extending = |path: &str| {
+        by_path
+            .get(path)
+            .is_some_and(|facts| extends_its_path(facts))
+    };
+    let relinking = Relinking::of(
+        paths
+            .iter()
+            .map(|path| (*path, Written::kind(path)))
+            .collect(),
+        &found,
+        drawn.lazy,
+        &extending,
+    )
+    .map_err(|twice| twice.to_string())?;
     let mut read: BTreeSet<&str> = linked.clone();
     for rounds in 1..=drawn.paths.len() + 1 {
-        let files = drawn
-            .paths
-            .iter()
-            .zip(facts)
-            .map(|(path, facts)| ordy_graph::Written {
-                path,
-                kind: Written::kind(path),
-                facts: if read.contains(path.as_str()) {
-                    facts
-                } else {
-                    &empty
-                },
-            });
-        let codebase = Codebase {
-            files: files.collect(),
-            found: &found,
-            lazy: drawn.lazy,
+        let given = |path: &str| {
+            read.contains(path)
+                .then(|| by_path.get(path).copied())
+                .flatten()
         };
-        let reading = Reading {
-            linked,
-            read: &read,
-            extending: &extending,
-        };
-        match relink(&codebase, &reading).map_err(|twice| twice.to_string())? {
-            Relinked::Linked(builder) => {
-                let snapshot = builder.freeze().map_err(|refused| refused.to_string())?;
-                let graph: Graph<'_, Head> = Graph::of(&snapshot);
-                let rows = linked
-                    .iter()
-                    .map(|path| ((*path).to_owned(), self::rows(&graph, path)))
-                    .collect();
-                return Ok(Relinking {
+        match relinking.relink(linked, &given) {
+            Relinked::Linked(rows) => {
+                return Ok(Gave {
                     rows,
                     rounds,
                     read: read.len(),
@@ -151,8 +93,7 @@ fn relinked(
             }
             Relinked::Wants(wanted) => {
                 let before = read.len();
-                let paths = drawn.paths.iter().map(String::as_str);
-                read.extend(paths.filter(|path| wanted.contains(*path)));
+                read.extend(paths.iter().filter(|path| wanted.contains(**path)));
                 if read.len() == before {
                     return Err(format!("round {rounds} wanted only files read: {wanted:?}"));
                 }
@@ -220,7 +161,7 @@ fn relinking_some_files_gives_each_what_linking_the_whole_codebase_gives_it() {
                 Some(&expected),
                 "seed {seed}: the edges of `{path}`: {drawn:?}"
             );
-            with_edges += usize::from(!expected.0.is_empty());
+            with_edges += usize::from(!expected.edges.is_empty());
         }
         in_rounds += usize::from(relinking.rounds > 1) * linked.len();
         read += relinking.read;
@@ -248,26 +189,21 @@ fn a_file_relinked_whose_facts_are_not_read_is_wanted_and_nothing_is_linked() {
     for seed in 0..100 {
         let mut rng = Rng::with_seed(seed);
         let drawn = written(&mut rng);
-        let empty = nothing();
         let found = drawn.found_to_link();
-        let files = drawn.paths.iter().map(|path| ordy_graph::Written {
-            path,
-            kind: Written::kind(path),
-            facts: &empty,
-        });
-        let codebase = Codebase {
-            files: files.collect(),
-            found: &found,
-            lazy: drawn.lazy,
-        };
-        let linked: BTreeSet<&str> = drawn.paths.iter().map(String::as_str).collect();
-        let reading = Reading {
-            linked: &linked,
-            read: &BTreeSet::new(),
-            extending: &BTreeSet::new(),
-        };
+        let paths: Vec<&str> = drawn.paths.iter().map(String::as_str).collect();
+        let relinking = Relinking::of(
+            paths
+                .iter()
+                .map(|path| (*path, Written::kind(path)))
+                .collect(),
+            &found,
+            drawn.lazy,
+            &|_| false,
+        )
+        .unwrap();
+        let linked: BTreeSet<&str> = paths.iter().copied().collect();
 
-        let relinked = relink(&codebase, &reading).unwrap();
+        let relinked = relinking.relink(&linked, &|_| None);
 
         let wanted: BTreeSet<String> = drawn.paths.iter().cloned().collect();
         assert!(

@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The candidates of a change held against linking: on codebases drawn from seeds and changes drawn over them, every file that the change does not touch and whose module name, edges or edges into external packages differ between the two sides linked whole is a candidate, and the candidates relinked on the second side give what it gives them linked whole.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use facts::Facts;
+use fastrand::Rng;
+use ordy_graph::{
+    Asks, Change, Codebase, Graph, Head, Relinked, Relinking, Rows, candidates, extends_its_path,
+    link,
+};
+
+use crate::written::{Written, in_projects, written};
+
+/// A side of a change: each file's path with its facts.
+type Side = BTreeMap<String, Facts>;
+
+/// The names of the files that a drawn change adds: some that the drawn
+/// codebases' statements name, a conftest and a test module.
+const ADDED: [&str; 8] = [
+    "__init__.py",
+    "a.py",
+    "b.py",
+    "c.py",
+    "x.py",
+    "conftest.py",
+    "test_a.py",
+    "__init__.py",
+];
+
+/// Returns `side` changed as `rng` draws: one to three steps, each a file
+/// removed, a file added in a folder that holds one, with the facts of a
+/// file of the side, or a file's facts replaced by another's; and the
+/// paths that both sides hold with other facts.
+fn changed(rng: &mut Rng, side: &Side) -> (Side, BTreeSet<String>) {
+    let mut head = side.clone();
+    for _ in 0..rng.usize(1..=3) {
+        let paths: Vec<String> = head.keys().cloned().collect();
+        let (Some(one), Some(other)) = (rng.choice(&paths), rng.choice(&paths)) else {
+            break;
+        };
+        match rng.usize(0..3) {
+            0 if head.len() > 1 => {
+                head.remove(one);
+            }
+            1 => {
+                let folder = one.rsplit_once('/').map_or("", |(folder, _)| folder);
+                let name = rng.choice(ADDED).unwrap_or("x.py");
+                let path = if folder.is_empty() {
+                    name.to_owned()
+                } else {
+                    format!("{folder}/{name}")
+                };
+                let facts = head.get(other).cloned();
+                if let Some(facts) = facts.filter(|_| !head.contains_key(&path)) {
+                    head.insert(path, facts);
+                }
+            }
+            _ => {
+                if let Some(facts) = head.get(other).cloned() {
+                    head.insert(one.clone(), facts);
+                }
+            }
+        }
+    }
+    let edited = head
+        .iter()
+        .filter(|(path, facts)| side.get(*path).is_some_and(|was| was != *facts));
+    let edited = edited.map(|(path, _)| path.clone()).collect();
+    (head, edited)
+}
+
+/// Returns the file at `path` as `graph` holds it.
+fn rows(graph: &Graph<'_, Head>, path: &str) -> Rows {
+    let Some(file) = graph.file(path) else {
+        return Rows::default();
+    };
+    let edges = graph.edges_from(file).map(|edge| {
+        (
+            graph.path(edge.to).unwrap_or_default().to_owned(),
+            edge.certainty,
+            edge.loads,
+            graph.label(edge.mechanism).unwrap_or_default().to_owned(),
+            graph.line(edge),
+        )
+    });
+    let externals = graph.externals_from(file).map(|external| {
+        (
+            graph
+                .external_name(external.package)
+                .unwrap_or_default()
+                .to_owned(),
+            external.loads,
+            graph.external_line(external),
+        )
+    });
+    Rows {
+        module: graph.module(file).map(str::to_owned),
+        edges: edges.collect(),
+        externals: externals.collect(),
+    }
+}
+
+/// Returns what relinking `linked` on `side` gives, round by round, each
+/// round given the facts of the files that the last wanted; none where a
+/// round wants only files given.
+fn relinked(
+    side: &Side,
+    found: &ordy_graph::Found,
+    drawn: &Written,
+    linked: &BTreeSet<&str>,
+) -> Option<BTreeMap<String, Rows>> {
+    let paths: Vec<&str> = side.keys().map(String::as_str).collect();
+    let extending = |path: &str| side.get(path).is_some_and(extends_its_path);
+    let relinking = Relinking::of(
+        paths
+            .iter()
+            .map(|path| (*path, Written::kind(path)))
+            .collect(),
+        found,
+        drawn.lazy,
+        &extending,
+    )
+    .ok()?;
+    let mut read: BTreeSet<&str> = linked.clone();
+    for _ in 0..=paths.len() {
+        let given = |path: &str| read.contains(path).then(|| side.get(path)).flatten();
+        match relinking.relink(linked, &given) {
+            Relinked::Linked(rows) => return Some(rows),
+            Relinked::Wants(wanted) => {
+                let before = read.len();
+                read.extend(paths.iter().filter(|path| wanted.contains(**path)));
+                if read.len() == before {
+                    return None;
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Every file that a drawn change moves is a candidate, and the candidates relinked on the second side give what it gives them linked whole.
+///
+/// Scenario: 500 codebases are drawn from the seeds 0 to 499, the even seeds by `written`, under given roots, and the odd ones by `in_projects`, under the roots of several projects; over each, one to three steps are drawn: a file removed, a file added beside another (a package's file, a module that statements name, a conftest or a test module) with the facts of a file of the codebase, or a file's facts replaced by another's. Both sides are linked whole, the first keeping the names that each file asked, and the candidates read from the paths of both sides, the paths edited, the roots and those names.
+///
+/// Expected behavior:
+/// - each file that both sides hold, unedited, whose module name, edges or edges into external packages differ between them, is a candidate;
+/// - the candidates, relinked on the second side from the facts of the files that each round wants, have what the second side linked whole gives them;
+/// - the draws move at least 400 files that the change does not touch, in at least 140 changes, and take fewer candidates in all than the second sides hold files.
+#[test]
+fn every_file_that_a_drawn_change_moves_is_a_candidate_and_relinking_the_candidates_gives_the_second_side()
+ {
+    let (mut moved, mut moving, mut taken, mut files) = (0_usize, 0_usize, 0_usize, 0_usize);
+    for seed in 0..500 {
+        let mut rng = Rng::with_seed(seed);
+        let drawn = if seed % 2 == 0 {
+            written(&mut rng)
+        } else {
+            in_projects(&mut rng)
+        };
+        let base: Side = drawn.paths.iter().cloned().zip(drawn.facts()).collect();
+        let (head, edited) = changed(&mut rng, &base);
+        let found = drawn.found_to_link();
+        let linked = |side: &Side| {
+            let files = side.iter().map(|(path, facts)| ordy_graph::Written {
+                path,
+                kind: Written::kind(path),
+                facts,
+            });
+            let codebase = Codebase {
+                files: files.collect(),
+                found: &found,
+                lazy: drawn.lazy,
+            };
+            link(&codebase).unwrap()
+        };
+        let first = linked(&base);
+        let raw = first.asks();
+        let asks = Asks::of(raw.clone());
+        let (first, second) = (first.freeze().unwrap(), linked(&head).freeze().unwrap());
+        let (first, second): (Graph<'_, Head>, Graph<'_, Head>) =
+            (Graph::of(&first), Graph::of(&second));
+        let before: BTreeSet<&str> = base.keys().map(String::as_str).collect();
+        let after: BTreeSet<&str> = head.keys().map(String::as_str).collect();
+        let edited_paths: BTreeSet<&str> = edited.iter().map(String::as_str).collect();
+        let roots: Vec<String> = found.roots().into_iter().map(|root| root.folder).collect();
+        let roots: Vec<&str> = roots.iter().map(String::as_str).collect();
+        let change = Change {
+            base: &before,
+            head: &after,
+            edited: &edited_paths,
+        };
+
+        let candidates = candidates(&change, &roots, &asks);
+
+        let kept = before
+            .intersection(&after)
+            .filter(|path| !edited_paths.contains(*path));
+        let differing: Vec<&str> = kept
+            .filter(|path| rows(&first, path) != rows(&second, path))
+            .copied()
+            .collect();
+        for path in &differing {
+            assert!(
+                candidates.contains(*path),
+                "seed {seed}: `{path}` moved and is no candidate: {:?} against {:?}, base {before:?}, head {after:?}, edited {edited:?} roots {roots:?} asks {:?} cands {candidates:?}",
+                rows(&first, path),
+                rows(&second, path),
+                raw.iter().filter(|ask| ask.0 == *path).collect::<Vec<_>>()
+            );
+        }
+        let linked: BTreeSet<&str> = candidates.iter().map(String::as_str).collect();
+        let relinked = relinked(&head, &found, &drawn, &linked)
+            .unwrap_or_else(|| panic!("seed {seed}: no round came to an end"));
+        for path in &linked {
+            assert_eq!(
+                relinked.get(*path),
+                Some(&rows(&second, path)),
+                "seed {seed}: `{path}` relinked"
+            );
+        }
+        moved += differing.len();
+        moving += usize::from(!differing.is_empty());
+        taken += candidates.len();
+        files += after.len();
+    }
+    assert!(moved >= 400, "files moved: {moved}");
+    assert!(moving >= 140, "changes that move a file: {moving}");
+    assert!(taken < files, "candidates {taken} of {files} files");
+}

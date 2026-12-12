@@ -12,6 +12,7 @@ use ordy_graph::{Builder, Certainty, Codebase, Graph, Head, Loads, Snapshot, lin
 
 use crate::written::{Written, written};
 
+mod changed;
 mod pinned;
 mod relink;
 

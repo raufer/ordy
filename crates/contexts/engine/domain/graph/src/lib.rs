@@ -173,8 +173,8 @@ mod view;
 pub use algo::{Direction, Hop, Node, Reached, Witness};
 pub use aligned::{Alignment, Difference, Packages};
 pub use build::{
-    Borne, BuildError, Builder, Declarations, DeclaredLoad, Ignored, Statements, UnresolvedCall,
-    Way,
+    AskedBy, Borne, BuildError, Builder, Declarations, DeclaredLoad, Ignored, Statements,
+    UnresolvedCall, Way,
 };
 pub use edge::{Certainty, Edge, Loads};
 /// The class that Python raises for an import's failure, which [`Fails`]
@@ -184,9 +184,9 @@ pub use graph::{Edges, External, Fails, Given, Graph, Missing, MissingAt, Resolv
 pub use id::{Base, ExternalId, FileId, Head, MechanismId, Role, UnitId};
 pub use kind::{Kind, kind, test_module};
 pub use link::{
-    BASEDIR, CONFTEST, Codebase, DECLARED, DISCOVERY, IMPORT_STATEMENT, LINKER, LINKER_READS,
-    LazyMode, PARENT_PACKAGE, Reading, Relinked, STRING, TOP, Twice, Written, extends_its_path,
-    link, link_ignoring, relink,
+    Asks, BASEDIR, CONFTEST, Change, Codebase, DECLARED, DISCOVERY, Entering, IMPORT_STATEMENT,
+    LINKER, LINKER_READS, LazyMode, PARENT_PACKAGE, Relinked, Relinking, Row, Rows, STRING, TOP,
+    Twice, Written, candidates, extends_its_path, link, link_ignoring,
 };
 pub use overlay::{Overlay, OverlayError};
 pub use roots::{

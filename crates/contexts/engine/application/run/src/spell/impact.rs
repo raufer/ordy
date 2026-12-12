@@ -86,6 +86,10 @@ fn unrecorded(unrecorded: &Unrecorded) -> String {
         Unrecorded::NotGiven => "No recording of a run of the suite is given".to_owned(),
         Unrecorded::NotRead(said) => format!("The recording given does not read: {}", echo(said)),
         Unrecorded::Part => "The recording given is of part of the suite".to_owned(),
+        Unrecorded::NoCommit(commit) => format!(
+            "The recording given names `{}` as its commit, which is no full commit id",
+            echo(commit)
+        ),
         Unrecorded::NoAncestor { commit, base } => format!(
             "The recording given is of `{}`, which is neither the base `{base}` nor an ancestor of it",
             echo(commit)
@@ -235,6 +239,13 @@ fn test(test: &Owed, chain: Option<&[impact::Link]>) -> Reachable {
                 reaches(&test.path, *sure, end, *hops)
             ),
         ),
+        Owing::Unrecorded => (
+            ReachableBy::Unrecorded,
+            format!(
+                "The recording read does not name `{}`, so what it uses is not known.",
+                test.path
+            ),
+        ),
     };
     Reachable {
         path: test.path.clone(),
@@ -271,7 +282,7 @@ fn spelled(impacted: &Impacted, version: &str) -> formats::Impact {
             .map(|read| formats::RecordingRead {
                 name: read.name.clone(),
                 commit: read.commit.clone(),
-                unmodelled: counted(read.unmodelled),
+                unmodelled: read.unmodelled.map(counted),
             }),
         grounds: impacted.grounds.iter().map(ground).collect(),
         suite: Suite {
@@ -304,6 +315,7 @@ fn decision(impacted: &Impacted, version: &str) -> Decision {
             ReachableBy::Changed => (TestedBy::Changed, None),
             ReachableBy::Reached { chain, .. } => (TestedBy::Reached, chain),
             ReachableBy::Recorded { chain, .. } => (TestedBy::Recorded, chain),
+            ReachableBy::Unrecorded => (TestedBy::Unrecorded, None),
         };
         Tested {
             path,
@@ -342,6 +354,7 @@ fn decision(impacted: &Impacted, version: &str) -> Decision {
         producer: format!("{PROGRAM} {version}"),
         base: impacted.base.commits.first().cloned().unwrap_or_default(),
         commit: impacted.commit.clone(),
+        working: impacted.working,
         changed: impacted.changed.clone(),
         recording: impacted.recording.as_ref().map(|read| read.name.clone()),
         decided,

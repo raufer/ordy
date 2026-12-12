@@ -68,7 +68,7 @@ files = ["tests/api/conftest.py", "tests/api/test_api.py", "tests/api/test_order
 
 ## Layer 2: the tests that the change can reach, and why
 
-The head is the working tree below over the one commit of its history, which `HEAD` and `origin/main` both name, as [`check.md`](../check.md) finds a base. `crates/hosts/ordy/tests/it/stated/impacted.rs` runs the first three lines over that history, and holds the tests of the first two to the first layer's, on the head, save one: `tests/api/conftest.py` is a test file and no test, so it stands in a chain and is not listed (1.2 of [`impact.md`](../impact.md)). The third gives a recording, which the history holds: its `commit` names the base by a name that the history resolves, so that the case holds no commit's id. It adds the one test that the recording owes, and writes the decision's two files (section 7 of [`impact.md`](../impact.md)). The name that `tests/test_rates.py` makes from two strings is the possible edge of the first layer (2.69 and 2.70 of [`graph.md`](../graph.md)).
+The head is the working tree below over the one commit of its history, which `HEAD` and `origin/main` both name, as [`check.md`](../check.md) finds a base. `crates/hosts/ordy/tests/it/stated/impacted.rs` runs the first three lines over that history, and holds the tests of the first two to the first layer's, on the head, save one: `tests/api/conftest.py` is a test file and no test, so it stands in a chain and is not listed (1.2 of [`impact.md`](../impact.md)). The third gives a recording of each test that the base holds, which the working tree holds and the history's own rules ignore: its `commit` is the full id of the history's one commit, the base, which the case writes as `<commit>` and its runner as `git` made it, since a recording's commit is read as a full id alone (6.6 of [`impact.md`](../impact.md)). It adds the one test that the recording owes, and writes the decision's two files (section 7 of [`impact.md`](../impact.md)). The name that `tests/test_rates.py` makes from two strings is the possible edge of the first layer (2.69 and 2.70 of [`graph.md`](../graph.md)).
 
 Only `query` takes a selector, and it is quoted. Its answer is a sketch:
 
@@ -83,6 +83,7 @@ waits_for = ["output.md 6.1", "impact.md 7", "selector.md 5"]
 "shop/rates.py" = "RATE = 2\n"
 "shop/prices.yaml" = "coffee: 3\n"
 "uv.lock" = "version = 1\n"
+"run.jsonl" = "{\"format_version\":0,\"producer\":\"example-recorder 1.0.0\",\"name\":\"r1\",\"commit\":\"<commit>\",\"whole\":true,\"actors\":[{\"file\":\"shop/prices.py\"},{\"test\":\"tests/test_rates.py\"},{\"test\":\"tests/api/test_api.py\"},{\"test\":\"tests/test_cart.py\"},{\"test\":\"tests/test_ledger.py\"}]}\n{\"path\":\"shop/ledger.py\",\"loaded\":[1]}\n{\"path\":\"shop/prices.yaml\",\"opened\":[0]}\n"
 
 [history]
 remote = "origin"
@@ -100,7 +101,7 @@ branch = "main"
 "tests/test_ledger.py" = "from shop import ledger\n"
 "tests/test_rates.py" = "import importlib\n\nrates = importlib.import_module('shop.' + 'rates')\n"
 "uv.lock" = "version = 0\n"
-"run.jsonl" = "{\"format_version\":0,\"producer\":\"example-recorder 1.0.0\",\"name\":\"r1\",\"commit\":\"origin/main\",\"whole\":true,\"actors\":[{\"file\":\"shop/prices.py\"},{\"test\":\"tests/test_rates.py\"}]}\n{\"path\":\"shop/ledger.py\",\"loaded\":[1]}\n{\"path\":\"shop/prices.yaml\",\"opened\":[0]}\n"
+".gitignore" = "run.jsonl\n"
 
 [[commands]]
 line = "ordy impact"

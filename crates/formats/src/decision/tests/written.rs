@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A decision's record as a run writes it: the three optional fields, `at_least`, `chain` and `paths`, written where the record holds them, read back the same, and valid against the committed schema.
+//! A decision's record as a run writes it: the optional fields, `at_least`, `chain`, `paths` and `working`, written where the record holds them, read back the same, and valid against the committed schema.
 
 use serde_json::Value;
 
@@ -24,6 +24,7 @@ fn decision(decided: Decided) -> Decision {
         producer: "ordy 0.1.0".to_owned(),
         base: "c1".to_owned(),
         commit: "c2".to_owned(),
+        working: false,
         changed: vec!["shop/rates.py".to_owned(), "shop/rates.yaml".to_owned()],
         recording: Some("r7".to_owned()),
         decided,
@@ -154,4 +155,99 @@ fn a_hop_that_is_no_recorded_use_and_holds_no_hop_word_is_refused() {
         );
         assert!(!validator.is_valid(line), "{line}");
     }
+}
+
+/// A use that a recording shows holds neither `line` nor `when`: the reader and the schema refuse one that holds either.
+///
+/// Scenario: the narrowed decision of a test whose chain is one use that a recording shows, written; then the same line with the use given `line` 3, and with it given `when` `later`.
+///
+/// Expected behavior:
+/// - the line as written is read, and meets the schema;
+/// - each other line is refused at `tests.chain`, and does not meet the schema.
+#[test]
+fn a_recorded_use_that_holds_a_line_or_a_hop_word_is_refused() {
+    let used = Link::Recorded {
+        file: "tests/test_rates.py".to_owned(),
+        imports: "shop/rates.yaml".to_owned(),
+    };
+    let narrowed = decision(Decided::Narrowed(vec![tested(
+        "tests/test_rates.py",
+        Some(vec![used]),
+    )]));
+    let schema: Value = serde_json::from_str(DECISION_SCHEMA).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    let written: Value = serde_json::from_str(&narrowed.line()).unwrap();
+    let with = |key: &str, given: Value| {
+        let mut value = written.clone();
+        value["tests"][0]["chain"][0][key] = given;
+        value
+    };
+
+    let lines = [
+        with("line", Value::from(3)),
+        with("when", Value::from("later")),
+    ];
+
+    assert_eq!(Decision::read(&written.to_string()), Ok(narrowed));
+    assert!(validator.is_valid(&written));
+    let refused = DecisionError::Field {
+        field: "tests.chain",
+        expected: "a use that a recording shows, with neither `line` nor `when`",
+    };
+    for line in &lines {
+        assert_eq!(
+            Decision::read(&line.to_string()),
+            Err(refused.clone()),
+            "{line}"
+        );
+        assert!(!validator.is_valid(line), "{line}");
+    }
+}
+
+/// A decision of a head that is the working tree holds `working`, `true`, and one of a commit leaves it out; each reads back the same, and the reader refuses a `working` that is no boolean.
+///
+/// Scenario: the decision of everything, made of the working tree, and of a commit, written; then a line whose `working` is the text `"yes"`.
+///
+/// Expected behavior:
+/// - the first line holds `"working":true`, the second no `working`; each reads back the same and meets the schema;
+/// - the last is refused at `working`.
+#[test]
+fn a_decision_of_the_working_tree_says_so() {
+    let grounds = vec![Unnarrowed {
+        by: UnnarrowedBy::Unrecorded,
+        says: "No recording was given.".to_owned(),
+        paths: Vec::new(),
+    }];
+    let of_commit = decision(Decided::Everything {
+        grounds,
+        at_least: None,
+    });
+    let working = Decision {
+        working: true,
+        ..of_commit.clone()
+    };
+    let schema: Value = serde_json::from_str(DECISION_SCHEMA).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+
+    let lines = [&working, &of_commit].map(Decision::line);
+
+    let values = lines
+        .clone()
+        .map(|line| serde_json::from_str::<Value>(&line).unwrap());
+    assert_eq!(
+        (values[0].get("working"), values[1].get("working")),
+        (Some(&Value::Bool(true)), None)
+    );
+    assert_eq!(
+        lines.clone().map(|line| Decision::read(&line)),
+        [Ok(working), Ok(of_commit)]
+    );
+    assert!(values.iter().all(|value| validator.is_valid(value)));
+    let mut text = values[0].clone();
+    text["working"] = Value::from("yes");
+    let refused = DecisionError::Field {
+        field: "working",
+        expected: "`true` or `false`",
+    };
+    assert_eq!(Decision::read(&text.to_string()), Err(refused));
 }

@@ -20,6 +20,10 @@
       "type": "string",
       "minLength": 1
     },
+    "working": {
+      "description": "`true` where the head is the working tree's files over `commit`, which then names no head that the history holds; absent, or `false`, where the head is the commit itself.",
+      "type": "boolean"
+    },
     "changed": {
       "type": "array",
       "items": {
@@ -79,6 +83,7 @@
             "changed",
             "reached",
             "recorded",
+            "unrecorded",
             "stage"
           ]
         },
@@ -177,6 +182,22 @@
           "mechanism": {
             "const": "recorded"
           }
+        }
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "line"
+              ]
+            },
+            {
+              "required": [
+                "when"
+              ]
+            }
+          ]
         }
       },
       "else": {

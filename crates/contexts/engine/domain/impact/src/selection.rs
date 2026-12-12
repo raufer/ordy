@@ -30,7 +30,7 @@ pub struct Selection {
     pub ran: Vec<String>,
     /// The paths that the change touches, against a base, that neither
     /// graph holds a file at and that no use that a recording shows
-    /// explains, in the order of their paths.
+    /// explains, and those that are no text, in the order of their paths.
     pub unexplained: Vec<String>,
     /// How many loads of a file of the graph by a test or a folder that a
     /// recording shows no static edge explains, against the first base that
@@ -44,8 +44,9 @@ pub struct Selection {
 pub struct Cause {
     /// The path of the file.
     pub start: String,
-    /// How many tests' chains end at it, a test that the change touches
-    /// among them where it is the file itself.
+    /// How many tests' chains end at it, a test that the change touches,
+    /// or that the recording read does not name, among them where it is the
+    /// file itself.
     pub tests: usize,
 }
 
@@ -83,6 +84,7 @@ pub fn select(head: &Graph<'_, Head>, changes: &[Change<'_, '_, '_>], chains: Ch
         unexplained.extend(
             alone
                 .filter(|path| !owing.explained.contains(*path))
+                .chain(change.touches.escaped())
                 .map(str::to_owned),
         );
     }
@@ -114,7 +116,7 @@ fn causes(owed: &[Owed]) -> Vec<Cause> {
     let mut pulled: BTreeMap<&str, usize> = BTreeMap::new();
     for test in owed {
         let start = match &test.reason {
-            Reason::Changed => test.path.as_str(),
+            Reason::Changed | Reason::Unrecorded => test.path.as_str(),
             Reason::Reached { start, .. } | Reason::Recorded { start, .. } => start.path(),
         };
         *pulled.entry(start).or_default() += 1;

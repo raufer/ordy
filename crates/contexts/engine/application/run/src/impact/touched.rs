@@ -39,9 +39,10 @@ pub(crate) fn touched<H: Tree, B: Tree>(
 /// with how: a file of either codebase, `said`'s of the head and `was`'s of
 /// the base, where `touched` holds it, so that one whose bytes differ only
 /// by CRLF is not; any other path that the two trees list differently, a
-/// move as a path removed and one added. `held` gives the folders of the
-/// head and of the base, where a list matters; where it does not, a path's
-/// own folder is the one whose entries it touches.
+/// move as a path removed and one added, a path that is no text apart,
+/// spelled as the tree escapes it. `held` gives the folders of the head and
+/// of the base, where a list matters; where it does not, a path's own
+/// folder is the one whose entries it touches.
 pub(crate) fn touches(
     changes: &Changes,
     (touched, said, was): (&BTreeSet<String>, &Said, &Said),
@@ -59,8 +60,14 @@ pub(crate) fn touches(
         .into_iter()
         .flat_map(|(paths, touch)| paths.iter().map(move |path| (path, touch)));
     let both = moved.flat_map(|moved| [(&moved.from, Touch::Removed), (&moved.to, Touch::Added)]);
-    let others = listed
-        .chain(both)
+    let all: Vec<(&TreePath, Touch)> = listed.chain(both).collect();
+    let escaped = all
+        .iter()
+        .filter(|(path, _)| path.text().is_none())
+        .map(|(path, _)| path.to_string());
+    let escaped: Vec<String> = escaped.collect();
+    let others = all
+        .into_iter()
         .filter_map(|(path, touch)| Some((read(path)?, touch)));
     let others = others.filter(|(path, _)| {
         !ours.contains_key(path.as_str()) && !theirs.contains_key(path.as_str())
@@ -81,5 +88,5 @@ pub(crate) fn touches(
         (Touch::Removed, Some(head), _) => head.contains(folder),
         _ => true,
     };
-    Touches::new(python.chain(others), held)
+    Touches::new(python.chain(others), held).with_escaped(escaped)
 }

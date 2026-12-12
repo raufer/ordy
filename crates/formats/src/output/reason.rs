@@ -248,7 +248,7 @@ impl Reason {
                 "A file that the change added or changed was not read whole, so the graph may lack its imports."
             }
             Self::UnwritableOutput => {
-                "The files that `--out` asks for cannot be written in its folder, and no list of tests is left there."
+                "The files that `--out` asks for cannot be written in its folder: an earlier list of tests there is taken away, or emptied where it cannot be, and stays only where the system lets it be neither."
             }
             Self::NoDefaultBase => {
                 "No base was named, and the history records no default branch for its remote."

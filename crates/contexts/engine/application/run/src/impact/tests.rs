@@ -59,6 +59,7 @@ fn owed(impacted: &Impacted) -> Vec<(&str, String)> {
         .map(|test| {
             let why = match &test.why {
                 Owing::Changed => "changed".to_owned(),
+                Owing::Unrecorded => "unrecorded".to_owned(),
                 Owing::Reached { sure, end, hops } | Owing::Recorded { sure, end, hops } => {
                     let sure = match sure {
                         Sure::Certain => "",
@@ -75,7 +76,7 @@ fn owed(impacted: &Impacted) -> Vec<(&str, String)> {
                     };
                     let by = match &test.why {
                         Owing::Recorded { .. } => "recorded ",
-                        Owing::Changed | Owing::Reached { .. } => "",
+                        Owing::Changed | Owing::Reached { .. } | Owing::Unrecorded => "",
                     };
                     format!("{by}{sure}{hops} {end}")
                 }

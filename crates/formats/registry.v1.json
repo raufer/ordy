@@ -365,7 +365,7 @@
     {
       "name": "unwritable_output",
       "code": "generic",
-      "message": "The files that `--out` asks for cannot be written in its folder, and no list of tests is left there.",
+      "message": "The files that `--out` asks for cannot be written in its folder: an earlier list of tests there is taken away, or emptied where it cannot be, and stays only where the system lets it be neither.",
       "fix": "Give `--out` a folder that the program may make and write in, and ask again.",
       "details": {
         "folder": "The folder that `--out` names, as it was given, cut as a caller's text is.",

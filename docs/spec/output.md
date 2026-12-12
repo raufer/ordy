@@ -125,7 +125,7 @@ The reasons:
 | `invalid_configuration` | `invalid_input` | the file that may hold the configuration that `check` reads, `ordy.toml` or the top's `pyproject.toml`, does not read as TOML, holds `tool.ordy` in another shape than a table, is a link that the tree leaves out, or, `ordy.toml`, is a folder (3.4 and 3.8 to 3.10 of [`check.md`](check.md)) | `file`, `why` |
 | `unknown_key` | `invalid_input` | the configuration that `check` reads holds a key, of which this version knows none (3.5 of [`check.md`](check.md)) | `file`, `key` |
 | `unread_change` | `invalid_input` | a file that the change that `check` judges touches, by its bytes or by the module name that the base gives it, is not read whole, and a held rule could judge it: for the default rules, it has a module name on the head (4.3 of [`check.md`](check.md)) | `folder`, `files`, `count` |
-| `unwritable_output` | `generic` | the files that `--out` of `impact` asks for cannot be written in the folder that it names, which leaves no list of tests there (1.6 of [`impact.md`](impact.md)) | `folder`, `why` |
+| `unwritable_output` | `generic` | the files that `--out` of `impact` asks for cannot be written in the folder that it names; an earlier list of tests there is taken away, or emptied in place where it cannot be, and stays as it was only where the system lets it be neither (1.6 of [`impact.md`](impact.md)) | `folder`, `why` |
 
 How a command line's words are read, which decides the reason:
 

@@ -152,15 +152,20 @@ fn texts(
 }
 
 /// Returns the hop of a chain that `fields` hold: one that a recording
-/// shows where its mechanism is `recorded` and it holds no hop word; any
-/// other hop is an edge, and is refused where it holds no `when`.
+/// shows where its mechanism is `recorded`, refused where it holds a `line`
+/// or a hop word; any other hop is an edge, and is refused where it holds
+/// no `when`.
 fn link(fields: &Map<String, Value>) -> Result<Link, DecisionError> {
     let file = text(fields, "file", "tests.chain.file")?;
     let imports = text(fields, "imports", "tests.chain.imports")?;
     let mechanism = text(fields, "mechanism", "tests.chain.mechanism")?;
     let edge: (fn(&str) -> Option<Edge>, _) = (Edge::named, "`certain` or `possible`");
     let edge = member(fields, "edge", "tests.chain.edge", edge)?;
-    if mechanism == RECORDED && !fields.contains_key("when") {
+    if mechanism == RECORDED {
+        if fields.contains_key("line") || fields.contains_key("when") {
+            let expected = "a use that a recording shows, with neither `line` nor `when`";
+            return Err(refuse("tests.chain", expected));
+        }
         return Ok(Link::Recorded { file, imports });
     }
     let line = match fields.get("line") {
@@ -197,7 +202,7 @@ fn tested(fields: &Map<String, Value>) -> Result<Tested, DecisionError> {
             "tests.by",
             (
                 TestedBy::named,
-                "`changed`, `reached`, `recorded` or `stage`",
+                "`changed`, `reached`, `recorded`, `unrecorded` or `stage`",
             ),
         )?,
         says: text(fields, "says", "tests.says")?,
@@ -250,7 +255,7 @@ fn decided(
     }
 }
 
-/// Returns the first statement of 9.4 that the paths of `changed` and of `decided` do not hold, with the path where it fails.
+/// Returns the first statement of 9.4 that the paths of `changed` and of `decided` do not hold, with the path where it fails: of its tests, or of those owed at least where it is everything.
 fn held(changed: &[String], decided: &Decided) -> Result<(), DecisionError> {
     let mut seen = BTreeSet::new();
     for path in changed {
@@ -261,8 +266,13 @@ fn held(changed: &[String], decided: &Decided) -> Result<(), DecisionError> {
             return Err(unheld(path, "no path stands twice in `changed`"));
         }
     }
-    let Decided::Narrowed(tests) = decided else {
-        return Ok(());
+    let tests = match decided {
+        Decided::Narrowed(tests)
+        | Decided::Everything {
+            at_least: Some(tests),
+            ..
+        } => tests,
+        Decided::Everything { at_least: None, .. } => return Ok(()),
     };
     let mut seen = BTreeSet::new();
     for test in tests {
@@ -332,6 +342,11 @@ impl Decision {
         let base = text(&fields, "base", "base")?;
         let commit = text(&fields, "commit", "commit")?;
         let mut changed = changed(&fields)?;
+        let working = match fields.get("working") {
+            None => false,
+            Some(Value::Bool(working)) => *working,
+            Some(_) => return Err(refuse("working", "`true` or `false`")),
+        };
         let recording = match fields.get("recording") {
             None => None,
             Some(_) => Some(text(&fields, "recording", "recording")?),
@@ -355,26 +370,29 @@ impl Decision {
             .map(|tests| tests.into_iter().map(tested).collect::<Result<Vec<_>, _>>())
             .transpose()?;
         let mut decided = decided(&word, tests, grounds)?;
+        if let Decided::Everything {
+            at_least: given, ..
+        } = &mut decided
+        {
+            *given = at_least;
+        }
         held(&changed, &decided)?;
         changed.sort();
         let by_path = |one: &Tested, other: &Tested| one.path.cmp(&other.path);
         match &mut decided {
             Decided::Narrowed(tests) => tests.sort_by(by_path),
-            Decided::Everything {
-                grounds,
-                at_least: given,
-            } => {
+            Decided::Everything { grounds, at_least } => {
                 grounds.sort();
-                *given = at_least.map(|mut tests| {
+                if let Some(tests) = at_least {
                     tests.sort_by(by_path);
-                    tests
-                });
+                }
             }
         }
         Ok(Self {
             producer,
             base,
             commit,
+            working,
             changed,
             recording,
             decided,

@@ -9,13 +9,13 @@ use std::time::{Duration, UNIX_EPOCH};
 use impact::{Actor, Ran, Recorded, Recording};
 use parse_ruff::Ruff;
 use ports::{
-    MemoryCaches, MemoryFolders, MemoryProjects, MemoryRevisions, Place, Recordings,
-    RecordingsError, Revision, Stamp,
+    MemoryCaches, MemoryFolders, MemoryProjects, MemoryRevisions, MemoryTree, Place, Recordings,
+    RecordingsError, Revision, Stamp, TreePath,
 };
 
 use super::{SHOP, owed, these, with};
 use crate::build::Threads;
-use crate::check::tests::{FOLDER, commit, engine, tree};
+use crate::check::tests::{FOLDER, commit, engine, engine_of, tree};
 use crate::engine::{Asked, Building, Engine, Outside};
 use crate::impact::answer::RecordingRead;
 use crate::impact::{Asking, Ground, Impacted, Unrecorded};
@@ -71,13 +71,15 @@ const fn stamp(size: u64) -> Stamp {
     }
 }
 
-/// Returns a recording at `revision`, of the run `ran`, in which `actor` opened `shop/rates.yaml`.
+/// Returns a recording at `revision`, of the run `ran`, which names the shop's two tests, in which `actor` opened `shop/rates.yaml`.
 fn recording(revision: &str, ran: Ran, actor: Actor) -> Recording {
+    let tests = ["tests/test_alone.py", "tests/test_orders.py"];
+    let named = tests.map(|test| Actor::Test(test.to_owned()));
     let recorded = Recorded {
         name: "r7".to_owned(),
         revision: revision.to_owned(),
         ran,
-        actors: vec![actor],
+        actors: [actor].into_iter().chain(named).collect(),
     };
     Recording::new(
         recorded,
@@ -95,6 +97,16 @@ fn asked(
     hours: i64,
     read: Option<Result<Recording, RecordingsError>>,
 ) -> Impacted {
+    asked_of(base, tree(Revision::Working, head), hours, read)
+}
+
+/// Returns what [`asked`] does, the working tree being `head`.
+fn asked_of(
+    base: &[(&str, &str)],
+    head: MemoryTree,
+    hours: i64,
+    read: Option<Result<Recording, RecordingsError>>,
+) -> Impacted {
     let history = MemoryRevisions::new()
         .with("c0", commit("c0", base))
         .with_parents("c1", commit("c1", base), &["c0"])
@@ -105,11 +117,11 @@ fn asked(
         .with_time("c0", 1_000)
         .with_time("c1", 1_000 + hours * HOUR);
     let given = read.is_some();
-    let engine = engine(head, history, MemoryProjects::new()).recorded_by(Given(read.unwrap_or(
-        Err(RecordingsError::Absent {
+    let engine = engine_of(head, history, MemoryProjects::new()).recorded_by(Given(
+        read.unwrap_or(Err(RecordingsError::Absent {
             file: "run.jsonl".into(),
-        }),
-    )));
+        })),
+    ));
     let asking = Asking {
         recording: given.then(|| Path::new("run.jsonl")),
         ..Asking::of(None, None)
@@ -159,7 +171,7 @@ fn a_fresh_whole_recording_narrows_and_each_reason_that_one_is_not_read_is_a_gro
             Some(&RecordingRead {
                 name: "r7".to_owned(),
                 commit: "c0".to_owned(),
-                unmodelled: 0,
+                unmodelled: Some(0),
             })
         )
     );
@@ -313,4 +325,112 @@ fn a_recording_is_read_once_for_each_stamp_of_its_file() {
     assert_eq!((read_twice, read.load(Ordering::SeqCst)), (1, 2));
     assert_eq!((first.grounds.as_slice(), &first), (&[][..], &second));
     assert_eq!(second, third);
+}
+
+/// A recording that reads is named in the answer whatever its freshness, its count of unmodelled loads given only where it explains the change; one whose commit is a name of a commit, and not its full id, explains nothing.
+///
+/// Scenario: the shop beside `shop/rates.yaml`, which the change edits; a recording `r7` whose test `tests/test_alone.py` opened it, given at `c0` 73 hours before the base `c1`; of part of the suite; at `origin/main`, the base's name; and as a file that does not read.
+///
+/// Expected behavior:
+/// - the first three are named, each with the commit that it names and no count, beside the ground `unrecorded`: stale, of part of the suite, and naming `origin/main`, which is no full commit id;
+/// - the last is named nowhere.
+#[test]
+fn a_recording_that_reads_is_named_whatever_its_freshness_and_its_commit_is_a_full_id() {
+    let base = with(&SHOP, "shop/rates.yaml", "rate: 1\n");
+    let head = with(&base, "shop/rates.yaml", "rate: 2\n");
+    let test = || Actor::Test("tests/test_alone.py".to_owned());
+    let not_read = RecordingsError::NotRead {
+        file: "run.jsonl".into(),
+        said: "no line".to_owned(),
+    };
+    let named = |impacted: Impacted| {
+        let unrecorded = impacted.grounds.into_iter().find_map(|ground| {
+            let Ground::Unrecorded(why) = ground else {
+                return None;
+            };
+            Some(why)
+        });
+        (impacted.recording, unrecorded)
+    };
+    let read = |commit: &str| {
+        Some(RecordingRead {
+            name: "r7".to_owned(),
+            commit: commit.to_owned(),
+            unmodelled: None,
+        })
+    };
+
+    let stale = asked(
+        &base,
+        &head,
+        73,
+        Some(Ok(recording("c0", Ran::Whole, test()))),
+    );
+    let part = asked(
+        &base,
+        &head,
+        1,
+        Some(Ok(recording("c0", Ran::Part, test()))),
+    );
+    let branch = Some(Ok(recording("origin/main", Ran::Whole, test())));
+    let branch = asked(&base, &head, 1, branch);
+    let unread = asked(&base, &head, 1, Some(Err(not_read.clone())));
+
+    let stale_why = Unrecorded::Stale {
+        base: "c1".to_owned(),
+        hours: 73,
+    };
+    assert_eq!(named(stale), (read("c0"), Some(stale_why)));
+    assert_eq!(named(part), (read("c0"), Some(Unrecorded::Part)));
+    let no_commit = Unrecorded::NoCommit("origin/main".to_owned());
+    assert_eq!(named(branch), (read("origin/main"), Some(no_commit)));
+    let not_read = Unrecorded::NotRead(not_read.to_string());
+    assert_eq!(named(unread), (None, Some(not_read)));
+}
+
+/// A path that the change touches and that is no text is the ground `unread`, spelled as the tree escapes it, and stands in `changed`, whatever a fresh recording explains.
+///
+/// Scenario: the shop beside `shop/rates.yaml`; a fresh recording whose test `tests/test_alone.py` opened it; one change edits it and adds `shop/` and the byte `0xff` and `.json`, which is no text; another adds that path alone.
+///
+/// Expected behavior:
+/// - each is everything by `unread` alone, which names `shop/\\xff.json`;
+/// - the first owes `tests/test_alone.py` at least, and `changed` holds both paths; the second owes no test, and `changed` holds the one path.
+#[test]
+fn a_path_that_is_no_text_is_unread_and_stands_in_changed() {
+    let base = with(&SHOP, "shop/rates.yaml", "rate: 1\n");
+    let edited = with(&base, "shop/rates.yaml", "rate: 2\n");
+    let fresh = || {
+        Some(Ok(recording(
+            "c0",
+            Ran::Whole,
+            Actor::Test("tests/test_alone.py".to_owned()),
+        )))
+    };
+    let beside = |files: &[(&str, &str)]| {
+        let path = TreePath::new(b"shop/\xff.json".to_vec()).unwrap();
+        tree(Revision::Working, files)
+            .with_file(path, "{}")
+            .unwrap()
+    };
+
+    let both = asked_of(&base, beside(&edited), 1, fresh());
+    let alone = asked_of(&base, beside(&base), 1, fresh());
+
+    let escaped = "shop/\\xff.json".to_owned();
+    let unread = vec![Ground::Unread {
+        paths: vec![escaped.clone()],
+    }];
+    assert_eq!(
+        (both.grounds.clone(), both.changed.clone()),
+        (
+            unread.clone(),
+            vec![escaped.clone(), "shop/rates.yaml".to_owned()]
+        )
+    );
+    assert_eq!(
+        owed(&both),
+        these(&[("tests/test_alone.py", "recorded 1 shop/rates.yaml")])
+    );
+    assert_eq!(owed(&alone), these(&[]));
+    assert_eq!((alone.grounds, alone.changed), (unread, vec![escaped]));
 }

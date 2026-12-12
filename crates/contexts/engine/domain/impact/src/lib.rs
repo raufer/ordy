@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Which tests a change owes: a selection, why each test is in it, and the policy that may only widen it.
 //!
-//! Of what that line names, the crate holds today what a graph says: the
-//! tests that the change touches, and those that reach a start, each with
-//! why, as `docs/spec/impact.md` states them; and a [`Recording`], what one
-//! recorded run of the suite was seen to use, asked by path, which no stage
-//! asks yet. It holds no policy.
+//! Of what that line names, the crate holds the tests that the change
+//! touches, and those that reach a start, each with why, as
+//! `docs/spec/impact.md` states them; a [`Recording`], what one recorded run
+//! of the suite was seen to use, asked by path, whose uses
+//! [`Change::recorded`] joins to the walk; and the grounds as data, the
+//! default inputs, the ceiling and how long a recording stays fresh. It
+//! holds no policy of a repository's own.
 //!
 //! A [`Change`] is the graph of one base aligned with the head's, the files
 //! that the change touches, and those that may load any file. Its starts

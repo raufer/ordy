@@ -20,6 +20,25 @@ use super::asked;
 /// touches.
 pub(crate) type Against<'base, 'head> = (Alignment<'base, 'head>, BTreeSet<String>, Touches);
 
+/// A recording as it was given: the one read, where the file given reads,
+/// and why it explains nothing, where it does not (6.6 of
+/// `docs/spec/impact.md`).
+#[derive(Clone, Debug)]
+pub(crate) struct Given {
+    /// The recording, where one was given and reads.
+    pub(crate) read: Option<Recording>,
+    /// Why no recording explains the change, where none does.
+    pub(crate) unrecorded: Option<Unrecorded>,
+}
+
+impl Given {
+    /// Returns whether a recording explains the change: it reads, is of the
+    /// whole suite and is fresh.
+    pub(crate) const fn explains(&self) -> bool {
+        self.read.is_some() && self.unrecorded.is_none()
+    }
+}
+
 /// Returns why a test is owed, in the engine's own words, where `said`
 /// names the calls whose names their files do not work out.
 fn owing(reason: &Reason, said: &Said) -> Owing {
@@ -60,6 +79,7 @@ fn owing(reason: &Reason, said: &Said) -> Owing {
             end: end(start),
             hops: *hops,
         },
+        Reason::Unrecorded => Owing::Unrecorded,
     }
 }
 
@@ -99,8 +119,12 @@ fn grounds(
         .collect();
     let changed: BTreeSet<&str> = bases
         .iter()
-        .flat_map(|(_, _, touches)| touches.paths())
-        .map(|(path, _)| path)
+        .flat_map(|(_, _, touches)| {
+            touches
+                .paths()
+                .map(|(path, _)| path)
+                .chain(touches.escaped())
+        })
         .collect();
     let inputs: Vec<(String, &'static str)> = changed
         .iter()
@@ -157,8 +181,8 @@ fn owed(
 /// read whole that the change leaves alone is one that may load any file,
 /// and so is each file with a call that loads a module whose name it does
 /// not work out (2.86 of `docs/spec/graph.md`), which no change of it owes
-/// every test for; and with what `recording` shows, where it was read
-/// fresh, or why it was not. `resolved` holds the commits, `working`
+/// every test for; and with what `recording` shows, where it explains the
+/// change, or why it does not, naming it wherever it reads. `resolved` holds the commits, `working`
 /// whether the head is the working tree, `test` the test asked about, where
 /// one is, and `chained` whether each test owed is given with its chain.
 ///
@@ -171,7 +195,7 @@ pub(crate) fn impacted(
     bases: &[Against<'_, '_>],
     (resolved, working): (Resolved, bool),
     (test, chained): (Option<&Selector>, bool),
-    recording: Result<Recording, Unrecorded>,
+    recording: Given,
 ) -> Result<Impacted, Unimpacted> {
     let unread: BTreeSet<&str> = said
         .not_admitted
@@ -179,10 +203,9 @@ pub(crate) fn impacted(
         .chain(&said.capped)
         .map(String::as_str)
         .collect();
-    let (read, unrecorded) = match recording {
-        Ok(recording) => (Some(recording), None),
-        Err(unrecorded) => (None, Some(unrecorded)),
-    };
+    let explains = recording.explains();
+    let Given { read, unrecorded } = recording;
+    let explaining = read.as_ref().filter(|_| explains);
     let loads_any: BTreeSet<&str> = unread
         .iter()
         .copied()
@@ -193,7 +216,7 @@ pub(crate) fn impacted(
         .map(|(aligned, touched, touches)| {
             let touched = touched.iter().map(String::as_str);
             let change = Change::new(aligned, touched, loads_any.iter().copied());
-            change.recorded(touches.clone(), read.as_ref())
+            change.recorded(touches.clone(), explaining)
         })
         .collect();
     let chains = if chained { Chains::Kept } else { Chains::Left };
@@ -204,8 +227,13 @@ pub(crate) fn impacted(
     let grounds = grounds(&unread, bases, &selection, unrecorded.as_ref());
     let every: BTreeSet<String> = bases
         .iter()
-        .flat_map(|(_, _, touches)| touches.paths())
-        .map(|(path, _)| path.to_owned())
+        .flat_map(|(_, _, touches)| {
+            touches
+                .paths()
+                .map(|(path, _)| path)
+                .chain(touches.escaped())
+        })
+        .map(str::to_owned)
         .collect();
     let Selection {
         tests,
@@ -228,7 +256,7 @@ pub(crate) fn impacted(
         recording: read.map(|recording| RecordingRead {
             name: recording.recorded().name.clone(),
             commit: recording.recorded().revision.clone(),
-            unmodelled,
+            unmodelled: explains.then_some(unmodelled),
         }),
         grounds,
         suite: impact::suite(head),

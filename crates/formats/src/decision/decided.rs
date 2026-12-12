@@ -21,6 +21,9 @@ pub struct Decision {
     pub base: String,
     /// The revision that the change ends at.
     pub commit: String,
+    /// Whether the head is the working tree's files over `commit`, rather
+    /// than the commit itself; the record holds `working` only where it is.
+    pub working: bool,
     /// Each path that differs between the base and the commit, deleted files among them, once each and in the order of the paths.
     pub changed: Vec<String>,
     /// The recording of what tests read that the run was given, by the name its maker gives it, when it was given one.
@@ -98,6 +101,7 @@ impl Decision {
     ///     producer: "ordy 0.1.0".to_owned(),
     ///     base: "c1".to_owned(),
     ///     commit: "c2".to_owned(),
+    ///     working: false,
     ///     changed: vec!["a.py".to_owned()],
     ///     recording: None,
     ///     decided: Decided::Everything { grounds: vec![ground], at_least: None },
@@ -112,6 +116,9 @@ impl Decision {
         fields.insert("producer".to_owned(), json!(self.producer));
         fields.insert("base".to_owned(), json!(self.base));
         fields.insert("commit".to_owned(), json!(self.commit));
+        if self.working {
+            fields.insert("working".to_owned(), json!(true));
+        }
         fields.insert("changed".to_owned(), json!(self.changed));
         if let Some(recording) = &self.recording {
             fields.insert("recording".to_owned(), json!(recording));

@@ -55,11 +55,11 @@ fn ground() -> Value {
 fn test() -> Value {
     let edges: Vec<&str> = Edge::ALL.iter().map(|edge| edge.name()).collect();
     json!({
-        "description": "A test that the change owes: its path, whether the change touches it or it reaches a path by a chain, of a graph's edges or with a use that a recording shows, and the same in a sentence. A test that is reached or recorded holds whether each hop of its chain is certain, the path that the chain ends at and how many hops it has, and, where it was asked about, the chain.",
+        "description": "A test that the change owes: its path, whether the change touches it, it reaches a path by a chain, of a graph's edges or with a use that a recording shows, or the recording read does not name it, and the same in a sentence. A test that is reached or recorded holds whether each hop of its chain is certain, the path that the chain ends at and how many hops it has, and, where it was asked about, the chain.",
         "type": "object",
         "properties": {
             "path": text(),
-            "by": { "enum": [TestedBy::Changed.name(), TestedBy::Reached.name(), TestedBy::Recorded.name()] },
+            "by": { "enum": [TestedBy::Changed.name(), TestedBy::Reached.name(), TestedBy::Recorded.name(), TestedBy::Unrecorded.name()] },
             "certainty": { "enum": edges },
             "start": text(),
             "hops": whole(),
@@ -110,10 +110,10 @@ pub fn impact_schema() -> Value {
             "working": { "type": "boolean" },
             "base": base_schema(),
             "recording": {
-                "description": "The recording read fresh, where one was: the name that its maker gives it, the commit at which the suite ran, and how many loads that it shows, of a file of the graph by a test or a folder, no static edge from that actor explains, which widens nothing.",
+                "description": "The recording given, where it reads, fresh or not: the name that its maker gives it, the commit at which the suite ran, as it names it, and, where it explains the change, how many loads that it shows, of a file of the graph by a test or a folder, no static edge from that actor explains, which widens nothing.",
                 "type": "object",
                 "properties": { "name": text(), "commit": text(), "unmodelled": whole() },
-                "required": ["name", "commit", "unmodelled"]
+                "required": ["name", "commit"]
             },
             "decision": { "enum": [NARROWED, EVERYTHING] },
             "grounds": {

@@ -324,7 +324,7 @@ fn a_narrowed_result_names_its_recording_and_a_recorded_hop_holds_no_line_or_hop
     let recording = Some(RecordingRead {
         name,
         commit,
-        unmodelled: 3,
+        unmodelled: Some(3),
     });
     let narrowed = Impact {
         recording,
@@ -378,4 +378,39 @@ fn a_narrowed_result_names_its_recording_and_a_recorded_hop_holds_no_line_or_hop
     let mut wrong = everything;
     wrong["decision"] = json!("narrowed");
     assert!(!valid(&wrong));
+}
+
+/// A recording that explains nothing is named with no count, and a test that the recording does not name is owed by `unrecorded`, with no chain.
+///
+/// Scenario: a result of everything by no recording, which names the stale recording `r7` of `c7`, and owes `tests/test_new.py` because `r7` does not name it.
+///
+/// Expected behavior:
+/// - `recording` holds the name and the commit alone;
+/// - the test holds `path`, `by`, `unrecorded`, and `says` alone;
+/// - the result meets the committed schema.
+#[test]
+fn a_recording_that_explains_nothing_has_no_count_and_an_unnamed_test_is_unrecorded() {
+    let test = Reachable {
+        path: "tests/test_new.py".to_owned(),
+        by: ReachableBy::Unrecorded,
+        says: "The recording read does not name it.".to_owned(),
+    };
+    let recording = Some(RecordingRead {
+        name: "r7".to_owned(),
+        commit: "c7".to_owned(),
+        unmodelled: None,
+    });
+    let stale = Impact {
+        recording,
+        ..result(vec![unrecorded()], vec![test])
+    };
+
+    let value = stale.value();
+
+    assert_eq!(value["recording"], json!({"name": "r7", "commit": "c7"}));
+    assert_eq!(
+        value["tests"]["tests"][0],
+        json!({"path": "tests/test_new.py", "by": "unrecorded", "says": "The recording read does not name it."})
+    );
+    assert!(valid(&value));
 }

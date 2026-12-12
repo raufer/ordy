@@ -106,7 +106,15 @@ pub enum Reason {
         /// Where the chain ends.
         start: Start,
     },
+    /// The recording read does not name the test, so what it uses is not
+    /// known, and no chain joins it to a start.
+    Unrecorded,
 }
+
+/// What two reasons of one test are compared by, as [`Reason::rank`] gives
+/// it: of a chain, whether a recording shows a hop of it, whether it ends at
+/// a file that may load any file, how sure it is, its hops and its end.
+pub(crate) type Rank<'a> = (u8, Option<(bool, bool, Certainty, usize, &'a Start)>);
 
 impl Reason {
     /// Returns what two reasons of one test are compared by, the first
@@ -116,10 +124,12 @@ impl Reason {
     /// certain chain, the shorter; then one that ends at a file that the
     /// change touches before one that ends at a file that it leaves alone,
     /// as [`Start`]'s order has them; then the one whose end comes first by
-    /// path (2.8 of `docs/spec/impact.md`).
-    pub(crate) fn rank(&self) -> Option<(bool, bool, Certainty, usize, &Start)> {
+    /// path (2.8 of `docs/spec/impact.md`); and last that the recording
+    /// does not name it.
+    pub(crate) fn rank(&self) -> Rank<'_> {
         let (recorded, certainty, hops, start) = match self {
-            Self::Changed => return None,
+            Self::Changed => return (0, None),
+            Self::Unrecorded => return (2, None),
             Self::Reached {
                 certainty,
                 hops,
@@ -132,7 +142,7 @@ impl Reason {
             } => (true, certainty, hops, start),
         };
         let any = matches!(start, Start::LoadsAny(_));
-        Some((recorded, any, *certainty, *hops, start))
+        (1, Some((recorded, any, *certainty, *hops, start)))
     }
 }
 
@@ -192,6 +202,15 @@ impl Walks {
             walked.of(file).map(|near| (walked, near, *recorded, *any))
         })
     }
+
+    /// Returns the first walk that ends at the starts and finds a chain of
+    /// `file`, with it: on the graph, then with a recording's edges; never
+    /// one to a file that may load any file, which so hides no chain of a
+    /// recording.
+    fn started(&self, file: FileId<Base>) -> Option<(&Walked, Near)> {
+        let mut starts = self.walked.iter().filter(|(_, _, any)| !any);
+        starts.find_map(|(walked, _, _)| walked.of(file).map(|near| (walked, near)))
+    }
 }
 
 /// What a change owes against one base: each test with why, and its chain
@@ -216,7 +235,8 @@ impl Change<'_, '_, '_> {
     /// graph: before the first start of a route no file's edges differ, so a
     /// route to a start on either graph is, up to there, on both (2.4 of
     /// `docs/spec/impact.md`). A test that only a recording joins to a start
-    /// is owed by [`Reason::Recorded`].
+    /// is owed by [`Reason::Recorded`], and one that a recording read does
+    /// not name, and that nothing else owes, by [`Reason::Unrecorded`].
     #[must_use]
     pub fn owed(&self) -> Vec<(String, Reason)> {
         let owing = self.owing(Chains::Left);
@@ -269,22 +289,25 @@ impl Change<'_, '_, '_> {
             .filter(|(_, path)| self.touched.contains(path))
             .map(|(_, path)| (path.to_owned(), Reason::Changed, None));
         let mut tests_owed: Vec<(String, Reason, Option<Chain>)> = reached.chain(changed).collect();
-        tests_owed.sort_by(|(one, ..), (other, ..)| one.cmp(other));
         let Some(seen) = &self.seen else {
+            tests_owed.sort_by(|(one, ..), (other, ..)| one.cmp(other));
             return Owing {
                 tests: tests_owed,
                 ..Owing::default()
             };
         };
+        let owed: BTreeSet<String> = tests_owed.iter().map(|(path, ..)| path.clone()).collect();
+        let unnamed = tests(&head)
+            .map(|(_, path)| path)
+            .filter(|path| !owed.contains(*path) && !seen.named.contains(*path))
+            .map(|path| (path.to_owned(), Reason::Unrecorded, None));
+        tests_owed.extend(unnamed);
+        tests_owed.sort_by(|(one, ..), (other, ..)| one.cmp(other));
         let mut ran = seen.ran.clone();
         for file in &seen.run_loads {
-            if let Some((walked, near, _, false)) = walks.find(*file) {
-                ran.insert(
-                    self.chained(*file, (walked, near, false))
-                        .start
-                        .path()
-                        .to_owned(),
-                );
+            if let Some((walked, near)) = walks.started(*file) {
+                let chain = self.chained(*file, (walked, near, false));
+                ran.insert(chain.start.path().to_owned());
             }
         }
         Owing {

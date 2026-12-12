@@ -338,14 +338,18 @@ pub trait Revisions {
     /// UTC, as [`Revisions::commit`] resolves a name; the same on every
     /// machine and on any day, so that an answer that reads it is too.
     ///
-    /// By default the history names no commit, as [`Revisions::commit`].
+    /// By default it refuses every name, whatever [`Revisions::commit`]
+    /// gives, so that an adapter that does not say when a commit was made
+    /// never makes a recording of it fresh.
     ///
     /// # Errors
     ///
     /// Those of [`Revisions::commit`]; [`TreeError::Unreadable`], when the
     /// commit cannot be read.
     fn made(&self, name: &str) -> Result<i64, TreeError> {
-        self.commit(name).map(|_| 0)
+        Err(TreeError::NoSuchRevision {
+            revision: name.to_owned(),
+        })
     }
 
     /// Returns each merge base of the commits that `one` and `other` name,

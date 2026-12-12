@@ -35,16 +35,16 @@ impl<'a> Asking<'a> {
     }
 }
 
-/// A recording read fresh, as the answer names it.
+/// A recording that reads, fresh or not, as the answer names it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecordingRead {
     /// The name that its maker gives it.
     pub name: String,
-    /// The commit at which the suite ran.
+    /// The commit at which the suite ran, as it names it.
     pub commit: String,
     /// How many loads that it shows, of a file of the graph by a test or a
-    /// folder, no static edge explains.
-    pub unmodelled: usize,
+    /// folder, no static edge explains, where it explains the change.
+    pub unmodelled: Option<usize>,
 }
 
 /// The tests that a change owes: the head's commit and whether its working
@@ -62,7 +62,7 @@ pub struct Impacted {
     /// Every path that the change touches against any base, of every kind
     /// of file, in the order of the paths.
     pub changed: Vec<String>,
-    /// The recording read, where one was given and read fresh.
+    /// The recording given, where it reads, fresh or not.
     pub recording: Option<RecordingRead>,
     /// Each ground on which every test is owed: none where the decision is
     /// narrowed.
@@ -126,6 +126,10 @@ pub enum Unrecorded {
     NotRead(String),
     /// It is of part of the suite.
     Part,
+    /// Its commit names one that the history holds, and is not its full id,
+    /// as a branch's name or a short id is: the commit as the recording
+    /// names it.
+    NoCommit(String),
     /// Its commit is not a base or an ancestor of one: the commit, and the
     /// base, by their ids, the commit as the recording names it.
     NoAncestor {
@@ -196,6 +200,9 @@ pub enum Owing {
         /// How many edges the chain has.
         hops: usize,
     },
+    /// The recording read does not name the test, so what it uses is not
+    /// known.
+    Unrecorded,
 }
 
 /// The file that a test's chain ends at, with why it ends there.

@@ -32,7 +32,7 @@ pub struct Impact {
     pub working: bool,
     /// The base.
     pub base: Base,
-    /// The recording read, where one was read fresh.
+    /// The recording read, where one was given and reads, fresh or not.
     pub recording: Option<RecordingRead>,
     /// Each ground on which the decision is everything: none where it is
     /// narrowed.
@@ -47,18 +47,19 @@ pub struct Impact {
     pub untested: Shown<String>,
 }
 
-/// A recording read fresh: its name, its commit, and how many of its loads
-/// no static edge explains.
+/// A recording that reads: its name, its commit, and, where it explains the
+/// change, how many of its loads no static edge explains.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RecordingRead {
     /// The name that its maker gives it.
     pub name: String,
-    /// The commit at which the suite ran.
+    /// The commit at which the suite ran, as it names it.
     pub commit: String,
     /// How many loads that it shows, of a file of the graph by a test or a
     /// folder, no static edge from that actor explains: a gap in the model,
-    /// counted, which widens nothing.
-    pub unmodelled: u64,
+    /// counted, which widens nothing; none where it explains nothing, being
+    /// of part of the suite or not fresh.
+    pub unmodelled: Option<u64>,
 }
 
 /// A ground on which a decision is everything.
@@ -153,6 +154,9 @@ pub enum ReachableBy {
         /// The chain, where the test was asked about.
         chain: Option<Vec<Link>>,
     },
+    /// The recording read does not name the test, so what it uses is not
+    /// known.
+    Unrecorded,
 }
 
 /// A hop of a test's chain: an edge of a graph, or a use that a recording
@@ -223,6 +227,9 @@ impl Reachable {
             ReachableBy::Changed => {
                 fields.insert("by".to_owned(), json!(TestedBy::Changed.name()));
             }
+            ReachableBy::Unrecorded => {
+                fields.insert("by".to_owned(), json!(TestedBy::Unrecorded.name()));
+            }
             ReachableBy::Reached {
                 certainty,
                 start,
@@ -237,7 +244,9 @@ impl Reachable {
             } => {
                 let by = match &self.by {
                     ReachableBy::Recorded { .. } => TestedBy::Recorded,
-                    ReachableBy::Changed | ReachableBy::Reached { .. } => TestedBy::Reached,
+                    ReachableBy::Changed
+                    | ReachableBy::Reached { .. }
+                    | ReachableBy::Unrecorded => TestedBy::Reached,
                 };
                 fields.insert("by".to_owned(), json!(by.name()));
                 fields.insert("certainty".to_owned(), json!(certainty.name()));
@@ -319,12 +328,13 @@ impl Impact {
             "untested": shown_value(&self.untested, "files", |file| json!(file)),
         });
         if let (Some(recording), Some(fields)) = (&self.recording, value.as_object_mut()) {
-            let read = json!({
-                "name": recording.name,
-                "commit": recording.commit,
-                "unmodelled": recording.unmodelled,
-            });
-            fields.insert("recording".to_owned(), read);
+            let mut read = Map::new();
+            read.insert("name".to_owned(), json!(recording.name));
+            read.insert("commit".to_owned(), json!(recording.commit));
+            if let Some(unmodelled) = recording.unmodelled {
+                read.insert("unmodelled".to_owned(), json!(unmodelled));
+            }
+            fields.insert("recording".to_owned(), Value::Object(read));
         }
         value
     }

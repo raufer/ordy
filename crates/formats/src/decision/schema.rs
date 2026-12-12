@@ -37,6 +37,10 @@ fn hop() -> Value {
             "if".to_owned(),
             json!({ "properties": { "mechanism": { "const": RECORDED } } }),
         );
+        fields.insert(
+            "then".to_owned(),
+            json!({ "not": { "anyOf": [{ "required": ["line"] }, { "required": ["when"] }] } }),
+        );
         fields.insert("else".to_owned(), json!({ "required": ["when"] }));
     }
     hop
@@ -58,6 +62,10 @@ pub fn decision_schema() -> Value {
             "producer": text(),
             "base": text(),
             "commit": text(),
+            "working": {
+                "description": "`true` where the head is the working tree's files over `commit`, which then names no head that the history holds; absent, or `false`, where the head is the commit itself.",
+                "type": "boolean"
+            },
             "changed": { "type": "array", "items": text() },
             "recording": text(),
             "decision": { "enum": ["narrowed", "everything"] },

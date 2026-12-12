@@ -15,6 +15,7 @@ pub(super) fn example() -> Decision {
         producer: "ordy 0.1.0".to_owned(),
         base: "c1".to_owned(),
         commit: "c2".to_owned(),
+        working: false,
         changed: vec!["shop/rates.py".to_owned(), "uv.lock".to_owned()],
         recording: Some("r7".to_owned()),
         decided: Decided::Narrowed(vec![Tested {
@@ -32,6 +33,7 @@ pub(super) fn everything() -> Decision {
         producer: "ordy 0.1.0".to_owned(),
         base: "c1".to_owned(),
         commit: "c3".to_owned(),
+        working: false,
         changed: vec!["uv.lock".to_owned()],
         recording: None,
         decided: Decided::Everything {

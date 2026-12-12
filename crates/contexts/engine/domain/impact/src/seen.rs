@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use graph::{Base, Certainty, FileId, Graph, Head, Set};
+use graph::{Base, Certainty, Direction, FileId, Graph, Head, Set};
 
 use crate::change::tests;
 use crate::recording::{Actor, Recording, Use, Used};
@@ -37,6 +37,12 @@ pub struct Touches {
     /// Each folder whose entries the change touches, with the paths added or
     /// removed that touch them.
     pub(crate) folders: BTreeMap<String, BTreeSet<String>>,
+    /// Each folder that one side lacks, so that the change adds it, where
+    /// the base lacks it, or removes it, where the head does.
+    pub(crate) lacked: BTreeMap<String, Touch>,
+    /// Each path that the change touches that is no text, spelled as the
+    /// tree escapes it, which no recording names and nothing explains.
+    pub(crate) escaped: BTreeSet<String>,
 }
 
 impl Touches {
@@ -44,7 +50,9 @@ impl Touches {
     /// folders whose entries it touches: of a path added or removed, its
     /// folder, and each folder above it up to the first that the other side
     /// holds, as `held` says whether the side that lacks the path holds a
-    /// folder; the top, `.`, both hold, and `held` is not asked of it.
+    /// folder; the top, `.`, both hold, and `held` is not asked of it. Each
+    /// such folder but that first one the change adds or removes as it does
+    /// the path.
     #[must_use]
     pub fn new(
         paths: impl IntoIterator<Item = (String, Touch)>,
@@ -52,6 +60,7 @@ impl Touches {
     ) -> Self {
         let paths: BTreeMap<String, Touch> = paths.into_iter().collect();
         let mut folders: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        let mut lacked: BTreeMap<String, Touch> = BTreeMap::new();
         for (path, touch) in &paths {
             if *touch == Touch::Edited {
                 continue;
@@ -66,18 +75,39 @@ impl Touches {
                 if folder == TOP || held(folder, *touch) {
                     break;
                 }
+                lacked.insert(folder.to_owned(), *touch);
                 at = folder;
             }
         }
-        Self { paths, folders }
+        Self {
+            paths,
+            folders,
+            lacked,
+            escaped: BTreeSet::new(),
+        }
+    }
+
+    /// Returns the paths that `self` holds, with each path of `escaped`, one
+    /// that the change touches and that is no text, spelled as the tree
+    /// escapes it.
+    #[must_use]
+    pub fn with_escaped(mut self, escaped: impl IntoIterator<Item = String>) -> Self {
+        self.escaped.extend(escaped);
+        self
     }
 
     /// Returns each path that the change touches, with how, in the order of
-    /// the paths.
+    /// the paths; a path that is no text apart.
     pub fn paths(&self) -> impl Iterator<Item = (&str, Touch)> {
         self.paths
             .iter()
             .map(|(path, touch)| (path.as_str(), *touch))
+    }
+
+    /// Returns each path that the change touches that is no text, spelled as
+    /// the tree escapes it, in the order of the spellings.
+    pub fn escaped(&self) -> impl Iterator<Item = &str> {
+        self.escaped.iter().map(String::as_str)
     }
 }
 
@@ -117,10 +147,11 @@ pub(crate) struct Seen {
     /// using it where the change touches the use: each an edge of the
     /// mechanism `recorded` into the file.
     pub(crate) into: BTreeMap<FileId<Base>, Vec<By>>,
-    /// Each touched path, or folder whose entries are touched, that the base
-    /// holds no file at, with who made a use of it that the change touches,
-    /// and whether it is a list, of a folder or of every path, in the order
-    /// of the paths.
+    /// Each touched path, a folder that the change adds or removes among
+    /// them, or folder whose entries are touched, that the base holds no
+    /// file at, with who made a use of it that the change touches, and
+    /// whether it is a list, of a folder or of every path, in the order of
+    /// the paths.
     pub(crate) beyond: Vec<(String, Vec<By>, bool)>,
     /// For each folder actor, its path and the files of the base that are
     /// the head's tests beneath it.
@@ -129,6 +160,9 @@ pub(crate) struct Seen {
     pub(crate) ran: BTreeSet<String>,
     /// The files of the base that the run as a whole loaded.
     pub(crate) run_loads: Vec<FileId<Base>>,
+    /// The path of each test of the head that the recording names as an
+    /// actor.
+    pub(crate) named: BTreeSet<String>,
     /// Each touched path that a touched use explains: one by an actor that
     /// owes a test, a list of the whole tree apart.
     pub(crate) explained: BTreeSet<String>,
@@ -143,13 +177,11 @@ impl Seen {
     /// against the base `base` of the head `head`: each actor read as a file
     /// of the base, a folder as the head's tests beneath it that the base
     /// holds, and the run apart; an actor that the base does not hold joins
-    /// nothing. `reached` says whether a test of the head reaches a file of
-    /// the base.
+    /// nothing.
     pub(crate) fn of(
         recording: &Recording,
         touches: &Touches,
         (base, head): (&Graph<'_, Base>, &Graph<'_, Head>),
-        reached: &dyn Fn(FileId<Base>) -> bool,
     ) -> Self {
         let suite: Vec<(&str, Option<FileId<Base>>)> = tests(head)
             .map(|(_, path)| (path, base.file(path)))
@@ -158,34 +190,29 @@ impl Seen {
         let actors = &recording.recorded().actors;
         let who: Vec<Option<Who>> = actors
             .iter()
-            .map(|actor| seen.read(actor, (base, &suite), reached))
+            .map(|actor| seen.read(actor, (base, &suite)))
             .collect();
-        let actor = |place: &u32| {
-            let at = usize::try_from(*place).ok()?;
-            Some((who.get(at).copied().flatten()?, actors.get(at)?))
-        };
-        let who = |place: &u32| actor(place).map(|(who, _)| who);
-        let mut loads: Vec<(By, FileId<Base>)> = Vec::new();
-        for used in recording.paths() {
-            let Some(to) = base.file(used.path) else {
-                continue;
-            };
-            for place in used.of(Use::Loaded) {
-                match actor(place) {
-                    Some((Who::By(by, _), Actor::Test(_) | Actor::Folder(_))) => {
-                        seen.into.entry(to).or_default().push(by);
-                        loads.push((by, to));
-                    }
-                    Some((Who::By(by, _), Actor::File(_) | Actor::Run)) => {
-                        seen.into.entry(to).or_default().push(by);
-                    }
-                    Some((Who::Run, _)) => seen.run_loads.push(to),
-                    None => {}
+        let loads = seen.loaded(recording, base, &who);
+        let reached = seen.reached(base, &suite, &loads);
+        let who: Vec<Option<Who>> = who
+            .into_iter()
+            .zip(actors)
+            .map(|(who, actor)| match (who, actor) {
+                (Some(Who::By(By::File(file), _)), Actor::File(_)) => {
+                    Some(Who::By(By::File(file), reached(file)))
                 }
-            }
-        }
-        seen.unmodelled = seen.unmodelled(&loads, base);
-        for (path, touch) in touches.paths() {
+                (who, _) => who,
+            })
+            .collect();
+        let who = |place: &u32| {
+            let at = usize::try_from(*place).ok()?;
+            who.get(at).copied().flatten()
+        };
+        let lacked = touches
+            .lacked
+            .iter()
+            .map(|(path, touch)| (path.as_str(), *touch));
+        for (path, touch) in touches.paths().chain(lacked) {
             let mut users: Vec<Who> = Vec::new();
             if let Some(used) = recording.used(path) {
                 for used_as in [Use::Opened, Use::Checked] {
@@ -223,27 +250,107 @@ impl Seen {
         seen
     }
 
+    /// Joins to the walk each load that `recording` shows of a file of
+    /// `base`, by an actor that `who` reads, as an edge into the file; the
+    /// run's apart, in [`Seen::run_loads`]. Counts those by a test or a
+    /// folder that no static edge explains, and returns every load joined,
+    /// with who made it.
+    fn loaded(
+        &mut self,
+        recording: &Recording,
+        base: &Graph<'_, Base>,
+        who: &[Option<Who>],
+    ) -> Vec<(By, FileId<Base>)> {
+        let mut loads: Vec<(By, FileId<Base>)> = Vec::new();
+        let mut counted: Vec<(By, FileId<Base>)> = Vec::new();
+        for used in recording.paths() {
+            let Some(to) = base.file(used.path) else {
+                continue;
+            };
+            for place in used.of(Use::Loaded) {
+                let at = usize::try_from(*place).ok();
+                let actor = at.and_then(|at| recording.recorded().actors.get(at));
+                match (at.and_then(|at| who.get(at).copied().flatten()), actor) {
+                    (Some(Who::By(by, _)), Some(Actor::Test(_) | Actor::Folder(_))) => {
+                        counted.push((by, to));
+                        loads.push((by, to));
+                    }
+                    (Some(Who::By(by, _)), _) => loads.push((by, to)),
+                    (Some(Who::Run), _) => self.run_loads.push(to),
+                    (None, _) => {}
+                }
+            }
+        }
+        for (by, to) in &loads {
+            self.into.entry(*to).or_default().push(*by);
+        }
+        self.unmodelled = self.unmodelled(&counted, base);
+        loads
+    }
+
+    /// Returns whether a test of `suite`, the head's tests with their files
+    /// on `base`, reaches a file of `base`: by every mechanism and hop word
+    /// of the graph, by a load of `loads`, or by a chain of both, a load by a
+    /// folder made by each test beneath it (2.9 of `docs/spec/impact.md`).
+    fn reached(
+        &self,
+        base: &Graph<'_, Base>,
+        suite: &Suite<'_>,
+        loads: &[(By, FileId<Base>)],
+    ) -> impl Fn(FileId<Base>) -> bool + use<> {
+        let mut reaches = vec![false; base.files().len()];
+        let mut from: BTreeSet<FileId<Base>> = suite.iter().filter_map(|(_, file)| *file).collect();
+        let none = Set::of_files([], []);
+        while !from.is_empty() {
+            let asked = Set::of_files(from.iter().copied(), []);
+            let found = base.reached(&asked, &followed(), &none, Direction::Reach);
+            for file in from
+                .iter()
+                .copied()
+                .chain(found.files.iter().map(|(file, _)| *file))
+            {
+                if let Some(slot) = reaches.get_mut(place(file)) {
+                    *slot = true;
+                }
+            }
+            let held = |file: &FileId<Base>| reaches.get(place(*file)).copied().unwrap_or(false);
+            from = loads
+                .iter()
+                .filter(|(by, to)| !held(to) && self.files_of(by).iter().any(held))
+                .map(|(_, to)| *to)
+                .collect();
+        }
+        move |file| reaches.get(place(file)).copied().unwrap_or(false)
+    }
+
+    /// Returns the files of the base that `by` stands for: a file, or the
+    /// tests beneath a folder that the base holds.
+    fn files_of<'b>(&'b self, by: &'b By) -> &'b [FileId<Base>] {
+        match by {
+            By::File(file) => std::slice::from_ref(file),
+            By::Folder(at) => self.folders.get(*at).map_or(&[][..], |(_, tests)| tests),
+        }
+    }
+
     /// Returns `actor` as the walk reads it, the head's tests being `suite`,
     /// each with its file on the base where the base holds it: none for a
     /// test that is no test of the head or that the base does not hold, or
     /// a file that the base does not hold; a folder is held in
-    /// [`Seen::folders`].
+    /// [`Seen::folders`], and a test in [`Seen::named`]. Whether a file owes
+    /// a test is asked once every load is known, and is not said here.
     fn read(
         &mut self,
         actor: &Actor,
         (base, suite): (&Graph<'_, Base>, &Suite<'_>),
-        reached: &dyn Fn(FileId<Base>) -> bool,
     ) -> Option<Who> {
         match actor {
             Actor::Run => Some(Who::Run),
             Actor::Test(path) => {
                 let (_, file) = suite.iter().find(|(test, _)| test == path)?;
+                self.named.insert(path.clone());
                 Some(Who::By(By::File((*file)?), true))
             }
-            Actor::File(path) => {
-                let file = base.file(path)?;
-                Some(Who::By(By::File(file), reached(file)))
-            }
+            Actor::File(path) => Some(Who::By(By::File(base.file(path)?), false)),
             Actor::Folder(folder) => {
                 let beneath: Vec<&(&str, Option<FileId<Base>>)> = suite
                     .iter()
@@ -280,10 +387,7 @@ impl Seen {
             .view(Certainty::Possible, &followed())
             .closure(&columns);
         let explained = |(by, to): &&(By, FileId<Base>)| {
-            let from = match by {
-                By::File(file) => std::slice::from_ref(file),
-                By::Folder(at) => self.folders.get(*at).map_or(&[][..], |(_, tests)| tests),
-            };
+            let from = self.files_of(by);
             loaded
                 .binary_search(to)
                 .is_ok_and(|column| from.iter().any(|file| closure.reaches(*file, column)))
@@ -335,4 +439,9 @@ impl Who {
             Self::Run => true,
         }
     }
+}
+
+/// Returns the place of `file` in a list of its graph's files.
+fn place(file: FileId<Base>) -> usize {
+    usize::try_from(file.index()).unwrap_or(usize::MAX)
 }

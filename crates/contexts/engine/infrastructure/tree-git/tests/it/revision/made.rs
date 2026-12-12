@@ -3,6 +3,7 @@
 
 use ordy_tree_git::Repository;
 use ports::{Revisions, TreeError};
+use ports_suite::tree::assert_dates;
 
 use crate::git::{commit, git_fed};
 use crate::room::of_one_file;
@@ -13,7 +14,8 @@ use crate::room::of_one_file;
 ///
 /// Expected behavior:
 /// - each time is the one that `git show --format=%ct` gives, the written commit's `1700000000` whatever its zone;
-/// - `nope` is refused as no revision.
+/// - `nope` is refused as no revision;
+/// - the adapter meets the suite's check of when a commit was made.
 #[test]
 fn the_adapter_gives_when_each_commit_was_made_as_git_records_it() {
     let folder = of_one_file("made");
@@ -49,4 +51,6 @@ fn the_adapter_gives_when_each_commit_was_made_as_git_records_it() {
         Repository::open(path).map(|opened| opened.made("nope")),
         Ok(nope)
     );
+    let opened = Repository::open(path).unwrap();
+    assert_dates(&opened, &[(dated.as_str(), 1_700_000_000)], "nope");
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The tests that a change owes, as the building engine answers them: the test asked about read, the head's tree and the history, the head's commit and the base, the graphs built, the paths that the change touches, and the recording read where it is fresh (`docs/spec/impact.md`).
+//! The tests that a change owes, as the building engine answers them: the test asked about read, the head's tree and the history, the head's commit and the base, the graphs built, the paths that the change touches, and the recording read, with why it explains nothing where it does not (`docs/spec/impact.md`).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -10,7 +10,7 @@ use ports::{Caches, Entry, Parser, Projects, Recordings, Revisions, Stamp, Tree,
 
 use super::asked::Asked;
 use super::building::{Building, through};
-use crate::impact::{self, Asking, Impacted, Unimpacted, Unrecorded};
+use crate::impact::{self, Asking, Given, Impacted, Unimpacted, Unrecorded};
 use crate::resolve::{self, Side, Unresolved, refused, unbuilt};
 
 /// How many seconds an hour holds.
@@ -72,8 +72,8 @@ where
             .map_err(unbuilt(Side::Head))?;
         let commits = &resolved.base.commits;
         let recording = self.recording_of(tree, history, asking.recording, commits);
-        // The folders of each side matter only to a list that a recording shows.
-        let here = recording.is_ok().then(|| folders(&entries));
+        // The folders of each side matter only to a use that a recording shows.
+        let here = recording.explains().then(|| folders(&entries));
         let (snapshots, touched) = commits
             .iter()
             .map(|commit| {
@@ -115,56 +115,32 @@ where
     }
 
     /// Returns the recording that the file at `file` holds, where it is
-    /// given, reads, is of the whole suite, and is fresh for each of
-    /// `bases` in the history `history`: its commit each base or an
+    /// given and reads, with why it explains nothing, where it does not:
+    /// it is of part of the suite, or not fresh for each of `bases` in the
+    /// history `history`, its commit a full commit id, each base or an
     /// ancestor of it, and each base made at most [`::impact::FRESH_FOR`]
-    /// after it, both as the history records them. Kept beside the facts of
-    /// `tree`'s place, by its file's stamp and the reader's number.
-    ///
-    /// # Errors
-    ///
-    /// Why no recording is read, the first that holds: none is given; it
-    /// does not read; it is of part of the suite; its commit is no base nor
-    /// an ancestor of one; a base was made too long after it.
+    /// after it, both as the history records them. Kept beside the facts
+    /// of `tree`'s place, by its file's stamp and the reader's number.
     fn recording_of(
         &self,
         tree: &impl Tree,
         history: &W::History,
         file: Option<&Path>,
         bases: &[String],
-    ) -> Result<Recording, Unrecorded> {
-        let file = file.ok_or(Unrecorded::NotGiven)?;
-        let recording = self.recording_read(tree, file)?;
-        let recorded = recording.recorded();
-        if recorded.ran == Ran::Part {
-            return Err(Unrecorded::Part);
+    ) -> Given {
+        let read = file
+            .ok_or(Unrecorded::NotGiven)
+            .and_then(|file| self.recording_read(tree, file));
+        match read {
+            Ok(recording) => Given {
+                unrecorded: fresh_for(&recording, history, bases).err(),
+                read: Some(recording),
+            },
+            Err(unrecorded) => Given {
+                read: None,
+                unrecorded: Some(unrecorded),
+            },
         }
-        let no_ancestor = |base: &String| Unrecorded::NoAncestor {
-            commit: recorded.revision.clone(),
-            base: base.clone(),
-        };
-        let made = |commit: &str| history.made(commit).ok();
-        for base in bases {
-            let commit = history
-                .commit(&recorded.revision)
-                .map_err(|_| no_ancestor(base))?;
-            let ancestor = commit == *base
-                || history
-                    .merge_bases(&commit, base)
-                    .is_ok_and(|merged| merged.contains(&commit));
-            let times = made(&commit).zip(made(base));
-            let (Some((then, now)), true) = (times, ancestor) else {
-                return Err(no_ancestor(base));
-            };
-            if !fresh(then, now) {
-                let hours = now.saturating_sub(then) / HOUR;
-                return Err(Unrecorded::Stale {
-                    base: base.clone(),
-                    hours,
-                });
-            }
-        }
-        Ok(recording)
     }
 
     /// Returns the recording that the file at `file` holds: the one that the
@@ -213,6 +189,54 @@ where
         }
         Ok(recording)
     }
+}
+
+/// Returns why `recording` explains nothing against `bases` in the history
+/// `history`, the first that holds: it is of part of the suite; its commit,
+/// read as a revision, is no base nor an ancestor of one, or is a name of
+/// one, such as a branch's or a short id, and not its full id, which the
+/// history gives it; a base was made too long after it.
+///
+/// # Errors
+///
+/// That reason, as [`Unrecorded`] says it.
+fn fresh_for<R: Revisions>(
+    recording: &Recording,
+    history: &R,
+    bases: &[String],
+) -> Result<(), Unrecorded> {
+    let recorded = recording.recorded();
+    if recorded.ran == Ran::Part {
+        return Err(Unrecorded::Part);
+    }
+    let named = &recorded.revision;
+    let no_ancestor = |base: &String| Unrecorded::NoAncestor {
+        commit: named.clone(),
+        base: base.clone(),
+    };
+    let made = |commit: &str| history.made(commit).ok();
+    for base in bases {
+        let commit = history.commit(named).map_err(|_| no_ancestor(base))?;
+        if commit != *named {
+            return Err(Unrecorded::NoCommit(named.clone()));
+        }
+        let ancestor = commit == *base
+            || history
+                .merge_bases(&commit, base)
+                .is_ok_and(|merged| merged.contains(&commit));
+        let times = made(&commit).zip(made(base));
+        let (Some((then, now)), true) = (times, ancestor) else {
+            return Err(no_ancestor(base));
+        };
+        if !fresh(then, now) {
+            let hours = now.saturating_sub(then) / HOUR;
+            return Err(Unrecorded::Stale {
+                base: base.clone(),
+                hours,
+            });
+        }
+    }
+    Ok(())
 }
 
 /// Returns each folder below the top that `entries` stand in.

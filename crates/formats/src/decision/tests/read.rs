@@ -262,7 +262,7 @@ fn a_line_that_is_not_json_or_not_an_object_is_refused_as_such() {
 fn a_field_missing_or_outside_its_values_is_refused_at_that_field() {
     let texts = "a list of texts that are not empty";
     let objects = "a list of objects";
-    let words = "`changed`, `reached`, `recorded` or `stage`";
+    let words = "`changed`, `reached`, `recorded`, `unrecorded` or `stage`";
     let grounds =
         "`input`, `unparsed`, `unread`, `recorded`, `stage`, `ceiling`, `unrecorded` or `asked`";
     let narrowed: [(&str, Option<Value>, DecisionError); 15] = [
@@ -352,7 +352,7 @@ fn a_value_outside_its_set_is_refused_before_what_does_not_hold_together() {
         read,
         Err(field(
             "tests.by",
-            "`changed`, `reached`, `recorded` or `stage`"
+            "`changed`, `reached`, `recorded`, `unrecorded` or `stage`"
         ))
     );
 }

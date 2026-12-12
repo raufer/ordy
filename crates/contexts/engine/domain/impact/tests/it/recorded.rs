@@ -1,109 +1,10 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The tests that a recording owes: each use as a change touches it, each actor, a load followed as an edge, and what a recorded use explains, on graphs written by hand (section 6 of `docs/spec/impact.md`).
 
-use graph::{Alignment, Builder, Certainty, Graph, Head, Kind, Loads, Snapshot};
-use ordy_impact::{
-    Actor, Chains, Change, Ran, Reason, Recorded, Recording, Selection, Start, Step, Touch,
-    Touches, select,
-};
+use graph::Certainty;
+use ordy_impact::{Actor, Reason, Start, Step, Touch};
 
-/// Returns a graph of `paths` and `edges`, each certain, at import by an
-/// import statement.
-fn frozen(paths: &[&str], edges: &[(&str, &str)]) -> Snapshot {
-    let edges: Vec<(&str, &str, Certainty)> = edges
-        .iter()
-        .map(|(from, to)| (*from, *to, Certainty::Certain))
-        .collect();
-    built(paths, &edges)
-}
-
-/// Returns a graph of `paths` and `edges`, each with how surely, at import
-/// by an import statement.
-#[expect(
-    clippy::unwrap_used,
-    reason = "what prepares a test fails as an assertion does, by a panic: only tests call it"
-)]
-fn built(paths: &[&str], edges: &[(&str, &str, Certainty)]) -> Snapshot {
-    let mut builder = Builder::default();
-    for path in paths {
-        builder.file(path, Kind::Source);
-    }
-    for (from, to, certainty) in edges {
-        let label = "import statement";
-        builder.edge(from, to, *certainty, Loads::AtImport, label, None);
-    }
-    Snapshot::open(builder.freeze().unwrap().into_bytes()).unwrap()
-}
-
-/// Returns a whole recording of `actors`, each path of `used` with the places of the actors that opened, loaded, listed and checked it.
-fn recording(actors: Vec<Actor>, used: &[(&str, [&[u32]; 4])]) -> Recording {
-    let recorded = Recorded {
-        name: "r1".to_owned(),
-        revision: "c1".to_owned(),
-        ran: Ran::Whole,
-        actors,
-    };
-    let used = used
-        .iter()
-        .map(|(path, by)| ((*path).to_owned(), by.map(<[u32]>::to_vec)));
-    Recording::new(recorded, used)
-}
-
-/// What a test asks of one change: the graph of both sides, the Python files that it touches, every path that it touches with how, and the folders that the side lacking a path holds.
-struct Asked<'a> {
-    /// The graph of the base and of the head.
-    graph: &'a Snapshot,
-    /// The Python files that the change touches.
-    touched: &'a [&'a str],
-    /// Every path that the change touches, with how.
-    touches: &'a [(&'a str, Touch)],
-    /// The folders that the side lacking a path holds.
-    held: &'a [&'a str],
-}
-
-/// Returns what the change that `asked` names owes with `recording`, each test with its chain, and the change itself for the chain of one.
-fn selected(asked: &Asked<'_>, recording: &Recording) -> Selection {
-    let head: Graph<'_, Head> = Graph::of(asked.graph);
-    let aligned = Alignment::of(Graph::of(asked.graph), head);
-    let change = changed(asked, &aligned, recording);
-    select(&head, &[change], Chains::Kept)
-}
-
-/// Returns the change that `asked` names, aligned as `aligned`, with what `recording` shows of it.
-fn changed<'a>(
-    asked: &'a Asked<'a>,
-    aligned: &'a Alignment<'_, '_>,
-    recording: &Recording,
-) -> Change<'a, 'a, 'a> {
-    let paths = asked
-        .touches
-        .iter()
-        .map(|(path, touch)| ((*path).to_owned(), *touch));
-    let touches = Touches::new(paths, |folder, _| asked.held.contains(&folder));
-    Change::new(aligned, asked.touched.iter().copied(), []).recorded(touches, Some(recording))
-}
-
-/// Returns each test that `selection` owes, by its path, with its reason.
-fn reasons(selection: &Selection) -> Vec<(&str, &Reason)> {
-    let tests = selection.tests.iter();
-    tests
-        .map(|test| (test.path.as_str(), &test.reason))
-        .collect()
-}
-
-/// Returns a reason by the recording, its chain of `hops` certain hops ending at `start`.
-const fn recorded(hops: usize, start: Start) -> Reason {
-    Reason::Recorded {
-        certainty: Certainty::Certain,
-        hops,
-        start,
-    }
-}
-
-/// Returns a touched path as a start.
-fn touched(path: &str) -> Start {
-    Start::Touched(path.to_owned())
-}
+use crate::asked::{Asked, built, frozen, reasons, recorded, recording, selected, touched};
 
 /// Opening and loading are touched by a path's contents and its existence, and checking by its existence, and by its contents only where nobody opened or loaded it.
 ///
@@ -238,7 +139,7 @@ fn a_list_is_touched_by_its_folder_s_entries_and_every_path_s_list_explains_noth
 
 /// The top folder, `.`, is read wherever a folder is: its list is touched by a path added or removed at the top, or beneath it where the base lacks the folders between, and it owes every test.
 ///
-/// Scenario: the tests `test_a.py` and `tests/test_b.py`, which nothing loads; a recording in which `test_a.py` listed `.` and the folder `.` opened `conf.yaml`; the changes add `new.txt`, remove `old.txt`, add `deep/x.yaml` where the base lacks `deep`, add `tests/new.txt` where the base holds `tests`, and edit `conf.yaml`.
+/// Scenario: the tests `test_a.py` and `tests/test_b.py`, which nothing loads; a recording that names both, in which `test_a.py` listed `.` and the folder `.` opened `conf.yaml`; the changes add `new.txt`, remove `old.txt`, add `deep/x.yaml` where the base lacks `deep`, add `tests/new.txt` where the base holds `tests`, and edit `conf.yaml`.
 ///
 /// Expected behavior:
 /// - each of the first three owes `test_a.py` by `.`, listed, and the path is explained;
@@ -250,6 +151,7 @@ fn the_top_folder_is_read_wherever_a_folder_is() {
     let actors = vec![
         Actor::Test("test_a.py".to_owned()),
         Actor::Folder(".".to_owned()),
+        Actor::Test("tests/test_b.py".to_owned()),
     ];
     let recording = recording(
         actors,
@@ -306,7 +208,7 @@ fn the_top_folder_is_read_wherever_a_folder_is() {
 
 /// A folder owes each test beneath it, a file each test that reaches it, and the run as a whole owes every test, which the selection says apart.
 ///
-/// Scenario: the tests `tests/api/test_one.py`, `tests/api/test_two.py`, `tests/test_other.py` and `test_far.py`, which loads `shop/files.py`; a recording in which the folder `tests/api` and the file `shop/files.py` opened `shop/prices.yaml`, the folder alone opened `tests/api/data.json`, the folder `docs`, beneath which no test stands, opened `docs/data.json`, and the run as a whole opened `shop/rates.yaml`; the change edits all four.
+/// Scenario: the tests `tests/api/test_one.py`, `tests/api/test_two.py`, `tests/test_other.py` and `test_far.py`, which loads `shop/files.py`; a recording that names each test, in which the folder `tests/api` and the file `shop/files.py` opened `shop/prices.yaml`, the folder alone opened `tests/api/data.json`, the folder `docs`, beneath which no test stands, opened `docs/data.json`, and the run as a whole opened `shop/rates.yaml`; the change edits all four.
 ///
 /// Expected behavior:
 /// - the two tests beneath `tests/api` are owed by one hop to `shop/prices.yaml`, and `tests/test_other.py` is not;
@@ -328,6 +230,11 @@ fn a_folder_owes_its_tests_a_file_those_that_reach_it_and_the_run_every_test() {
         Actor::Run,
         Actor::Folder("docs".to_owned()),
     ];
+    let named = paths
+        .iter()
+        .skip(1)
+        .map(|test| Actor::Test((*test).to_owned()));
+    let actors: Vec<Actor> = actors.into_iter().chain(named).collect();
     let recording = recording(
         actors,
         &[

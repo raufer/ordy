@@ -150,7 +150,7 @@ fn long() -> Impacted {
     impacted.causes = tests
         .iter()
         .filter_map(|test| match &test.why {
-            Owing::Changed => None,
+            Owing::Changed | Owing::Unrecorded => None,
             Owing::Reached { end, .. } | Owing::Recorded { end, .. } => Some(Cause {
                 start: end.path().to_owned(),
                 tests: 1,
@@ -351,4 +351,62 @@ fn out_writes_the_decision_and_the_tests_and_leaves_no_earlier_list_where_it_can
         .collect();
     left.sort();
     assert_eq!(left, ["decision.json"]);
+}
+
+/// Where `--out` cannot take an earlier list of tests away it empties it, it never leaves this answer's record beside no list, and a list that can be neither taken away nor emptied stays as it was.
+///
+/// Scenario: under cargo's folder for test files, a folder that cannot be written to holds an earlier `tests.txt` and `decision.json`; a second folder holds an earlier `tests.txt` and a folder named `.tests.txt.partial`, where the list is first written; a third, which cannot be written to, holds a folder named `tests.txt`. The page's change is asked with `--out` naming each.
+///
+/// Expected behavior:
+/// - each is refused `unwritable_output`, exit `1`;
+/// - the first folder's `tests.txt` is empty, and its `decision.json` is the earlier one;
+/// - the second folder holds no `tests.txt` and no `decision.json`;
+/// - the third folder's `tests.txt` is still a folder.
+#[cfg(unix)]
+#[test]
+fn out_empties_a_list_that_it_cannot_take_away_and_leaves_no_record_beside_no_list() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let room = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("impact-out-sealed");
+    let (sealed, blocked, held) = (room.join("sealed"), room.join("blocked"), room.join("held"));
+    let mode = |folder: &PathBuf, mode: u32| {
+        std::fs::set_permissions(folder, std::fs::Permissions::from_mode(mode)).unwrap();
+    };
+    for folder in [&sealed, &held] {
+        if folder.exists() {
+            mode(folder, 0o755);
+        }
+    }
+    let _ = std::fs::remove_dir_all(&room);
+    std::fs::create_dir_all(blocked.join(".tests.txt.partial")).unwrap();
+    std::fs::create_dir_all(held.join("tests.txt")).unwrap();
+    std::fs::create_dir_all(&sealed).unwrap();
+    for folder in [&sealed, &blocked] {
+        std::fs::write(folder.join("tests.txt"), "tests/test_old.py\n").unwrap();
+    }
+    std::fs::write(sealed.join("decision.json"), "{}\n").unwrap();
+    mode(&sealed, 0o555);
+    mode(&held, 0o555);
+    let page = of_the_page(None, Ok(example()));
+    let asked = |folder: &PathBuf| {
+        let line = ["impact", "--out", &folder.display().to_string()].map(str::to_owned);
+        answer(&page, &line, None, AT)
+    };
+
+    let refused = [&sealed, &blocked, &held].map(asked);
+
+    let left = (
+        std::fs::read_to_string(sealed.join("tests.txt")).unwrap(),
+        std::fs::read_to_string(sealed.join("decision.json")).unwrap(),
+        blocked.join("tests.txt").exists() || blocked.join("decision.json").exists(),
+        held.join("tests.txt").is_dir(),
+    );
+    mode(&sealed, 0o755);
+    mode(&held, 0o755);
+    for answered in &refused {
+        assert_eq!(answered.exit(), 1, "{}", answered.text());
+        let text = answered.text();
+        assert!(text.contains(r#""reason":"unwritable_output""#), "{text}");
+    }
+    assert_eq!(left, (String::new(), "{}\n".to_owned(), false, true));
 }

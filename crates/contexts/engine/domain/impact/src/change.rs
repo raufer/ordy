@@ -4,12 +4,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
 
-use graph::{Alignment, Base, Certainty, Direction, FileId, Graph, Head, Loads, Role, Set};
+use graph::{Alignment, Base, Certainty, FileId, Graph, Head, Loads, Role};
 
 use crate::owed::Step;
 use crate::recording::Recording;
 use crate::seen::{Seen, Touches};
-use crate::walk::followed;
 
 /// One change against one base: the base's graph aligned with the head's,
 /// and what the change does to the files of the two.
@@ -98,12 +97,7 @@ impl<'a, 'base, 'head> Change<'a, 'base, 'head> {
     pub fn recorded(mut self, touches: Touches, recording: Option<&Recording>) -> Self {
         if let Some(recording) = recording {
             let (base, head) = (self.aligned.base(), self.aligned.head());
-            let reached = reached(&base, &head);
-            let reached = |file: FileId<Base>| {
-                let place = usize::try_from(file.index()).unwrap_or(usize::MAX);
-                reached.get(place).copied().unwrap_or(false)
-            };
-            self.seen = Some(Seen::of(recording, &touches, (&base, &head), &reached));
+            self.seen = Some(Seen::of(recording, &touches, (&base, &head)));
         }
         self.touches = touches;
         self
@@ -285,24 +279,6 @@ fn read<'g, R: Role>(
         .map(|(path, line)| (path, Some(line)))
         .into_iter()
         .collect()
-}
-
-/// Returns, for each file of `base` by its index, whether a test module of
-/// `head` that `base` holds reaches it, by every mechanism and hop word.
-fn reached(base: &Graph<'_, Base>, head: &Graph<'_, Head>) -> Vec<bool> {
-    let suite = tests(head).filter_map(|(_, path)| base.file(path));
-    let from = Set::of_files(suite, []);
-    let none = Set::of_files([], []);
-    let mut reaches = vec![false; base.files().len()];
-    for (file, _) in base
-        .reached(&from, &followed(), &none, Direction::Reach)
-        .files
-    {
-        if let Some(slot) = reaches.get_mut(usize::try_from(file.index()).unwrap_or(usize::MAX)) {
-            *slot = true;
-        }
-    }
-    reaches
 }
 
 /// Returns the suite of `head`: the path of each of its test modules, in

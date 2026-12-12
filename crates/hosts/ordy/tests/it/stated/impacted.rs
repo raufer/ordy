@@ -73,7 +73,7 @@ fn decided(folder: &Path) -> Result<(String, Vec<String>), String> {
 /// - the tests that `ordy impact` names, with the conftest, are the files that the first layer selects on the head;
 /// - the test added is `changed` and the two others `reached`, `tests/test_rates.py` by a string and so as possible; and the chain of the first, asked by `--test`, is the one hop to the conftest by pytest's loading, with no line;
 /// - the decision is `everything`, by `input`, `unread`, `ceiling` and `unrecorded`, and no changed file is named as one that no test reaches;
-/// - with the recording, `tests/test_cart.py` is owed too, by `recorded`, three hops, the last the use; the decision is `everything` by `input` and `ceiling` alone; `decided/tests.txt` holds the five tests of the suite, and `decided/decision.json` the four owed at least, the last hop of the recorded one by the mechanism `recorded`.
+/// - with the recording, `tests/test_cart.py` is owed too, by `recorded`, three hops, the last the use, and the one load that no edge explains is counted; the decision is `everything` by `input` and `ceiling` alone; `decided/tests.txt` holds the five tests of the suite, and `decided/decision.json` the four owed at least, the last hop of the recorded one by the mechanism `recorded`.
 #[test]
 fn the_tests_of_the_case_of_a_selection_are_its_first_layer_s() {
     let (first, second) = (block(CASE, "toml layer-1"), block(CASE, "toml layer-2"));
@@ -136,14 +136,16 @@ fn the_tests_of_the_case_of_a_selection_are_its_first_layer_s() {
     let recorded = printed(&["impact", "--recording", "run.jsonl", "--out", "decided"]);
     assert!(tests(recorded).contains(&"tests/test_cart.py recorded".to_owned()));
     let fields = [
-        "recording",
+        "recording.name",
+        "recording.unmodelled",
         "grounds.0.by",
         "grounds.1.by",
         "grounds.2",
         "tests.tests.2.hops",
     ];
     let said = held(recorded, &fields).unwrap();
-    assert_eq!(said, ["\"r1\"", "\"input\"", "\"ceiling\"", "nothing", "3"]);
+    let words = ["\"r1\"", "1", "\"input\"", "\"ceiling\"", "nothing", "3"];
+    assert_eq!(said, words);
     let suite = "tests/api/test_api.py\ntests/api/test_orders.py\ntests/test_cart.py\ntests/test_ledger.py\ntests/test_rates.py\n";
     let owed = vec!["tests/test_cart.py".to_owned()];
     assert_eq!(decided(&folder), Ok((suite.to_owned(), owed)));

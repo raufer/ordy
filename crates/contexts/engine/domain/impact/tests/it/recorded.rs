@@ -9,18 +9,28 @@ use ordy_impact::{
 
 /// Returns a graph of `paths` and `edges`, each certain, at import by an
 /// import statement.
+fn frozen(paths: &[&str], edges: &[(&str, &str)]) -> Snapshot {
+    let edges: Vec<(&str, &str, Certainty)> = edges
+        .iter()
+        .map(|(from, to)| (*from, *to, Certainty::Certain))
+        .collect();
+    built(paths, &edges)
+}
+
+/// Returns a graph of `paths` and `edges`, each with how surely, at import
+/// by an import statement.
 #[expect(
     clippy::unwrap_used,
     reason = "what prepares a test fails as an assertion does, by a panic: only tests call it"
 )]
-fn frozen(paths: &[&str], edges: &[(&str, &str)]) -> Snapshot {
+fn built(paths: &[&str], edges: &[(&str, &str, Certainty)]) -> Snapshot {
     let mut builder = Builder::default();
     for path in paths {
         builder.file(path, Kind::Source);
     }
-    for (from, to) in edges {
+    for (from, to, certainty) in edges {
         let label = "import statement";
-        builder.edge(from, to, Certainty::Certain, Loads::AtImport, label, None);
+        builder.edge(from, to, *certainty, Loads::AtImport, label, None);
     }
     Snapshot::open(builder.freeze().unwrap().into_bytes()).unwrap()
 }
@@ -342,4 +352,76 @@ fn a_recorded_load_is_walked_as_an_edge_after_the_graph_s() {
     };
     assert_eq!(first, Some(hop));
     assert_eq!(selection.ran, ["app/core.py"]);
+}
+
+/// A load of a file of the graph by a test or a folder that no static edge explains is counted, and the count widens nothing.
+///
+/// Scenario: `test_b.py` and `tests/api/test_one.py` import `app/core.py`, which imports `app/extra.py`, and `test_c.py` may import `app/util.py`; a recording in which `test_c.py` loaded `app/util.py`, `test_a.py` and `test_b.py` loaded `app/plugin.py`, which no edge joins to either, as did the run as a whole; `test_b.py`, the folder `tests/api` and the file `app/plugin.py` loaded `app/extra.py`; the folder `docs`, beneath which no test stands, loaded `app/core.py`; `test_a.py` loaded itself and `data.json`, which the graph does not hold; the change edits `app/extra.py`.
+///
+/// Expected behavior:
+/// - three loads are unmodelled: the two of `app/plugin.py` by a test, and that of `docs`; a load that a chain of edges explains, a possible one among them, a load by a file or by the run, and a path that the graph does not hold are not counted;
+/// - the tests owed are those that the walk gives, the recorded loads among its edges: `test_b.py` and `tests/api/test_one.py` by the graph's chains, and `test_a.py` by its load of `app/plugin.py` and that file's of `app/extra.py`; the count owes none.
+#[test]
+fn a_load_that_no_static_edge_explains_is_counted_and_widens_nothing() {
+    let paths = [
+        "app/core.py",
+        "app/extra.py",
+        "app/plugin.py",
+        "app/util.py",
+        "test_a.py",
+        "test_b.py",
+        "test_c.py",
+        "tests/api/test_one.py",
+    ];
+    let certain = Certainty::Certain;
+    let edges = [
+        ("app/core.py", "app/extra.py", certain),
+        ("test_b.py", "app/core.py", certain),
+        ("test_c.py", "app/util.py", Certainty::Possible),
+        ("tests/api/test_one.py", "app/core.py", certain),
+    ];
+    let graph = built(&paths, &edges);
+    let actors = vec![
+        Actor::Test("test_a.py".to_owned()),
+        Actor::Test("test_b.py".to_owned()),
+        Actor::Folder("tests/api".to_owned()),
+        Actor::File("app/plugin.py".to_owned()),
+        Actor::Run,
+        Actor::Folder("docs".to_owned()),
+        Actor::Test("test_c.py".to_owned()),
+    ];
+    let recording = recording(
+        actors,
+        &[
+            ("app/core.py", [&[], &[5], &[], &[]]),
+            ("app/extra.py", [&[], &[1, 2, 3], &[], &[]]),
+            ("app/plugin.py", [&[], &[0, 1, 4], &[], &[]]),
+            ("app/util.py", [&[], &[6], &[], &[]]),
+            ("data.json", [&[], &[0], &[], &[]]),
+            ("test_a.py", [&[], &[0], &[], &[]]),
+        ],
+    );
+    let asked = Asked {
+        graph: &graph,
+        touched: &["app/extra.py"],
+        touches: &[("app/extra.py", Touch::Edited)],
+        held: &[],
+    };
+
+    let selection = selected(&asked, &recording);
+
+    let reached = Reason::Reached {
+        certainty: Certainty::Certain,
+        hops: 2,
+        start: touched("app/extra.py"),
+    };
+    assert_eq!(selection.unmodelled, 3);
+    assert_eq!(
+        reasons(&selection),
+        [
+            ("test_a.py", &recorded(2, touched("app/extra.py"))),
+            ("test_b.py", &reached),
+            ("tests/api/test_one.py", &reached),
+        ]
+    );
 }

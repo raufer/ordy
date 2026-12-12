@@ -32,9 +32,8 @@ pub struct Impact {
     pub working: bool,
     /// The base.
     pub base: Base,
-    /// The recording read, by the name that its maker gives it, where one
-    /// was read fresh.
-    pub recording: Option<String>,
+    /// The recording read, where one was read fresh.
+    pub recording: Option<RecordingRead>,
     /// Each ground on which the decision is everything: none where it is
     /// narrowed.
     pub grounds: Vec<Ground>,
@@ -46,6 +45,20 @@ pub struct Impact {
     pub causes: Shown<Pull>,
     /// The files that the change touches, tests apart, and no test reaches, in the order of their paths.
     pub untested: Shown<String>,
+}
+
+/// A recording read fresh: its name, its commit, and how many of its loads
+/// no static edge explains.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecordingRead {
+    /// The name that its maker gives it.
+    pub name: String,
+    /// The commit at which the suite ran.
+    pub commit: String,
+    /// How many loads that it shows, of a file of the graph by a test or a
+    /// folder, no static edge from that actor explains: a gap in the model,
+    /// counted, which widens nothing.
+    pub unmodelled: u64,
 }
 
 /// A ground on which a decision is everything.
@@ -306,7 +319,12 @@ impl Impact {
             "untested": shown_value(&self.untested, "files", |file| json!(file)),
         });
         if let (Some(recording), Some(fields)) = (&self.recording, value.as_object_mut()) {
-            fields.insert("recording".to_owned(), json!(recording));
+            let read = json!({
+                "name": recording.name,
+                "commit": recording.commit,
+                "unmodelled": recording.unmodelled,
+            });
+            fields.insert("recording".to_owned(), read);
         }
         value
     }

@@ -171,7 +171,7 @@ A decision's record:
 |---|---|---|---|
 | `format_version` | whole number | always | The version of this format: `0`. 9.1. |
 | `producer` | text | always | What wrote the record, as a run's record's `producer`. |
-| `base` | text | always | The revision that the change is measured from: its graph is the base. |
+| `base` | text | always | The revision that the change is measured from: its graph is the base. Where the change has several merge bases, `impact` names the first, and the others stand in its result's `base.commits` (3.1 of [`impact.md`](impact.md)). |
 | `commit` | text | always | The revision that the change ends at: its graph is the head. |
 | `changed` | list of text | always | Each path that differs between the base and the commit, deleted files among them. The list may be empty. |
 | `recording` | text | when the run was given one | The recording of what tests read that the run was given, by the name that its maker gives it. |
@@ -180,7 +180,7 @@ A decision's record:
 | `grounds` | list | when the decision is `everything` | A **ground** for each thing that kept the decision from being narrowed. |
 | `at_least` | list | when the decision is `everything`, and its producer knows them | A test's record for each test file that the change owes at the least, to run first: the decision still holds every test. A reader ignores it on a decision `narrowed`. |
 
-A test's record holds `path`, the test file's path (1.1 of [`graph.md`](graph.md)), `by` and `says`, and may hold `chain`, the hops that say why the test is owed, each as a hop of a chain of [`impact.md`](impact.md) holds it: `file`, `imports`, `edge` and `mechanism`, and `line` and `when` where it has them. A ground holds `by` and `says`, and may hold `paths`, the paths that it is about, each a path as `changed` writes one. `by` is one of the words below, and `says` is the producer's own sentence. A text is never empty.
+A test's record holds `path`, the test file's path (1.1 of [`graph.md`](graph.md)), `by` and `says`, and may hold `chain`, the hops that say why the test is owed, each as a hop of a chain of [`impact.md`](impact.md) holds it (4.2 there): `file`, `imports`, `edge` and `mechanism`; a use that a recording shows, whose mechanism is `recorded`, holds neither `line` nor `when`, and every other hop holds `when`, and `line` where its edge keeps one (2.33 of [`graph.md`](graph.md)). A reader refuses a hop that is not `recorded` and holds no `when`. A ground holds `by` and `says`, and may hold `paths`, the paths that it is about, each a path as `changed` writes one. `by` is one of the words below, and `says` is the producer's own sentence. A text is never empty.
 
 | `by` of a test's record | The change owes the test file because |
 |---|---|
@@ -280,7 +280,7 @@ Decisions are held against decisions recorded elsewhere, an oracle's, as records
 | 8.23 | `tools/replay/src/records/tests.rs`, for each of the two parts, and for `owed` and `paid`, which are read |
 | the example and the tables of section 9 | `crates/formats/src/decision/tests/schema.rs`, which reads the example from this page, with the reader and against the committed schema, and holds the schema to each table's fields and words; `crates/formats/src/decision/tests/read.rs`, for a decision with every field, one of everything, an empty `changed` and `tests`, and each word of each `by` |
 | 9.1 | `crates/formats/src/decision/tests/schema.rs`, for the number in the file's name, the format that the schema states, a field added, and the version `0.0`, which meets the schema and which the reader refuses; `crates/formats/src/decision/tests/read.rs`, for the plain spelling, a field that the reader does not know, a value outside its set, and the depth |
-| 9, for `at_least`, `chain` and `paths` | `crates/formats/src/decision/tests/written.rs`, for a record that holds each, read back and held to the schema, and one that leaves `at_least` out; `crates/formats/src/decision/tests/schema.rs`, for the table |
+| 9, for `at_least`, `chain` and `paths` | `crates/formats/src/decision/tests/written.rs`, for a record that holds each, read back and held to the schema, one that leaves `at_least` out, and a hop that is not `recorded` and holds no `when`, refused by the reader and the schema; `crates/formats/src/decision/tests/schema.rs`, for the table |
 | 9.2 | `crates/formats/src/decision/tests/held.rs`, for a test that is a `conftest.py`; which test files hold tests that a run collects, no test: it is not promised |
 | 9.3 | no test: a definition, which a comparison holds by 10.4 and 10.5 |
 | 9.4 | `crates/formats/src/decision/tests/held.rs`, a record planted for each statement, and the order in which they are refused; `tools/replay/src/decisions/tests/read.rs`, for each refused at its line of a file of records |

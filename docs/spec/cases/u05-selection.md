@@ -100,7 +100,7 @@ branch = "main"
 "tests/test_ledger.py" = "from shop import ledger\n"
 "tests/test_rates.py" = "import importlib\n\nrates = importlib.import_module('shop.' + 'rates')\n"
 "uv.lock" = "version = 0\n"
-"run.jsonl" = "{\"format_version\":0,\"producer\":\"example-recorder 1.0.0\",\"name\":\"r1\",\"commit\":\"origin/main\",\"whole\":true,\"actors\":[{\"file\":\"shop/prices.py\"}]}\n{\"path\":\"shop/prices.yaml\",\"opened\":[0]}\n"
+"run.jsonl" = "{\"format_version\":0,\"producer\":\"example-recorder 1.0.0\",\"name\":\"r1\",\"commit\":\"origin/main\",\"whole\":true,\"actors\":[{\"file\":\"shop/prices.py\"},{\"test\":\"tests/test_rates.py\"}]}\n{\"path\":\"shop/ledger.py\",\"loaded\":[1]}\n{\"path\":\"shop/prices.yaml\",\"opened\":[0]}\n"
 
 [[commands]]
 line = "ordy impact"
@@ -118,7 +118,7 @@ answer = "The same, its one test with its chain: one certain hop, at import and 
 line = "ordy impact --recording run.jsonl --out decided"
 words = ["impact", "--recording", "run.jsonl", "--out", "decided"]
 exit = 0
-answer = "One line, a result: the recording `r1` of the base's commit is read, and explains `shop/prices.yaml`, which `shop/prices.py` opened for whoever loaded it; so `tests/test_cart.py` is owed too, by the recording, its chain two edges to `shop/prices.py` and the use; every test is still to run, by `uv.lock` and by four tests of five; `decided/decision.json` holds the decision, those four tests with their chains, and `decided/tests.txt` the five tests of the suite."
+answer = "One line, a result: the recording `r1` of the base's commit is read, and explains `shop/prices.yaml`, which `shop/prices.py` opened for whoever loaded it; so `tests/test_cart.py` is owed too, by the recording, its chain two edges to `shop/prices.py` and the use; the recording's one load that no edge explains, `tests/test_rates.py` loading `shop/ledger.py`, is counted as `unmodelled` and owes nothing; every test is still to run, by `uv.lock` and by four tests of five; `decided/decision.json` holds the decision, those four tests with their chains, and `decided/tests.txt` the five tests of the suite."
 
 [[commands]]
 line = "ordy query 'dependents(changed:origin/main) intersect kind:test'"

@@ -3,7 +3,10 @@
 
 use serde_json::{Value, json};
 
-use super::{Ground, GroundBy, IMPACT_SCHEMA, Impact, Link, Pull, Reachable, ReachableBy, Suite};
+use super::{
+    Ground, GroundBy, IMPACT_SCHEMA, Impact, Link, Pull, Reachable, ReachableBy, RecordingRead,
+    Suite,
+};
 use crate::{Base, BaseFrom, Edge, Hop, HopWord, SHOWN, Shown};
 
 /// Returns whether `value` meets the committed schema of the result.
@@ -168,12 +171,12 @@ fn a_list_names_its_first_twenty_and_the_suite_counts_every_test() {
     assert!(valid(&value), "{value}");
 }
 
-/// The committed schema refuses a result with no ground, with a decision or a word that this version never gives, and with a list that does not say whether it is cut.
+/// The committed schema refuses a result with no ground, with a decision or a word that this version never gives, with a list that does not say whether it is cut, and with a recording named alone.
 ///
-/// Scenario: a valid result, and four made of it: one whose grounds are none, one whose decision is `narrowed`, one whose test is owed by `stage`, and one whose list of tests holds no `truncated`.
+/// Scenario: a valid result, and five made of it: one whose grounds are none, one whose decision is `narrowed`, one whose test is owed by `stage`, one whose list of tests holds no `truncated`, and one whose `recording` is the text `r7`.
 ///
 /// Expected behavior:
-/// - the first meets the schema, and none of the four does.
+/// - the first meets the schema, and none of the five does.
 #[test]
 fn the_schema_refuses_a_result_that_this_version_never_gives() {
     let whole = result(vec![unrecorded()], vec![reached("tests/test_b.py", None)]).value();
@@ -191,9 +194,10 @@ fn the_schema_refuses_a_result_that_this_version_never_gives() {
             tests.remove("truncated");
         }
     });
+    let named = planted(&|value| value["recording"] = json!("r7"));
 
     assert!(valid(&whole), "{whole}");
-    for value in [groundless, narrowed, staged, uncut] {
+    for value in [groundless, narrowed, staged, uncut, named] {
         assert!(!valid(&value), "{value}");
     }
 }
@@ -285,12 +289,12 @@ fn a_ground_is_owed_where_the_decision_is_everything_and_a_cause_need_be_no_file
     assert!(valid(&fileless), "{fileless}");
 }
 
-/// A narrowed result holds no ground and names its recording, and a test that a recording owes shows its use as a hop with no line and no hop word; a result that is everything holds each ground's word, those about paths with their paths.
+/// A narrowed result holds no ground and names its recording, its commit and its unmodelled loads, and a test that a recording owes shows its use as a hop with no line and no hop word; a result that is everything holds each ground's word, those about paths with their paths.
 ///
-/// Scenario: a result with no ground, its recording `r7`, and one test by `recorded` whose chain is an edge of the graph and then a use that the recording shows; and one with a ground of each of the six words, the four about paths each with one path, and a test owed at least.
+/// Scenario: a result with no ground, its recording `r7` of `c7` with three unmodelled loads, and one test by `recorded` whose chain is an edge of the graph and then a use that the recording shows; and one with a ground of each of the six words, the four about paths each with one path, and a test owed at least.
 ///
 /// Expected behavior:
-/// - the first says `narrowed`, holds `recording` and an empty `grounds`, and its last hop is `recorded`, certain, with no `line` and no `when`; it meets the schema;
+/// - the first says `narrowed`, holds `recording` as an object of the three and an empty `grounds`, and its last hop is `recorded`, certain, with no `line` and no `when`; it meets the schema;
 /// - the second says `everything`, its grounds in their order, each about paths with its path; it meets the schema, and does not once its decision is `narrowed`.
 #[test]
 fn a_narrowed_result_names_its_recording_and_a_recorded_hop_holds_no_line_or_hop_word() {
@@ -316,8 +320,14 @@ fn a_narrowed_result_names_its_recording_and_a_recorded_hop_holds_no_line_or_hop
         },
         says: "It opens it.".to_owned(),
     };
+    let (name, commit) = ("r7".to_owned(), "c7".to_owned());
+    let recording = Some(RecordingRead {
+        name,
+        commit,
+        unmodelled: 3,
+    });
     let narrowed = Impact {
-        recording: Some("r7".to_owned()),
+        recording,
         ..result(Vec::new(), vec![test])
     };
     let one = || Shown::of(vec!["a.txt".to_owned()]);
@@ -338,9 +348,10 @@ fn a_narrowed_result_names_its_recording_and_a_recorded_hop_holds_no_line_or_hop
 
     let value = narrowed.value();
     let hop = &value["tests"]["tests"][0]["chain"][1];
+    let read = json!({"name": "r7", "commit": "c7", "unmodelled": 3});
     assert_eq!(
         (&value["decision"], &value["recording"], &value["grounds"]),
-        (&json!("narrowed"), &json!("r7"), &json!([]))
+        (&json!("narrowed"), &read, &json!([]))
     );
     assert_eq!(
         hop,
@@ -348,12 +359,8 @@ fn a_narrowed_result_names_its_recording_and_a_recorded_hop_holds_no_line_or_hop
     );
     assert_eq!(value["tests"]["tests"][0]["by"], "recorded");
     assert!(valid(&value));
-    let said: Vec<&Value> = everything["grounds"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|ground| &ground["by"])
-        .collect();
+    let grounds = everything["grounds"].as_array().unwrap();
+    let said: Vec<&Value> = grounds.iter().map(|ground| &ground["by"]).collect();
     assert_eq!(
         said,
         [

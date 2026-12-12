@@ -8,6 +8,7 @@
 
 use serde_json::{Value, json};
 
+use crate::impact::RECORDED;
 use crate::record::hop_schema;
 use crate::{DECISION_VERSION, TestedBy, UnnarrowedBy};
 
@@ -23,8 +24,8 @@ fn text() -> Value {
 }
 
 /// Returns the schema of a hop of a test's chain: a hop of a record, save
-/// that its `when` stands only where its edge has a hop word, which a use
-/// that a recording shows has not.
+/// that a use that a recording shows, whose mechanism is `recorded`, holds
+/// neither `line` nor `when`, and every other hop holds `when`.
 fn hop() -> Value {
     let mut hop = hop_schema();
     if let Some(fields) = hop.as_object_mut() {
@@ -32,6 +33,11 @@ fn hop() -> Value {
             "required".to_owned(),
             json!(["file", "imports", "edge", "mechanism"]),
         );
+        fields.insert(
+            "if".to_owned(),
+            json!({ "properties": { "mechanism": { "const": RECORDED } } }),
+        );
+        fields.insert("else".to_owned(), json!({ "required": ["when"] }));
     }
     hop
 }

@@ -10,7 +10,9 @@ use crate::build::Said;
 use crate::question::{hop, sure};
 use crate::resolve::Resolved;
 
-use super::answer::{Cause, End, Ground, Impacted, Link, Owed, Owing, Unimpacted, Unrecorded};
+use super::answer::{
+    Cause, End, Ground, Impacted, Link, Owed, Owing, RecordingRead, Unimpacted, Unrecorded,
+};
 use super::asked;
 
 /// One base of a change: its graph aligned with the head's, the Python files
@@ -209,6 +211,7 @@ pub(crate) fn impacted(
         tests,
         causes,
         untested,
+        unmodelled,
         ..
     } = selection;
     let standing = causes
@@ -222,7 +225,11 @@ pub(crate) fn impacted(
         working,
         base: resolved.base,
         changed: every.into_iter().collect(),
-        recording: read.map(|recording| recording.recorded().name.clone()),
+        recording: read.map(|recording| RecordingRead {
+            name: recording.recorded().name.clone(),
+            commit: recording.recorded().revision.clone(),
+            unmodelled,
+        }),
         grounds,
         suite: impact::suite(head),
         tests,

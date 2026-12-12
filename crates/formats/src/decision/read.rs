@@ -152,7 +152,8 @@ fn texts(
 }
 
 /// Returns the hop of a chain that `fields` hold: one that a recording
-/// shows where its mechanism is `recorded` and it holds no hop word.
+/// shows where its mechanism is `recorded` and it holds no hop word; any
+/// other hop is an edge, and is refused where it holds no `when`.
 fn link(fields: &Map<String, Value>) -> Result<Link, DecisionError> {
     let file = text(fields, "file", "tests.chain.file")?;
     let imports = text(fields, "imports", "tests.chain.imports")?;

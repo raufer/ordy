@@ -171,7 +171,19 @@
         "imports",
         "edge",
         "mechanism"
-      ]
+      ],
+      "if": {
+        "properties": {
+          "mechanism": {
+            "const": "recorded"
+          }
+        }
+      },
+      "else": {
+        "required": [
+          "when"
+        ]
+      }
     }
   }
 }

@@ -3,10 +3,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use graph::{Base, FileId, Graph, Head};
+use graph::{Base, Certainty, FileId, Graph, Head, Set};
 
 use crate::change::tests;
 use crate::recording::{Actor, Recording, Use, Used};
+use crate::walk::followed;
 
 /// The path under which a recording holds the uses of an actor that listed
 /// every path at once.
@@ -128,6 +129,10 @@ pub(crate) struct Seen {
     /// Each touched path that a touched use explains: one by an actor that
     /// owes a test, a list of the whole tree apart.
     pub(crate) explained: BTreeSet<String>,
+    /// How many loads of a file of the base by a test or a folder that
+    /// joins the walk no static edge explains, as [`Seen::unmodelled`]
+    /// counts them.
+    pub(crate) unmodelled: usize,
 }
 
 impl Seen {
@@ -147,29 +152,36 @@ impl Seen {
             .map(|(_, path)| (path, base.file(path)))
             .collect();
         let mut seen = Self::default();
-        let who: Vec<Option<Who>> = recording
-            .recorded()
-            .actors
+        let actors = &recording.recorded().actors;
+        let who: Vec<Option<Who>> = actors
             .iter()
             .map(|actor| seen.read(actor, (base, &suite), reached))
             .collect();
-        let who = |place: &u32| {
-            usize::try_from(*place)
-                .ok()
-                .and_then(|at| who.get(at).copied().flatten())
+        let actor = |place: &u32| {
+            let at = usize::try_from(*place).ok()?;
+            Some((who.get(at).copied().flatten()?, actors.get(at)?))
         };
+        let who = |place: &u32| actor(place).map(|(who, _)| who);
+        let mut loads: Vec<(By, FileId<Base>)> = Vec::new();
         for used in recording.paths() {
             let Some(to) = base.file(used.path) else {
                 continue;
             };
             for place in used.of(Use::Loaded) {
-                match who(place) {
-                    Some(Who::By(by, _)) => seen.into.entry(to).or_default().push(by),
-                    Some(Who::Run) => seen.run_loads.push(to),
+                match actor(place) {
+                    Some((Who::By(by, _), Actor::Test(_) | Actor::Folder(_))) => {
+                        seen.into.entry(to).or_default().push(by);
+                        loads.push((by, to));
+                    }
+                    Some((Who::By(by, _), Actor::File(_) | Actor::Run)) => {
+                        seen.into.entry(to).or_default().push(by);
+                    }
+                    Some((Who::Run, _)) => seen.run_loads.push(to),
                     None => {}
                 }
             }
         }
+        seen.unmodelled = seen.unmodelled(&loads, base);
         for (path, touch) in touches.paths() {
             let mut users: Vec<Who> = Vec::new();
             if let Some(used) = recording.used(path) {
@@ -245,6 +257,35 @@ impl Seen {
                 ))
             }
         }
+    }
+
+    /// Returns how many of `loads`, each a file of `base` that a test or a
+    /// folder loaded as the recording shows, no static edge explains: no
+    /// chain of edges of `base`, certain or possible, by the mechanisms and
+    /// hop words that the walk follows, goes from the test, or from a test
+    /// beneath the folder, to the file. A folder with no test beneath it
+    /// explains none of its loads. The count widens nothing (section 4 of
+    /// `docs/spec/impact.md`).
+    fn unmodelled(&self, loads: &[(By, FileId<Base>)], base: &Graph<'_, Base>) -> usize {
+        let loaded: BTreeSet<FileId<Base>> = loads.iter().map(|(_, to)| *to).collect();
+        let loaded: Vec<FileId<Base>> = loaded.into_iter().collect();
+        let columns: Vec<Set<Base>> = loaded
+            .iter()
+            .map(|file| Set::of_files([*file], []))
+            .collect();
+        let closure = base
+            .view(Certainty::Possible, &followed())
+            .closure(&columns);
+        let explained = |(by, to): &&(By, FileId<Base>)| {
+            let from = match by {
+                By::File(file) => std::slice::from_ref(file),
+                By::Folder(at) => self.folders.get(*at).map_or(&[][..], |(_, tests)| tests),
+            };
+            loaded
+                .binary_search(to)
+                .is_ok_and(|column| from.iter().any(|file| closure.reaches(*file, column)))
+        };
+        loads.iter().filter(|load| !explained(load)).count()
     }
 
     /// Joins to the walk a use of `path` that the change touches by each of

@@ -265,7 +265,14 @@ fn spelled(impacted: &Impacted, version: &str) -> formats::Impact {
         commit: impacted.commit.clone(),
         working: impacted.working,
         base: base(&impacted.base),
-        recording: impacted.recording.clone(),
+        recording: impacted
+            .recording
+            .as_ref()
+            .map(|read| formats::RecordingRead {
+                name: read.name.clone(),
+                commit: read.commit.clone(),
+                unmodelled: counted(read.unmodelled),
+            }),
         grounds: impacted.grounds.iter().map(ground).collect(),
         suite: Suite {
             total: counted(impacted.suite.len()),
@@ -336,7 +343,7 @@ fn decision(impacted: &Impacted, version: &str) -> Decision {
         base: impacted.base.commits.first().cloned().unwrap_or_default(),
         commit: impacted.commit.clone(),
         changed: impacted.changed.clone(),
-        recording: impacted.recording.clone(),
+        recording: impacted.recording.as_ref().map(|read| read.name.clone()),
         decided,
     }
 }

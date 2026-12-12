@@ -109,7 +109,12 @@ pub fn impact_schema() -> Value {
             "commit": text(),
             "working": { "type": "boolean" },
             "base": base_schema(),
-            "recording": text(),
+            "recording": {
+                "description": "The recording read fresh, where one was: the name that its maker gives it, the commit at which the suite ran, and how many loads that it shows, of a file of the graph by a test or a folder, no static edge from that actor explains, which widens nothing.",
+                "type": "object",
+                "properties": { "name": text(), "commit": text(), "unmodelled": whole() },
+                "required": ["name", "commit", "unmodelled"]
+            },
             "decision": { "enum": [NARROWED, EVERYTHING] },
             "grounds": {
                 "description": "Each ground on which the decision is `everything`, one at least where it is, and none where it is `narrowed`.",

@@ -35,6 +35,18 @@ impl<'a> Asking<'a> {
     }
 }
 
+/// A recording read fresh, as the answer names it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecordingRead {
+    /// The name that its maker gives it.
+    pub name: String,
+    /// The commit at which the suite ran.
+    pub commit: String,
+    /// How many loads that it shows, of a file of the graph by a test or a
+    /// folder, no static edge explains.
+    pub unmodelled: usize,
+}
+
 /// The tests that a change owes: the head's commit and whether its working
 /// tree was read, the base, every path that the change touches, the
 /// recording read, why the decision is everything where it is, the suite,
@@ -50,8 +62,8 @@ pub struct Impacted {
     /// Every path that the change touches against any base, of every kind
     /// of file, in the order of the paths.
     pub changed: Vec<String>,
-    /// The name of the recording read, where one was given and read fresh.
-    pub recording: Option<String>,
+    /// The recording read, where one was given and read fresh.
+    pub recording: Option<RecordingRead>,
     /// Each ground on which every test is owed: none where the decision is
     /// narrowed.
     pub grounds: Vec<Ground>,

@@ -32,6 +32,11 @@ pub struct Selection {
     /// graph holds a file at and that no use that a recording shows
     /// explains, in the order of their paths.
     pub unexplained: Vec<String>,
+    /// How many loads of a file of the graph by a test or a folder that a
+    /// recording shows no static edge explains, against the first base that
+    /// a recording is mapped to; none where no recording is given. A count
+    /// alone, which widens nothing.
+    pub unmodelled: usize,
 }
 
 /// A file that the chains of some tests end at.
@@ -97,6 +102,10 @@ pub fn select(head: &Graph<'_, Head>, changes: &[Change<'_, '_, '_>], chains: Ch
         untested: untested(head, changes),
         ran: ran.into_iter().collect(),
         unexplained: unexplained.into_iter().collect(),
+        unmodelled: changes
+            .iter()
+            .find_map(|change| change.seen.as_ref().map(|seen| seen.unmodelled))
+            .unwrap_or_default(),
     }
 }
 

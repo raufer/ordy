@@ -17,6 +17,7 @@ use super::{SHOP, owed, these, with};
 use crate::build::Threads;
 use crate::check::tests::{FOLDER, commit, engine, tree};
 use crate::engine::{Asked, Building, Engine, Outside};
+use crate::impact::answer::RecordingRead;
 use crate::impact::{Asking, Ground, Impacted, Unrecorded};
 
 /// How many seconds an hour holds.
@@ -121,7 +122,7 @@ fn asked(
 /// Scenario: the shop beside `shop/rates.yaml`, which the change edits; a recording of a whole run at `c0`, whose test `tests/test_alone.py` opened it, given as such, at 72 hours before the base `c1`, and at 73; given as a part of the suite; at `c2`, the head's commit, which comes after the base; at `c9`, which the history does not hold; as a file that does not read; and not given.
 ///
 /// Expected behavior:
-/// - at 72 hours the answer is narrowed, names `r7`, and owes `tests/test_alone.py` by the recording, its chain one hop to the data file;
+/// - at 72 hours the answer is narrowed, names `r7` of `c0` with no unmodelled load, and owes `tests/test_alone.py` by the recording, its chain one hop to the data file;
 /// - each other answer is everything, by `unread`, which names the data file, and `unrecorded`, as stale at 73 hours, of part of the suite, of two commits that are no ancestor, not read and not given, in turn.
 #[test]
 fn a_fresh_whole_recording_narrows_and_each_reason_that_one_is_not_read_is_a_ground() {
@@ -152,8 +153,15 @@ fn a_fresh_whole_recording_narrows_and_each_reason_that_one_is_not_read_is_a_gro
     .into();
 
     assert_eq!(
-        (fresh.grounds.as_slice(), fresh.recording.as_deref()),
-        (&[][..], Some("r7"))
+        (fresh.grounds.as_slice(), fresh.recording.as_ref()),
+        (
+            &[][..],
+            Some(&RecordingRead {
+                name: "r7".to_owned(),
+                commit: "c0".to_owned(),
+                unmodelled: 0,
+            })
+        )
     );
     assert_eq!(
         owed(&fresh),

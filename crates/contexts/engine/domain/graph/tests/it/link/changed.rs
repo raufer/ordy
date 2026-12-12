@@ -2,12 +2,13 @@
 //! The candidates of a change held against linking: on codebases drawn from seeds and changes drawn over them, every file that the change does not touch and whose module name, edges or edges into external packages differ between the two sides linked whole is a candidate, and the candidates relinked on the second side give what it gives them linked whole.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::num::NonZeroU32;
 
-use facts::Facts;
+use facts::{Call, Callee, ContentId, Extractor, Facts, Header, ParseStatus, Place, Values};
 use fastrand::Rng;
 use ordy_graph::{
-    Asks, Before, Builder, Change, Codebase, Graph, Head, Relinked, Relinking, Rows, basedirs,
-    candidates, extends_its_path, link,
+    Asks, Before, Builder, Change, Codebase, Found, Graph, Head, LazyMode, Relinked, Relinking,
+    Rows, basedirs, candidates, extends_its_path, link,
 };
 
 use crate::written::{Written, in_projects, written};
@@ -238,4 +239,136 @@ fn every_file_that_a_drawn_change_moves_is_a_candidate_and_relinking_the_candida
     assert!(moved >= 400, "files moved: {moved}");
     assert!(moving >= 140, "changes that move a file: {moving}");
     assert!(taken < files, "candidates {taken} of {files} files");
+}
+
+/// Returns the facts of a file that states nothing, but for `calls`, each
+/// its callee and its value, at the top level, one to a line from line 1.
+fn calling(calls: Vec<(Callee, Values)>) -> Facts {
+    let placed = (1..).zip(calls).filter_map(|(line, (callee, value))| {
+        let line = NonZeroU32::new(line)?;
+        let place = Place {
+            line,
+            column: NonZeroU32::MIN,
+        };
+        let call = Call {
+            callee,
+            called: None,
+            start: None,
+            value,
+            place,
+            last: line,
+            within: None,
+        };
+        Some(call)
+    });
+    Facts {
+        header: Header {
+            extractor: Extractor::new(1),
+            content: ContentId::of(b""),
+            parse: ParseStatus::Valid,
+            caps: Vec::new(),
+        },
+        enclosures: Vec::new(),
+        definitions: Vec::new(),
+        imports: Vec::new(),
+        lazy_modules: Vec::new(),
+        all: Vec::new(),
+        strings: Vec::new(),
+        chains: Vec::new(),
+        fixtures: Vec::new(),
+        requests: Vec::new(),
+        pytest_plugins: Vec::new(),
+        pragmas: Vec::new(),
+        folded: Vec::new(),
+        catching: Vec::new(),
+        installs: false,
+        main_guards: Vec::new(),
+        calls: placed.collect(),
+    }
+}
+
+/// Returns `side` linked whole from the top, frozen; none where it holds a
+/// module twice or the freeze refuses it.
+fn frozen_from_the_top(side: &Side) -> Option<ordy_graph::Snapshot> {
+    let found = Found::Given(vec![".".to_owned()]);
+    let files = side.iter().map(|(path, facts)| ordy_graph::Written {
+        path,
+        kind: Written::kind(path),
+        facts,
+    });
+    let codebase = Codebase {
+        files: files.collect(),
+        found: &found,
+        lazy: LazyMode::Normal,
+    };
+    link(&codebase).ok()?.freeze().ok()
+}
+
+/// A file whose call lists the modules under an open start is a candidate where a file is added under the package that the start names, though it asks no name of the file added.
+///
+/// Scenario: from the top, `app.py` calls `iter_modules` on the open prefix `pkg.`, beside `pkg/__init__.py` and `pkg/a.py`; the change adds `pkg/b.py` and touches nothing else. The first side is linked whole, the names that each file asked kept, and the candidates read; both sides are linked whole.
+///
+/// Expected behavior:
+/// - `app.py` asked no name under `pkg.b`, and its edges differ between the two sides;
+/// - the candidates are `app.py` and `pkg/b.py`, the file added.
+#[test]
+fn a_file_that_lists_the_modules_under_an_open_start_is_a_candidate_where_a_file_is_added_under_it()
+{
+    let open = Values::Open {
+        prefix: "pkg.".to_owned(),
+        suffix: String::new(),
+    };
+    let app = calling(vec![(Callee::IterModules, open)]);
+    let base: Side = [
+        ("app.py".to_owned(), app),
+        ("pkg/__init__.py".to_owned(), calling(Vec::new())),
+        ("pkg/a.py".to_owned(), calling(Vec::new())),
+    ]
+    .into_iter()
+    .collect();
+    let mut head = base.clone();
+    head.insert("pkg/b.py".to_owned(), calling(Vec::new()));
+    let found = Found::Given(vec![".".to_owned()]);
+    let files = base.iter().map(|(path, facts)| ordy_graph::Written {
+        path,
+        kind: Written::kind(path),
+        facts,
+    });
+    let codebase = Codebase {
+        files: files.collect(),
+        found: &found,
+        lazy: LazyMode::Normal,
+    };
+    let asked = link(&codebase).unwrap().asks();
+    let asks = Asks::of(asked.clone());
+    let before: BTreeSet<&str> = base.keys().map(String::as_str).collect();
+    let after: BTreeSet<&str> = head.keys().map(String::as_str).collect();
+    let (edited, roots, basedirs) = (BTreeSet::new(), ["."], basedirs(&before));
+    let change = Change {
+        base: &before,
+        head: &after,
+        edited: &edited,
+    };
+    let kept = Before {
+        roots: &roots,
+        basedirs: &basedirs,
+        asks: &asks,
+    };
+
+    let candidates = candidates(&change, &kept);
+
+    let (first, second) = (
+        frozen_from_the_top(&base).unwrap(),
+        frozen_from_the_top(&head).unwrap(),
+    );
+    let (first, second): (Graph<'_, Head>, Graph<'_, Head>) =
+        (Graph::of(&first), Graph::of(&second));
+    let mine = asked.iter().filter(|(path, ..)| path == "app.py");
+    assert!(
+        mine.clone().all(|(_, name, _)| !name.starts_with("pkg.b")),
+        "{asked:?}"
+    );
+    assert_ne!(rows(&first, "app.py"), rows(&second, "app.py"));
+    let expected: BTreeSet<String> = ["app.py", "pkg/b.py"].map(str::to_owned).into();
+    assert_eq!(candidates, expected);
 }

@@ -422,17 +422,25 @@ impl<'given> Lookup<'given> {
     }
 
     /// Returns what `part` is in the places of `path`, the roots or the
-    /// package that the part before it gave (2.19, 2.20, 2.38). The
-    /// first place known to stand first that holds a package or a module
-    /// decides, on every order. Where none does, each of the other
-    /// places that holds one decides on the orders that have its root
-    /// before the roots of the others that hold one: a choice, where
-    /// they are several. Where no place holds a package or a module, the
-    /// folders with no `__init__.py` are one package with no file, in
-    /// the places' order. Nothing where no place holds anything, and for
-    /// the part `__init__` and one that no import statement can write.
+    /// package that the part before it gave (2.19, 2.20, 2.38). The first
+    /// place known to stand first that holds a package or a module decides,
+    /// on every order. Where none does, each of the other places that holds
+    /// one decides on the orders that have its root before the roots of the
+    /// others that hold one: a choice, where they are several. Where no place
+    /// holds a package or a module, the folders with no `__init__.py` are one
+    /// package with no file, in the places' order. Nothing where no place
+    /// holds anything, and for the part `__init__` and one that no import
+    /// statement can write.
     pub(super) fn part_in(&self, path: &Path, part: &str) -> Taken {
-        if part == "__init__" || !writable(part) {
+        if !writable(part) {
+            return Taken::Nothing;
+        }
+        self.named_in(path, part)
+    }
+
+    /// Returns what `part` is in `path`'s places, as a call that imports reads it (2.85).
+    pub(super) fn named_in(&self, path: &Path, part: &str) -> Taken {
+        if part == "__init__" || part.is_empty() {
             return Taken::Nothing;
         }
         let held = |place: &Place| self.stands(*place, part);

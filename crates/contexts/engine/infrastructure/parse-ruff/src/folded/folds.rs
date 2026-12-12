@@ -115,7 +115,7 @@ pub(crate) fn folds(statements: &[Stmt], bytes: usize, left_out: &[usize]) -> Fo
         let address = std::ptr::from_ref(call).addr();
         let bound = called
             .bare
-            .is_none_or(|(name, holders)| the_library_s(&scopes, name, holders, scope));
+            .is_none_or(|name| the_library_s(&scopes, name, scope));
         let argument = given(call, called);
         let values = if bound {
             argued(&mut folder, argument, scope, called)
@@ -158,7 +158,9 @@ fn argued<'a>(
         let values = match argument {
             _ if of_a_string => return None,
             Given::Path(_) => any(),
-            Given::Name(_) | Given::Imported { .. } | Given::Absent => Values::Known(Vec::new()),
+            Given::Name(_) | Given::Imported { .. } | Given::Target(_) | Given::Absent => {
+                Values::Known(Vec::new())
+            }
         };
         return Some(vec![(None, values)]);
     }

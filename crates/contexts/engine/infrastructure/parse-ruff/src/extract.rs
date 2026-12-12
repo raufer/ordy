@@ -29,7 +29,7 @@ pub const EXTRACTOR: Extractor = Extractor::new(13);
 /// changed, by the toolchain, the random generator, the seal or the inputs,
 /// is written again at the same number, with the reason in that change.
 #[cfg(test)]
-pub(crate) const PINNED: (u32, &str) = (13, "54600400826758a6");
+pub(crate) const PINNED: (u32, &str) = (13, "dc748bb8b723f8e6");
 
 /// The crates of Unicode's tables that the parser reads names with, each at
 /// the version that [`EXTRACTOR`] was made with: which characters a name

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The reach of programs that load modules by a loop over constants, the
-//! names that a listing gives or a name that is no identifier, held to what
-//! `CPython` loaded.
+//! names that a listing gives, a function that a module re-exports or a
+//! name that is no identifier, held to what `CPython` loaded.
 
 use super::{asked, listed};
 use crate::profile::{fresh, placed, ran};
 
-/// The files of three packages and a module of models, beside seven programs, each loading them by a loop over constants, a listing's names, a module's own `__path__`, a function of its own named as a library's, a patch of a mapping or of a target with a `:`, or a name that is no identifier.
-const LOOPED: [(&str, &str); 17] = [
+/// The files of three packages and a module of models, one of which re-exports `import_module`, beside eight programs, each loading them by a loop over constants, a listing's names, a module's own `__path__`, a function of its own named as a library's, a library's function that another module re-exports, a patch of a mapping or of a target with a `:`, or a name that is no identifier.
+const LOOPED: [(&str, &str); 19] = [
     ("app/__init__.py", ""),
     (
         "app/models.py",
@@ -21,6 +21,7 @@ const LOOPED: [(&str, &str); 17] = [
     ("app/migrations/0001_initial.py", ""),
     ("other/__init__.py", ""),
     ("other/x.py", ""),
+    ("other/loader.py", "from importlib import import_module\n"),
     (
         "run_loop.py",
         "import importlib\nimport pkgutil\n\nWALKED = (\"app.plugins\", \"app.tools\")\nfor package_name in WALKED:\n    package = importlib.import_module(package_name)\n    for module in pkgutil.walk_packages(package.__path__, f\"{package_name}.\"):\n        importlib.import_module(module.name)\n",
@@ -46,14 +47,77 @@ const LOOPED: [(&str, &str); 17] = [
         "import importlib\n\nimportlib.import_module(\"app.migrations.0001_initial\")\n",
     ),
     (
+        "run_reexport.py",
+        "from other.loader import import_module\n\nimport_module(\"app.tools.zip\")\n",
+    ),
+    (
         "run_join.py",
         "import importlib\n\nROOTS = {\"app\": 1}\n\n\ndef load(rest):\n    for package, root in ROOTS.items():\n        parts = (package, *rest)\n        importlib.import_module(\".\".join(parts))\n\n\nload((\"tools\", \"zip\"))\n",
     ),
 ];
 
-/// The reach of each program that loads modules by a loop over constants, the names that a listing gives, a module's own `__path__`, a patch of a mapping or of a target with a `:`, or a name that is no identifier, holds each file that `CPython` loaded when it ran; a function of the program's own named `resolve_name` loads nothing.
+/// Each program but the two that patch, with the reach that the test holds it to: the program certain, and the files that only a call names possible.
+const REACHED: [(&str, &[&str]); 6] = [
+    (
+        "run_loop.py",
+        &[
+            "app/__init__.py possible",
+            "app/plugins/__init__.py possible",
+            "app/plugins/csv.py possible",
+            "app/tools/__init__.py possible",
+            "app/tools/zip.py possible",
+            "run_loop.py certain",
+        ],
+    ),
+    (
+        "run_path.py",
+        &[
+            "app/__init__.py certain",
+            "app/plugins/__init__.py certain",
+            "app/plugins/csv.py possible",
+            "run_path.py certain",
+        ],
+    ),
+    ("run_local.py", &["run_local.py certain"]),
+    (
+        "run_migration.py",
+        &[
+            "app/__init__.py possible",
+            "app/migrations/0001_initial.py possible",
+            "app/migrations/__init__.py possible",
+            "run_migration.py certain",
+        ],
+    ),
+    (
+        "run_reexport.py",
+        &[
+            "app/__init__.py possible",
+            "app/tools/__init__.py possible",
+            "app/tools/zip.py possible",
+            "other/__init__.py certain",
+            "other/loader.py certain",
+            "run_reexport.py certain",
+        ],
+    ),
+    (
+        "run_join.py",
+        &[
+            "app/__init__.py possible",
+            "app/migrations/0001_initial.py possible",
+            "app/migrations/__init__.py possible",
+            "app/models.py possible",
+            "app/plugins/__init__.py possible",
+            "app/plugins/csv.py possible",
+            "app/tools/__init__.py possible",
+            "app/tools/zip.py possible",
+            "run_join.py certain",
+        ],
+    ),
+];
+
+/// The reach of each program that loads modules by a loop over constants, the names that a listing gives, a module's own `__path__`, a library's function that another module re-exports, a patch of a mapping or of a target with a `:`, or a name that is no identifier, holds each file that `CPython` loaded when it ran; a function of the program's own named `resolve_name` loads nothing.
 ///
-/// Scenario: the files of `LOOPED` are written, and each program is imported alone by `CPython` 3.15.2, offline, under `python3 -I -B` with the top of the files first on its path; the files that each import added to `sys.modules` are listed. `run_loop.py` loaded `app/__init__.py`, `app/plugins/__init__.py`, `app/plugins/csv.py`, `app/tools/__init__.py` and `app/tools/zip.py`; `run_path.py` loaded `app/__init__.py`, `app/plugins/__init__.py` and `app/plugins/csv.py`; `run_local.py` loaded nothing else; `run_dict.py` and `run_colon.py` each loaded `app/__init__.py` and `app/models.py`; `run_migration.py` loaded `app/__init__.py`, `app/migrations/__init__.py` and `app/migrations/0001_initial.py`; and `run_join.py` loaded `app/__init__.py`, `app/tools/__init__.py` and `app/tools/zip.py`. In a folder of its own, `git init` makes a repository of the files, and the program is asked `reach` of each program.
+/// Scenario: the files of `LOOPED` are written, and each program is imported alone by `CPython` 3.15.2, offline, under `python3 -I -B` with the top of the files first on its path; the files that each import added to `sys.modules` are listed. `run_loop.py` loaded `app/__init__.py`, `app/plugins/__init__.py`, `app/plugins/csv.py`, `app/tools/__init__.py` and `app/tools/zip.py`; `run_path.py` loaded `app/__init__.py`, `app/plugins/__init__.py` and `app/plugins/csv.py`; `run_local.py` loaded nothing else; `run_dict.py` and `run_colon.py` each loaded `app/__init__.py` and `app/models.py`; `run_migration.py` loaded `app/__init__.py`, `app/migrations/__init__.py` and `app/migrations/0001_initial.py`; `run_reexport.py`, which imports `import_module` from `other.loader`, loaded `other/__init__.py`, `other/loader.py`, `app/__init__.py`, `app/tools/__init__.py` and `app/tools/zip.py`; and `run_join.py` loaded `app/__init__.py`, `app/tools/__init__.py` and `app/tools/zip.py`. In a folder of its own, `git init` makes a repository of the files, and the program is asked `reach` of each program.
 ///
 /// Expected behavior:
 /// - the repository is made;
@@ -86,53 +150,7 @@ fn the_reach_of_a_loop_a_listing_or_a_name_bound_by_the_program_holds_what_cpyth
             format!("{program} certain"),
         ]
     };
-    let ran = [
-        (
-            "run_loop.py",
-            vec![
-                "app/__init__.py possible",
-                "app/plugins/__init__.py possible",
-                "app/plugins/csv.py possible",
-                "app/tools/__init__.py possible",
-                "app/tools/zip.py possible",
-                "run_loop.py certain",
-            ],
-        ),
-        (
-            "run_path.py",
-            vec![
-                "app/__init__.py certain",
-                "app/plugins/__init__.py certain",
-                "app/plugins/csv.py possible",
-                "run_path.py certain",
-            ],
-        ),
-        ("run_local.py", vec!["run_local.py certain"]),
-        (
-            "run_migration.py",
-            vec![
-                "app/__init__.py possible",
-                "app/migrations/0001_initial.py possible",
-                "app/migrations/__init__.py possible",
-                "run_migration.py certain",
-            ],
-        ),
-        (
-            "run_join.py",
-            vec![
-                "app/__init__.py possible",
-                "app/migrations/0001_initial.py possible",
-                "app/migrations/__init__.py possible",
-                "app/models.py possible",
-                "app/plugins/__init__.py possible",
-                "app/plugins/csv.py possible",
-                "app/tools/__init__.py possible",
-                "app/tools/zip.py possible",
-                "run_join.py certain",
-            ],
-        ),
-    ];
-    for (program, files) in ran {
+    for (program, files) in REACHED {
         assert_eq!(reach(program), files, "{program}");
     }
     for program in ["run_dict.py", "run_colon.py"] {

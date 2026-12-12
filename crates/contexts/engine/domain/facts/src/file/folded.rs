@@ -93,10 +93,10 @@ pub enum Anchor {
 /// what the argument that names its modules may be, as the file's own text
 /// sets it, after a name that the file's place gives, where it starts with
 /// one. A call by a chain of names is kept wherever it stands; one by its
-/// name alone where the file binds that name by a `from` import of it from
-/// its library, or binds it nowhere, as a built-in's: a name that the file
-/// binds otherwise, by a `def`, an assignment or an import from elsewhere,
-/// is of another function.
+/// name alone where the file binds that name by an import, from its
+/// library or from a module that re-exports it, or binds it nowhere, as a
+/// built-in's: a name that the file defines itself alone, by a `def`, a
+/// class, an assignment or a parameter, is of another function.
 ///
 /// The value is read as a folded string is (`Folded`), with three
 /// differences: every value is kept, a text of one part and any string
@@ -152,7 +152,15 @@ pub enum Callee {
     IterModules,
     /// `import_module(name, package)`, `importlib`'s: it imports the module
     /// that `name` names, and the packages on the way, `name` read from
-    /// `package` where it starts with a dot. The value is `name`.
+    /// `package` where it starts with a dot. The value is `name`. pytest's
+    /// `monkeypatch.setattr(target, value)`, given two arguments and a
+    /// string, imports `target` but for its last part so too, by the import
+    /// system part by part, and is kept as this callee, with what is called
+    /// as written, of that module: each known target cut at its last dot,
+    /// none of one with no dot, which pytest refuses, any string after an
+    /// anchor where what follows the anchor holds no dot, and an open value
+    /// as it is; given what may be no string, or three arguments, it is not
+    /// kept.
     ImportModule,
     /// `__import__(name, globals, locals, fromlist, level)`, the built-in:
     /// it imports `name`, read at `level` from the package that `globals`
@@ -183,10 +191,7 @@ pub enum Callee {
     /// `mocker` or a fixture named `…_mocker`: it imports `target` but for
     /// its last part, by `resolve_name`, while the patch is applied, the
     /// module before a `:` where that part holds one. The value is
-    /// `target`. pytest's `monkeypatch.setattr(target, value)`, given two
-    /// arguments and a string, imports `target` but for its last part too,
-    /// and is kept as this callee, with what is called as written; given
-    /// what may be no string, or three arguments, it is not kept.
+    /// `target`.
     Patch,
     /// A child program: Python that a call of `subprocess`, `os` or
     /// `asyncio` runs on an argument list, by `-c` and its code or by `-m`

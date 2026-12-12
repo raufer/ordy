@@ -398,14 +398,11 @@ impl<'a> Gather<'a> {
                 }
                 .binds();
                 if let Some(bound) = binds {
-                    let imports = if import.level == 0 {
+                    if import.level == 0 {
                         self.writes.import_from(module, name, bound);
-                        Imports::Name { module, name }
-                    } else {
-                        Imports::Other
-                    };
+                    }
                     let at = alias.range.start().to_u32();
-                    self.bind(scope, bound, How::Import(at, imports));
+                    self.bind(scope, bound, How::Import(at, Imports::Other));
                 }
             }
         }

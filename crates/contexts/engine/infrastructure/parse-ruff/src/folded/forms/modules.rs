@@ -28,7 +28,7 @@ impl<'a> Folder<'a, '_> {
         let lists = matches!(called.callee, Callee::WalkPackages | Callee::IterModules);
         let bound = called
             .bare
-            .is_none_or(|(name, holders)| the_library_s(self.scopes, name, holders, scope));
+            .is_none_or(|name| the_library_s(self.scopes, name, scope));
         (lists && bound).then_some(call)
     }
 
@@ -45,7 +45,9 @@ impl<'a> Folder<'a, '_> {
                 let prefix = self.fold(prefix, scope, depth);
                 self.open(prefix)
             }
-            Given::Imported { .. } | Given::Path(_) | Given::Absent => Folding::any_string(),
+            Given::Imported { .. } | Given::Path(_) | Given::Target(_) | Given::Absent => {
+                Folding::any_string()
+            }
         }
     }
 

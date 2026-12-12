@@ -11,17 +11,20 @@
 //! `mock.patch` or pytest's `mocker.patch` and `module_mocker.patch`. A
 //! method of the same name on anything else, `client.patch(url)` or a
 //! finder's `find_spec`, is another function. A name alone is the
-//! function only where the file binds it so (`the_library_s`). Three
+//! function unless the file defines it itself (`the_library_s`). Three
 //! calls read their argument as a callee does where it is a string:
 //! `patch.dict` and `patch.multiple`, `resolve_name`'s, and pytest's
-//! `monkeypatch.setattr` given two arguments, `patch`'s.
+//! `monkeypatch.setattr` given two arguments, `import_module`'s, of its
+//! target but for its last part.
+
+use std::collections::BTreeSet;
 
 use facts::{Callee, Values};
 use fold::Shape;
 use ruff_python_ast::{Expr, ExprCall, Number};
 
 use super::anchor::{Folding, Start};
-use super::scopes::{Found, How, Imports, Scopes};
+use super::scopes::{Found, How, Scopes};
 
 /// One call that names modules, as what is called is written.
 #[derive(Clone, Copy)]
@@ -32,9 +35,8 @@ pub(crate) struct Called<'a> {
     form: Form,
     /// The name that what is called starts with, where it is a function
     /// called by its name alone, or `patch` by its own before `.dict` or
-    /// `.multiple`, with the modules that hold that function under it: a
-    /// binding of the file may make it another function.
-    pub(crate) bare: Option<(&'a str, &'static [&'static str])>,
+    /// `.multiple`: a binding of the file may make it another function.
+    pub(crate) bare: Option<&'a str>,
 }
 
 /// How a call that names modules is written.
@@ -49,7 +51,8 @@ enum Form {
     /// string `target` by `resolve_name`.
     Multiple,
     /// `monkeypatch.setattr(target, value)`, pytest's, which imports a
-    /// string `target` but for its last part, as `patch` does.
+    /// string `target` but for its last part by the import system, part by
+    /// part, as `import_module` does, and reads no `:`.
     SetAttr,
 }
 
@@ -80,6 +83,9 @@ pub(crate) enum Given<'a> {
     /// The path of a call that lists modules, read as the prefix of the
     /// names that it gives where it is a package's `__path__`.
     Path(&'a Expr),
+    /// The target of `monkeypatch.setattr`, whose module is all of it but
+    /// its last part.
+    Target(&'a Expr),
     /// Not given: any string.
     Absent,
 }
@@ -92,7 +98,8 @@ impl<'a> Given<'a> {
             | Self::Imported {
                 name: expression, ..
             }
-            | Self::Path(expression) => Some(expression),
+            | Self::Path(expression)
+            | Self::Target(expression) => Some(expression),
             Self::Absent => None,
         }
     }
@@ -166,7 +173,7 @@ pub(crate) fn callee(call: &ExprCall) -> Option<Called<'_>> {
                 _ => return None,
             };
             Called {
-                bare: Some((*last, holders(callee))),
+                bare: Some(*last),
                 ..function(callee)
             }
         }
@@ -177,7 +184,7 @@ pub(crate) fn callee(call: &ExprCall) -> Option<Called<'_>> {
                 Form::Multiple
             };
             let bare = match rest {
-                [] => Some(("patch", holders(Callee::Patch))),
+                [] => Some("patch"),
                 [owner, ..] if patches(owner) => None,
                 [_, ..] => return None,
             };
@@ -188,7 +195,7 @@ pub(crate) fn callee(call: &ExprCall) -> Option<Called<'_>> {
             }
         }
         ["setattr", "monkeypatch", ..] if two_arguments(call) => Called {
-            callee: Callee::Patch,
+            callee: Callee::ImportModule,
             form: Form::SetAttr,
             bare: None,
         },
@@ -222,34 +229,15 @@ fn two_arguments(call: &ExprCall) -> bool {
     arguments.args.len() == 2 && !arguments.args.iter().any(Expr::is_starred_expr) && keywords
 }
 
-/// Returns the modules that hold `callee`'s function under its own name,
-/// from which a `from` import takes it, as `CPython` 3.15, `mock` and pytest
-/// do.
-const fn holders(callee: Callee) -> &'static [&'static str] {
-    match callee {
-        Callee::WalkPackages | Callee::IterModules | Callee::ResolveName => &["pkgutil"],
-        Callee::ImportModule => &["importlib"],
-        Callee::Import => &["builtins", "importlib"],
-        Callee::ImportOrSkip => &["pytest"],
-        Callee::FindSpec => &["importlib.util"],
-        Callee::Patch => &["unittest.mock", "mock"],
-        Callee::Program | Callee::Pytest => &[],
-    }
-}
-
 /// Returns whether `name`, read in the scope at `scope`, is the function
-/// that one of `holders` holds under it: where no scope of the file binds it
-/// there, as a builtin's name is, or the scope that binds it may bind names
-/// where the text does not say, as after a star import; or where one of its
-/// bindings is a `from` import of it from one of them. A name that the file
-/// binds otherwise alone, by a `def`, a class, an assignment, a parameter,
-/// a loop or an import from elsewhere, is another function.
-pub(super) fn the_library_s(
-    scopes: &Scopes<'_>,
-    name: &str,
-    holders: &[&str],
-    scope: usize,
-) -> bool {
+/// of a library that a call by `name` alone names: where no scope of the
+/// file binds it there, as a builtin's name is, or the scope that binds it
+/// may bind names where the text does not say, as after a star import; or
+/// where one of its bindings is an import, from whatever module, as a
+/// module that re-exports the function is. A name that the file defines
+/// itself alone, by a `def`, a class, an assignment, a parameter or a loop,
+/// is another function.
+pub(super) fn the_library_s(scopes: &Scopes<'_>, name: &str, scope: usize) -> bool {
     let Some(named) = scopes
         .each
         .get(scope)
@@ -264,10 +252,10 @@ pub(super) fn the_library_s(
     };
     binders.into_iter().flatten().any(|binder| {
         scopes.unseen(binder)
-            || scopes.ways(binder, &named).iter().any(|way| {
-                matches!(way, How::Import(_, Imports::Name { module, name: taken })
-                    if *taken == name && holders.contains(module))
-            })
+            || scopes
+                .ways(binder, &named)
+                .iter()
+                .any(|way| matches!(way, How::Import(..)))
     })
 }
 
@@ -313,6 +301,9 @@ pub(crate) fn given<'a>(call: &'a ExprCall, called: Called<'_>) -> Given<'a> {
         }
         Callee::ResolveName if called.form == Form::Dict => named(0, "in_dict"),
         Callee::ResolveName if called.form == Form::Multiple => named(0, "target"),
+        Callee::ImportModule if called.form == Form::SetAttr => {
+            at(0, "target").map_or(Given::Absent, Given::Target)
+        }
         Callee::ImportModule | Callee::FindSpec | Callee::ResolveName => named(0, "name"),
         Callee::ImportOrSkip => named(0, "modname"),
         Callee::Patch => named(0, "target"),
@@ -382,6 +373,9 @@ pub(super) fn value(folding: &Folding, given: Given<'_>) -> (Option<Start>, Valu
         Shape::Anything => any(),
         Shape::Nothing => Values::Known(Vec::new()),
     };
+    if let Given::Target(_) = given {
+        return owner(folding.start, values);
+    }
     let Given::Imported { listed, level, .. } = given else {
         return (folding.start, values);
     };
@@ -414,6 +408,32 @@ pub(super) fn value(folding: &Folding, given: Given<'_>) -> (Option<Start>, Valu
         },
     };
     (start, values)
+}
+
+/// Returns the module that pytest's `monkeypatch.setattr` imports of a
+/// target that `values` may be, after `start` where there is one: each
+/// known target but for its last part, and none of a target with no dot,
+/// which it refuses; any string after the anchor where such a target
+/// follows one, whose name then holds the last dot. An open value is kept
+/// as it is: the package that its start names, as linking reads it (2.71),
+/// holds every module that it may be cut to.
+fn owner(start: Option<Start>, values: Values) -> (Option<Start>, Values) {
+    let Values::Known(strings) = values else {
+        return (start, values);
+    };
+    if start.is_some() && strings.iter().any(|string| !string.contains('.')) {
+        let any = Values::Open {
+            prefix: String::new(),
+            suffix: String::new(),
+        };
+        return (start, any);
+    }
+    let modules: BTreeSet<String> = strings
+        .iter()
+        .filter_map(|string| string.rsplit_once('.'))
+        .map(|(module, _)| module.to_owned())
+        .collect();
+    (start, Values::Known(modules.into_iter().collect()))
 }
 
 /// Returns whether a name that `values` may be starts with a dot, which

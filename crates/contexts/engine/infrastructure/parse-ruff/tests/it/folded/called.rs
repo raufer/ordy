@@ -184,16 +184,15 @@ fn a_listing_call_is_read_by_its_prefix_and_else_by_a_package_s_path() {
     );
 }
 
-/// A function called by its name alone is the library's only where the file binds the name by a `from` import of it from the library, or where nothing binds it, as a builtin's name is; a name that the file binds otherwise, by a `def`, an assignment, a parameter or an import from elsewhere, is another function.
+/// A function called by its name alone is the library's where the file binds the name by an import, from whatever module, as from one that re-exports it, or where nothing binds it, as a builtin's name is.
 ///
-/// Scenario: a file writes `from pkgutil import resolve_name`, `from mylib import import_module`, `def patch(target): ...`, `find_spec = make()`, a `try` of `from unittest.mock import patch as mocked` under which nothing is called, then calls `resolve_name("pkg.a:b")`, `import_module("pkg.c")`, `patch("pkg.d.e")`, `find_spec("pkg.f")`, `__import__("pkg.g")` and `importorskip("numpy")`; and in a function whose parameter is `walk_packages`, calls `walk_packages(path, "pkg.h.")`, and in another that binds `from pkgutil import iter_modules`, `iter_modules(path, "pkg.i.")`.
+/// Scenario: a file writes `from pkgutil import resolve_name`, `from mylib import import_module`, `from .helpers import find_spec`, and a `try` of `from unittest.mock import patch` whose `except ImportError:` defines `patch` itself, then calls `resolve_name("pkg.a:b")`, `import_module("pkg.c")`, `find_spec("pkg.f")`, `patch("pkg.d.e")`, `__import__("pkg.g")` and `importorskip("numpy")`; and in a function that binds `from helpers.listing import iter_modules`, calls `iter_modules(path, "pkg.i.")`.
 ///
 /// Expected behavior:
-/// - `resolve_name`, `__import__`, `importorskip` and the second function's `iter_modules` are kept;
-/// - `import_module` from another library, the file's own `patch`, the assigned `find_spec` and the parameter `walk_packages` are not.
+/// - each of the seven calls is kept, with its one known string: the module that the name is imported from is not read.
 #[test]
-fn a_function_called_by_its_name_alone_is_the_library_s_where_the_file_binds_it_so() {
-    let source = "from pkgutil import resolve_name\nfrom mylib import import_module\ndef patch(target):\n    pass\nfind_spec = make()\ntry:\n    from unittest.mock import patch as mocked\nexcept ImportError:\n    pass\nresolve_name(\"pkg.a:b\")\nimport_module(\"pkg.c\")\npatch(\"pkg.d.e\")\nfind_spec(\"pkg.f\")\n__import__(\"pkg.g\")\nimportorskip(\"numpy\")\ndef walk(walk_packages, path):\n    walk_packages(path, \"pkg.h.\")\ndef listed(path):\n    from pkgutil import iter_modules\n    iter_modules(path, \"pkg.i.\")\n";
+fn a_function_that_the_file_imports_from_any_module_is_the_library_s() {
+    let source = "from pkgutil import resolve_name\nfrom mylib import import_module\nfrom .helpers import find_spec\ntry:\n    from unittest.mock import patch\nexcept ImportError:\n    def patch(target):\n        pass\nresolve_name(\"pkg.a:b\")\nimport_module(\"pkg.c\")\nfind_spec(\"pkg.f\")\npatch(\"pkg.d.e\")\n__import__(\"pkg.g\")\nimportorskip(\"numpy\")\ndef listed(path):\n    from helpers.listing import iter_modules\n    iter_modules(path, \"pkg.i.\")\n";
 
     let facts = read(source);
 
@@ -206,6 +205,19 @@ fn a_function_called_by_its_name_alone_is_the_library_s_where_the_file_binds_it_
                 None,
                 &known(&["pkg.a:b"])
             ),
+            (
+                Callee::ImportModule,
+                Some("import_module"),
+                None,
+                &known(&["pkg.c"])
+            ),
+            (
+                Callee::FindSpec,
+                Some("find_spec"),
+                None,
+                &known(&["pkg.f"])
+            ),
+            (Callee::Patch, Some("patch"), None, &known(&["pkg.d.e"])),
             (Callee::Import, Some("__import__"), None, &known(&["pkg.g"])),
             (
                 Callee::ImportOrSkip,
@@ -223,14 +235,33 @@ fn a_function_called_by_its_name_alone_is_the_library_s_where_the_file_binds_it_
     );
 }
 
-/// `patch.dict` and `patch.multiple` given a string are read as `resolve_name` reads its name, and pytest's `monkeypatch.setattr` given a string and a value as `patch` reads its target; each given what may be no string is not kept, and neither is `monkeypatch.setattr` given three arguments.
+/// A function called by its name alone that the file defines itself, by a `def`, a class, an assignment, a parameter or a loop, and binds by no import, is another function: it is not kept.
+///
+/// Scenario: a file writes `def patch(target): ...`, `class find_spec: ...` and `import_module = make()`, then calls `patch("pkg.d.e")`, `find_spec("pkg.f")`, `import_module("pkg.c")` and `__import__("pkg.g")`; in a function whose parameter is `walk_packages`, calls `walk_packages(path, "pkg.h.")`; in a loop over `loaders` as `resolve_name`, calls `resolve_name("pkg.a:b")`; and in a function that defines its own `importorskip`, beside the module's `from pytest import importorskip`, calls `importorskip("numpy")`.
+///
+/// Expected behavior:
+/// - `__import__`, which nothing binds, is kept;
+/// - the other five calls are not.
+#[test]
+fn a_function_that_the_file_defines_itself_is_another_function() {
+    let source = "from pytest import importorskip\ndef patch(target):\n    pass\nclass find_spec:\n    pass\nimport_module = make()\npatch(\"pkg.d.e\")\nfind_spec(\"pkg.f\")\nimport_module(\"pkg.c\")\n__import__(\"pkg.g\")\ndef walk(walk_packages, path):\n    walk_packages(path, \"pkg.h.\")\nfor resolve_name in loaders:\n    resolve_name(\"pkg.a:b\")\ndef skipped():\n    def importorskip(name):\n        pass\n    importorskip(\"numpy\")\n";
+
+    let facts = read(source);
+
+    assert_eq!(
+        calls(&facts),
+        [(Callee::Import, Some("__import__"), None, &known(&["pkg.g"]))]
+    );
+}
+
+/// `patch.dict` and `patch.multiple` given a string are read as `resolve_name` reads its name, and pytest's `monkeypatch.setattr` given a string and a value as `import_module` reads the target but for its last part; each given what may be no string is not kept, and neither is `monkeypatch.setattr` given three arguments.
 ///
 /// Scenario: a file writes `from unittest import mock` and `from unittest.mock import patch`, then calls `patch.dict("pkg.conf.SETTINGS", {})`, `mock.patch.multiple(target="pkg.conf", a=1)`, `module_mocker.patch("pkg.a.thing")`, `monkeypatch.setattr("pkg.b.thing", 1)`, `patch.dict(os.environ, {})`, `monkeypatch.setattr(module, "thing", 1)` and `monkeypatch.setattr(target, 1)`, `target` a name that nothing binds; another file is a test that calls `monkeypatch.setattr("pkg.c.thing", 1)` alone.
 ///
 /// Expected behavior:
-/// - the first four are kept: `patch.dict` and `patch.multiple` as `resolve_name`, `module_mocker.patch` and `monkeypatch.setattr` as `patch`, each with what is called as written and its one known string;
+/// - the first four are kept, each with what is called as written: `patch.dict` and `patch.multiple` as `resolve_name` and `module_mocker.patch` as `patch`, each of its one known string, and `monkeypatch.setattr` as `import_module`, of `pkg.b`;
 /// - the last three are not kept;
-/// - in a file that names no other function that loads modules, `monkeypatch.setattr("pkg.c.thing", 1)` in a test is kept, as `patch`.
+/// - in a file that names no other function that loads modules, `monkeypatch.setattr("pkg.c.thing", 1)` in a test is kept, as `import_module` of `pkg.c`.
 #[test]
 fn a_patch_of_a_mapping_or_of_names_and_monkeypatch_setattr_given_a_string_are_read() {
     let source = "from unittest import mock\nfrom unittest.mock import patch\npatch.dict(\"pkg.conf.SETTINGS\", {})\nmock.patch.multiple(target=\"pkg.conf\", a=1)\nmodule_mocker.patch(\"pkg.a.thing\")\nmonkeypatch.setattr(\"pkg.b.thing\", 1)\npatch.dict(os.environ, {})\nmonkeypatch.setattr(module, \"thing\", 1)\nmonkeypatch.setattr(target, 1)\n";
@@ -259,10 +290,10 @@ fn a_patch_of_a_mapping_or_of_names_and_monkeypatch_setattr_given_a_string_are_r
                 &known(&["pkg.a.thing"])
             ),
             (
-                Callee::Patch,
+                Callee::ImportModule,
                 Some("monkeypatch.setattr"),
                 None,
-                &known(&["pkg.b.thing"])
+                &known(&["pkg.b"])
             ),
         ]
     );
@@ -270,11 +301,58 @@ fn a_patch_of_a_mapping_or_of_names_and_monkeypatch_setattr_given_a_string_are_r
     assert_eq!(
         calls(&alone),
         [(
-            Callee::Patch,
+            Callee::ImportModule,
             Some("monkeypatch.setattr"),
             None,
-            &known(&["pkg.c.thing"])
+            &known(&["pkg.c"])
         )]
+    );
+}
+
+/// pytest's `monkeypatch.setattr` imports its target but for its last part, cut at the last dot, by the import system, part by part: it reads no `:`, as `patch` does, and refuses a target with no dot.
+///
+/// Scenario: a test calls `monkeypatch.setattr` given `"pkg.mod:Thing.attribute"`, `"pkg.my-mod.attribute"`, `"single"`, `f"{__name__}.attribute"`, `f"{__name__}{name}"` over the loop `for name in ("x", "y.z")`, and `f"pkg.{kind}.attribute"`, `kind` a name that nothing binds, each with the value 1; then `mock.patch("pkg.mod:Thing.attribute")`.
+///
+/// Expected behavior:
+/// - the first is kept as `import_module` of `pkg.mod:Thing`, the second of `pkg.my-mod`, and the third of no name;
+/// - after the module's own name, the fourth is kept as the known empty string, and the fifth once for each item: as any string for `x`, which holds no dot, and as `y` for `y.z`;
+/// - the sixth keeps its open value as it is, any string between `pkg.` and `.attribute`;
+/// - `mock.patch` is kept as `patch` of its whole target.
+#[test]
+fn monkeypatch_setattr_imports_its_target_but_for_its_last_part_and_reads_no_colon() {
+    let source = "def test(monkeypatch):\n    monkeypatch.setattr(\"pkg.mod:Thing.attribute\", 1)\n    monkeypatch.setattr(\"pkg.my-mod.attribute\", 1)\n    monkeypatch.setattr(\"single\", 1)\n    monkeypatch.setattr(f\"{__name__}.attribute\", 1)\n    for name in (\"x\", \"y.z\"):\n        monkeypatch.setattr(f\"{__name__}{name}\", 1)\n    monkeypatch.setattr(f\"pkg.{kind}.attribute\", 1)\n    mock.patch(\"pkg.mod:Thing.attribute\")\n";
+
+    let facts = read(source);
+
+    let setattr = |start, value| {
+        (
+            Callee::ImportModule,
+            Some("monkeypatch.setattr"),
+            start,
+            value,
+        )
+    };
+    let open = Values::Open {
+        prefix: "pkg.".to_owned(),
+        suffix: ".attribute".to_owned(),
+    };
+    assert_eq!(
+        calls(&facts),
+        [
+            setattr(None, &known(&["pkg.mod:Thing"])),
+            setattr(None, &known(&["pkg.my-mod"])),
+            setattr(None, &known(&[])),
+            setattr(Some(Anchor::Module), &known(&[""])),
+            setattr(Some(Anchor::Module), &any()),
+            setattr(Some(Anchor::Module), &known(&["y"])),
+            setattr(None, &open),
+            (
+                Callee::Patch,
+                Some("mock.patch"),
+                None,
+                &known(&["pkg.mod:Thing.attribute"])
+            ),
+        ]
     );
 }
 

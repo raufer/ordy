@@ -31,7 +31,7 @@ pub struct Before<'kept> {
     /// Its basedirs (2.77), as [`basedirs`] gives them.
     pub basedirs: &'kept BTreeSet<&'kept str>,
     /// The names that each of its files asked.
-    pub asks: &'kept Asks,
+    pub asks: &'kept Asks<'kept>,
 }
 
 /// The file name of a conftest.

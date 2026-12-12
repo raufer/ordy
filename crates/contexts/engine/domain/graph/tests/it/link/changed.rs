@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use facts::{Callee, Facts, Values};
 use fastrand::Rng;
 use ordy_graph::{
-    Asks, Before, Builder, Change, Codebase, Found, Graph, Head, Kind, LazyMode, basedirs,
+    AskedBy, Asks, Before, Builder, Change, Codebase, Found, Graph, Head, Kind, LazyMode, basedirs,
     candidates, link,
 };
 
@@ -89,7 +89,7 @@ fn linked(side: &Side, found: &ordy_graph::Found, drawn: &Written) -> Option<Bui
 
 /// Every file that a drawn change moves is a candidate, and the candidates relinked on the second side give what it gives them linked whole.
 ///
-/// Scenario: 500 codebases are drawn from the seeds 0 to 499, the even seeds by `written`, under given roots, and the odd ones by `in_projects`, under the roots of several projects; over each, one to three steps are drawn: a file removed, a file added beside another (a package's file, a module that statements name, a conftest or a test module) with the facts of a file of the codebase, or a file's facts replaced by another's. Both sides are linked whole, the first keeping the names that each file asked, and the candidates read from the paths of both sides, the paths edited, and the first side's roots, basedirs and those names.
+/// Scenario: 500 codebases are drawn from the seeds 0 to 499, the even seeds by `written`, under given roots, and the odd ones by `in_projects`, under the roots of several projects; over each, one to three steps are drawn: a file removed, a file added beside another (a package's file, a module that statements name, a conftest or a test module) with the facts of a file of the codebase, or a file's facts replaced by another's. Both sides are linked whole, the first keeping the names that each file asked, and the candidates read from the paths of both sides, the paths edited, and the first side's roots, basedirs and those names, kept as bytes and read in place.
 ///
 /// Expected behavior:
 /// - each file that both sides hold, unedited, whose module name, edges or edges into external packages differ between them, is a candidate;
@@ -111,7 +111,9 @@ fn every_file_that_a_drawn_change_moves_is_a_candidate_and_relinking_the_candida
         let found = drawn.found_to_link();
         let first = linked(&base, &found, &drawn).unwrap();
         let raw = first.asks();
-        let asks = Asks::of(raw.clone());
+        let paths: Vec<&str> = base.keys().map(String::as_str).collect();
+        let bytes = kept(&raw, &paths).unwrap();
+        let asks = Asks::read(&bytes, &paths).unwrap();
         let second = linked(&head, &found, &drawn).unwrap().freeze().unwrap();
         let first = first.freeze().unwrap();
         let (first, second): (Graph<'_, Head>, Graph<'_, Head>) =
@@ -176,6 +178,16 @@ fn every_file_that_a_drawn_change_moves_is_a_candidate_and_relinking_the_candida
     assert!(taken < files, "candidates {taken} of {files} files");
 }
 
+/// Returns the bytes that keep `asks`, each a file's path, a name that it
+/// asked and how, of a side whose paths are `paths`, in order, as a run
+/// keeps them with the side's graph.
+fn kept(asks: &[(String, String, AskedBy)], paths: &[&str]) -> Option<Vec<u8>> {
+    let asked = asks
+        .iter()
+        .map(|(path, name, by)| (path.as_str(), name.as_str(), *by));
+    Asks::written(asked, paths)
+}
+
 /// Returns `side` linked whole from the top, frozen; none where it holds a
 /// module twice or the freeze refuses it.
 fn frozen_from_the_top(side: &Side) -> Option<ordy_graph::Snapshot> {
@@ -229,7 +241,9 @@ fn a_file_that_lists_the_modules_under_an_open_start_is_a_candidate_where_a_file
         lazy: LazyMode::Normal,
     };
     let asked = link(&codebase).unwrap().asks();
-    let asks = Asks::of(asked.clone());
+    let paths: Vec<&str> = base.keys().map(String::as_str).collect();
+    let bytes = kept(&asked, &paths).unwrap();
+    let asks = Asks::read(&bytes, &paths).unwrap();
     let before: BTreeSet<&str> = base.keys().map(String::as_str).collect();
     let after: BTreeSet<&str> = head.keys().map(String::as_str).collect();
     let (edited, roots, basedirs) = (BTreeSet::new(), ["."], basedirs(&before));

@@ -27,8 +27,8 @@
 //! which `tests/it/link/changed.rs` holds against on drawn changes and
 //! on a case written by hand.
 //!
-//! `taken.rs` holds the rule, and `asks.rs` the names asked, kept in
-//! their order.
+//! `taken.rs` holds the rule, and `asks.rs` the names asked, kept as
+//! bytes in their order and read in place.
 
 mod asks;
 mod taken;

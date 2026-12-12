@@ -189,7 +189,7 @@ fn importing(module: &str, line: u32) -> Import {
 /// path spells, and one time in three a call that imports one, or that
 /// lists the modules under one, open; and each test module the module
 /// beside it by its bare name, and a name that a path spells.
-fn fuller(drawn: &Written, rng: &mut Rng) -> Vec<(String, Facts)> {
+pub(super) fn fuller(drawn: &Written, rng: &mut Rng) -> Vec<(String, Facts)> {
     let spelled = spelled(&drawn.paths, &drawn.roots);
     let dotted: Vec<&String> = spelled.iter().filter(|name| name.contains('.')).collect();
     let mut files: Vec<(String, Facts)> = drawn.paths.iter().cloned().zip(drawn.facts()).collect();

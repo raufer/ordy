@@ -6,7 +6,9 @@ use std::collections::BTreeSet;
 use fastrand::Rng;
 use ordy_graph::{Graph, Head, Kind, Overlay, Snapshot};
 
-use super::assumed::{assumed, lined, model_edges, modelled, once, rebuilt, recomputed};
+use super::assumed::{
+    assumed, given_whole, lined, model_edges, modelled, once, rebuilt, recomputed,
+};
 use crate::drawn::content;
 
 /// How many graphs each test draws, from the seeds 0 up to this.
@@ -82,6 +84,33 @@ fn an_overlay_writes_what_a_freeze_of_the_graph_that_it_assumes_writes() {
                 "seed {seed}, overlay {drawn}: {assumed:?}"
             );
             assert_eq!(opened, overlaid, "seed {seed}, overlay {drawn}");
+        }
+    }
+}
+
+/// An overlay that gives files' edges whole writes, byte for byte, what a freeze of the graph that it assumes writes.
+///
+/// Scenario: 300 graphs are drawn from the seeds 0 to 299 by `content`, with lines drawn, and frozen; over each, 4 overlays are drawn by `given_whole`: those of `assumed`, with one or two files, the graph's or added, each given up to four edges whole, to the graph's files or to paths added, each with a certainty, a hop word, a label (one of the graph's, or one that sorts before or after them) and a line drawn. Each overlay is written, and the graph that it assumes is given again to a builder, less the edges cut and every edge of a file given whole, with the edges given, the imports and the files added, and frozen.
+///
+/// Expected behavior:
+/// - the snapshot that the overlay writes is the bytes of the freeze;
+/// - the bytes open, as the same bytes.
+#[test]
+fn an_overlay_that_gives_files_edges_whole_writes_what_a_freeze_writes() {
+    for seed in 0..SEEDS {
+        let mut rng = Rng::with_seed(seed);
+        let snapshot = lined(&content(&mut rng), &mut rng).unwrap();
+        let graph: Graph<'_, Head> = Graph::of(&snapshot);
+        for drawn in 0..OVERLAYS {
+            let assumed = given_whole(&graph, &mut rng);
+
+            let overlaid = graph.overlaid(&assumed.overlay().unwrap()).unwrap();
+            let frozen = recomputed(&graph, &assumed).unwrap();
+            let opened = Snapshot::open(overlaid.as_bytes().to_vec()).unwrap();
+
+            let at = format!("seed {seed}, overlay {drawn}: {assumed:?}");
+            assert_eq!(overlaid.as_bytes(), frozen.as_bytes(), "{at}");
+            assert_eq!(opened, overlaid, "{at}");
         }
     }
 }

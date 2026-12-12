@@ -29,8 +29,9 @@ pub(super) struct Files<'given> {
 
 impl<'given> Files<'given> {
     /// Returns the files of the graph whose sections are `sections`
-    /// overlaid by `overlay`: the files that it adds, and the ends of each
-    /// import that it adds, where the graph holds no file at their paths.
+    /// overlaid by `overlay`: the files that it adds, the ends of each
+    /// import that it adds, and each file whose edges it gives and their
+    /// targets, where the graph holds no file at their paths.
     ///
     /// # Errors
     ///
@@ -108,8 +109,13 @@ impl<'given> Files<'given> {
         let paths = sections.texts(Section::PathOffsets, Section::PathText);
         let named = overlay.files.iter().map(|path| &**path);
         let ends = overlay.adds.iter().flat_map(|(from, to)| [&**from, &**to]);
+        let given = overlay.edges.iter().flat_map(|(from, edges)| {
+            let targets = edges.iter().map(|(to, ..)| to.as_str());
+            std::iter::once(&**from).chain(targets)
+        });
         let added: BTreeSet<&str> = named
             .chain(ends)
+            .chain(given)
             .filter(|path| paths.find(path).is_none())
             .collect();
         let added: Vec<&str> = added.into_iter().collect();

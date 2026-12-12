@@ -16,7 +16,9 @@
 //! `sure.rs` whether a package's file loads a module on every order of
 //! a way; `fold.rs` what an import gives over the orders that count;
 //! `read.rs` the whole codebase read into a [`Builder`](crate::Builder),
-//! each edge with its statement's line; `strings/` what a file's strings
+//! each edge with its statement's line; `read/relink.rs` some of
+//! its files linked alone, from the facts of the files that their lookups
+//! read; `strings/` what a file's strings
 //! and declarations load besides what its statements load (2.69 to 2.76);
 //! and `pytest/` what pytest loads for a file besides what its statements
 //! load, and the basedirs that it puts on Python's path, through which a
@@ -46,9 +48,10 @@ mod walk;
 #[cfg(test)]
 mod tests;
 
-pub use codebase::{Codebase, LazyMode, TOP, Written};
+pub use codebase::{Codebase, LazyMode, TOP, Twice, Written};
 pub use pytest::{BASEDIR, CONFTEST};
 pub use read::{
-    IMPORT_STATEMENT, LINKER, LINKER_READS, PARENT_PACKAGE, Twice, link, link_ignoring,
+    IMPORT_STATEMENT, LINKER, LINKER_READS, PARENT_PACKAGE, Reading, Relinked, extends_its_path,
+    link, link_ignoring, relink,
 };
 pub use strings::{DECLARED, DISCOVERY, STRING};

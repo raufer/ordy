@@ -4,7 +4,7 @@
 use ports::Revision;
 
 use crate::build::read::AsRead;
-use crate::build::{Linked, linked, profiled, roots_found, unresolved};
+use crate::build::{Linked, linked, profiled, roots_found};
 use crate::profile::Profile;
 
 /// Returns the profile of `read` linked under the roots that `given` gives, or under those of its projects where none is, or why it has none.
@@ -13,7 +13,7 @@ pub(super) fn profile_of(read: &AsRead, given: &[&str]) -> Result<Profile, graph
     let files: Vec<&str> = read.files.iter().map(|(path, _)| path.as_str()).collect();
     let found = roots_found(&files, &read.projects, &given)?;
     let builder = linked(read, &found, &|_| false).unwrap();
-    let said = read.said(unresolved(&builder));
+    let said = read.said(builder.unresolved_calls());
     let statements = builder.statements();
     let snapshot = builder.freeze().unwrap();
     let linked = Linked {

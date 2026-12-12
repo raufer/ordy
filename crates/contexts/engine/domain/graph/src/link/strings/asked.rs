@@ -165,9 +165,12 @@ fn called(call: &Call, start: &str, named: Option<&Named<'_>>) -> (Vec<(String, 
             .collect(),
         Values::Open { prefix, .. } => {
             let by = if lists { By::Discovery } else { By::Open };
-            // An open start of `__import__` that is the dots alone is any
-            // name under the package that they name.
-            let dots = imports && !prefix.is_empty() && prefix.bytes().all(|byte| byte == b'.');
+            // An open start of `__import__` that is the dots alone, after
+            // no anchor, is any name under the package that they name.
+            let dots = imports
+                && start.is_empty()
+                && !prefix.is_empty()
+                && prefix.bytes().all(|byte| byte == b'.');
             let name = if dots {
                 whole(prefix)
             } else {

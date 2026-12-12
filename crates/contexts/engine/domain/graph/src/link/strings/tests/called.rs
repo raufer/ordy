@@ -222,26 +222,24 @@ fn a_call_whose_name_is_not_worked_out_is_unresolved_unless_a_declaration_says_w
     );
 }
 
-/// `__import__`'s relative name is read from its file's package at the level of its dots, as a `from` statement's is: it gives the edges that the name read so gives, and is unresolved where the level leaves no part of the package; another callee's relative name stays unresolved.
+/// `__import__`'s relative name is read from its file's package at the level of its dots, as a `from` statement's is: it gives the edges that the name read so gives, and is unresolved where the level leaves no part of the package; another callee's relative name stays unresolved; and a dot after an anchor is read after the anchor's name.
 ///
-/// Scenario: `pkg/plugins/a.py`, of the package `pkg.plugins`, calls `__import__` of `..models` on line 2, of any string after `.deep.` on line 3, as given the name `deep`, a list of names and level 1, and of `...` on line 4; and `import_module` of `.deep` on line 5. Its graph is linked beside the other files of `FILES`.
+/// Scenario: `pkg/plugins/a.py`, of the package `pkg.plugins`, calls `__import__` of `..models` on line 2, of any string after `.deep.` on line 3, as given the name `deep`, a list of names and level 1, and of `...` on line 4; and `import_module` of `.deep` on line 5; and `pkg/models.py` calls `__import__` of any string after `__package__` and a dot on line 2, as given `__package__` and a list of names. Their graph is linked beside the other files of `FILES`.
 ///
 /// Expected behavior:
-/// - by `string`, possible: to `pkg/models.py` from line 2, and to `pkg/plugins/deep/__init__.py` and `pkg/plugins/deep/b.py` from line 3; `pkg/__init__.py` and `pkg/plugins/__init__.py` are on the file's own way, and no edge goes to them;
+/// - by `string`, possible: to `pkg/models.py` from line 2, and to `pkg/plugins/deep/__init__.py` and `pkg/plugins/deep/b.py` from line 3;
+/// - from `pkg/models.py`, by `string`, possible, on line 2: to each file under `pkg` but its own `pkg/__init__.py` and itself; `pkg/__init__.py` and `pkg/plugins/__init__.py` are on the file's own way, and no edge goes to them;
 /// - the calls of lines 4 and 5 are unresolved.
 #[test]
 fn a_relative_name_of_import_is_read_from_the_file_s_package() {
+    let import = |start: Option<Anchor>, value: Values, line: u32| {
+        call(Callee::Import, "__import__", start, value, (line, line))
+    };
     let mut plugin = nothing();
     plugin.calls = vec![
-        call(
-            Callee::Import,
-            "__import__",
-            None,
-            known(&["..models"]),
-            (2, 2),
-        ),
-        call(Callee::Import, "__import__", None, open(".deep."), (3, 3)),
-        call(Callee::Import, "__import__", None, known(&["..."]), (4, 4)),
+        import(None, known(&["..models"]), 2),
+        import(None, open(".deep."), 3),
+        import(None, known(&["..."]), 4),
         call(
             Callee::ImportModule,
             "import_module",
@@ -250,8 +248,13 @@ fn a_relative_name_of_import_is_read_from_the_file_s_package() {
             (5, 5),
         ),
     ];
+    let mut models = nothing();
+    models.calls = vec![import(Some(Anchor::Package), open("."), 2)];
 
-    let builder = built(&nothing(), &[("pkg/plugins/a.py", &plugin)]);
+    let builder = built(
+        &nothing(),
+        &[("pkg/plugins/a.py", &plugin), ("pkg/models.py", &models)],
+    );
     let found = builder.unresolved_calls();
     let snapshot = builder.freeze().unwrap();
     let graph: Graph<'_, Head> = Graph::of(&snapshot);
@@ -259,31 +262,38 @@ fn a_relative_name_of_import_is_read_from_the_file_s_package() {
     let strings: Vec<_> = read(&graph, "pkg/plugins/a.py")
         .into_iter()
         .filter(|edge| edge.1 == "string")
+        .map(|edge| (edge.0, edge.2, edge.3, edge.4))
+        .collect();
+    let of_models: Vec<_> = read(&graph, "pkg/models.py")
+        .into_iter()
+        .filter(|edge| edge.1 == "string")
+        .map(|edge| (edge.0, edge.2, edge.4))
         .collect();
     assert_eq!(
         strings,
         [
-            (
-                "pkg/models.py",
-                "string",
-                Certainty::Possible,
-                Loads::AtImport,
-                2
-            ),
+            ("pkg/models.py", Certainty::Possible, Loads::AtImport, 2),
             (
                 "pkg/plugins/deep/__init__.py",
-                "string",
                 Certainty::Possible,
                 Loads::AtImport,
                 3
             ),
             (
                 "pkg/plugins/deep/b.py",
-                "string",
                 Certainty::Possible,
                 Loads::AtImport,
                 3
             ),
+        ]
+    );
+    assert_eq!(
+        of_models,
+        [
+            ("pkg/plugins/__init__.py", Certainty::Possible, 2),
+            ("pkg/plugins/a.py", Certainty::Possible, 2),
+            ("pkg/plugins/deep/__init__.py", Certainty::Possible, 2),
+            ("pkg/plugins/deep/b.py", Certainty::Possible, 2),
         ]
     );
     assert_eq!(

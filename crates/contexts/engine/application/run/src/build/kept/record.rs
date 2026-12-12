@@ -22,11 +22,10 @@ use encoded::{Cursor, Writer};
 use facts::seal;
 use std::num::NonZeroU32;
 
-use graph::{Loads, Statements};
+use graph::{Loads, Statements, UnresolvedCall};
 use ports::{Ignoring, Reading, Stamp, StatedRoot};
 
 use crate::build::link::IgnoredAt;
-use crate::build::listed::UnresolvedAt;
 use crate::build::read::Stated;
 
 /// The major of the records that this build writes and reads.
@@ -64,7 +63,7 @@ pub(crate) struct Record {
     /// The files that install names, in the order of the paths.
     pub(crate) installers: Vec<String>,
     /// Each call whose name its file does not work out, in the order of the paths, then of the lines.
-    pub(crate) unresolved: Vec<UnresolvedAt>,
+    pub(crate) unresolved: Vec<UnresolvedCall>,
     /// Each project's file, with what it states of its roots, in the order of the paths.
     pub(crate) projects: Vec<Stated>,
     /// Each missing import whose file would stand at an ignored path, with the rule that ignores it, in their order.
@@ -136,10 +135,10 @@ fn read_texts(cursor: &mut Cursor<'_>) -> Option<Vec<String>> {
 }
 
 /// Returns the calls whose names their files do not work out that `cursor` reads next.
-fn read_unresolved(cursor: &mut Cursor<'_>) -> Option<Vec<UnresolvedAt>> {
+fn read_unresolved(cursor: &mut Cursor<'_>) -> Option<Vec<UnresolvedCall>> {
     (0..cursor.count()?)
         .map(|_| {
-            Some(UnresolvedAt {
+            Some(UnresolvedCall {
                 file: cursor.text()?,
                 called: cursor.text()?,
                 line: NonZeroU32::new(cursor.u32()?)?,

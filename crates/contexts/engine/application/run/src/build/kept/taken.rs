@@ -3,14 +3,14 @@
 
 use std::collections::BTreeMap;
 
-use graph::{Snapshot, Statements};
+use graph::{Snapshot, Statements, UnresolvedCall};
 use ports::{Caches, Entry, GraphKey, Place, Stored, Tree, TreePath};
 
 use super::key::{self, Found};
 use super::record::Record;
 use crate::build::facts::Read;
 use crate::build::link::IgnoredAt;
-use crate::build::listed::{Listed, Said, UnresolvedAt};
+use crate::build::listed::{Listed, Said};
 use crate::build::read::{AsRead, Stated};
 use crate::build::threads::Threads;
 
@@ -28,7 +28,7 @@ pub(crate) struct Taken {
     /// The files that install names.
     pub(crate) installers: Vec<String>,
     /// Each call whose name its file does not work out.
-    pub(crate) unresolved: Vec<UnresolvedAt>,
+    pub(crate) unresolved: Vec<UnresolvedCall>,
     /// Each missing import whose file would stand at an ignored path.
     pub(crate) ignored: Vec<IgnoredAt>,
     /// The content id of each file that linking reads.

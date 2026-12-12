@@ -183,9 +183,10 @@ fn empty(expression: &Expr) -> bool {
 /// string where it is none. The name of `__import__` given a level of 1 or
 /// more is kept after that many dots, as the relative name that a `from`
 /// statement writes for it, and any string where it follows an anchor;
-/// any string where its level is not worked out, or where a name of its
-/// starts with a dot, or is empty at level 0, which it does not import as
-/// written.
+/// any string where its level is not worked out, or where, after no
+/// anchor, a name of its starts with a dot, or is empty at level 0, which
+/// it does not import as written; after an anchor, the name is the
+/// anchor's followed by what is written, as a folded string's is.
 /// Where it is given a list of names, they are imported beneath its module
 /// too: one known name is read as its prefix, followed by the dot that
 /// joins a name to it, none after dots alone, and any other value as any
@@ -209,7 +210,9 @@ pub(super) fn value(folding: &Folding, given: Given<'_>) -> (Option<Start>, Valu
         return (folding.start, values);
     };
     let (start, values) = match level {
-        Level::Top if !dot_first(&values) && !empty_name(&values) => (folding.start, values),
+        Level::Top if folding.start.is_some() || !dot_first(&values) && !empty_name(&values) => {
+            (folding.start, values)
+        }
         Level::Up(dots) if folding.start.is_none() && !dot_first(&values) => {
             (None, below(dots, values))
         }

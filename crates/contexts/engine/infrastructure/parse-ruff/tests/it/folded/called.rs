@@ -210,9 +210,9 @@ fn import_given_a_list_of_names_imports_them_beneath_its_module() {
     );
 }
 
-/// `__import__` given a literal level of 1 or more is kept as the relative name that a `from` statement writes for it, its dots first, a name not worked out as any string after them; at level 0 as written; and as any string where its level is not worked out, where its name follows an anchor at a level of 1 or more, or where its name starts with a dot.
+/// `__import__` given a literal level of 1 or more is kept as the relative name that a `from` statement writes for it, its dots first, a name not worked out as any string after them; at level 0 as written, after its anchor as a folded string is; and as any string where its level is not worked out, where its name follows an anchor at a level of 1 or more, or where, after no anchor, its name starts with a dot.
 ///
-/// Scenario: a file calls `__import__("tools", globals(), locals(), [], 2)`, `__import__("", globals(), fromlist=["util"], level=1)`, `__import__("conf", globals(), level=3, fromlist=["a"])`, `__import__("conf", level=0)`, `__import__("conf", level=depth)`, `__import__(".conf")` and `__import__(name, globals(), level=2)`. Another file, which calls no `globals()` and so binds `__name__` as Python does, calls `__import__(__name__ + "x")` and `__import__(__name__ + "x", level=1)`.
+/// Scenario: a file calls `__import__("tools", globals(), locals(), [], 2)`, `__import__("", globals(), fromlist=["util"], level=1)`, `__import__("conf", globals(), level=3, fromlist=["a"])`, `__import__("conf", level=0)`, `__import__("conf", level=depth)`, `__import__(".conf")` and `__import__(name, globals(), level=2)`. Another file, which calls no `globals()` and so binds `__name__` and `__package__` as Python does, calls `__import__(__name__ + "x")`, `__import__(__name__ + "x", level=1)`, `__import__(__name__ + ".x")`, `__import__(__package__, fromlist=["b"])` and `__import__(__package__ + ".b")`.
 ///
 /// Expected behavior:
 /// - the first is the known string `..tools`, its list empty;
@@ -221,11 +221,11 @@ fn import_given_a_list_of_names_imports_them_beneath_its_module() {
 /// - the fourth is the known string `conf`;
 /// - the fifth and the sixth are any string;
 /// - the seventh is any string after `..`;
-/// - of the other file, the first starts with the module's name and is the known string `x`, and the second is any string.
+/// - of the other file, the first starts with the module's name and is the known string `x`; the second is any string; the third starts with the module's name and is the known string `.x`; the fourth starts with the package's name and is any string after `.`; and the fifth starts with the package's name and is the known string `.b`.
 #[test]
 fn import_at_a_level_is_kept_as_a_relative_name_and_any_string_where_its_level_is_not_worked_out() {
     let source = "__import__(\"tools\", globals(), locals(), [], 2)\n__import__(\"\", globals(), fromlist=[\"util\"], level=1)\n__import__(\"conf\", globals(), level=3, fromlist=[\"a\"])\n__import__(\"conf\", level=0)\n__import__(\"conf\", level=depth)\n__import__(\".conf\")\n__import__(name, globals(), level=2)\n";
-    let anchored = "__import__(__name__ + \"x\")\n__import__(__name__ + \"x\", level=1)\n";
+    let anchored = "__import__(__name__ + \"x\")\n__import__(__name__ + \"x\", level=1)\n__import__(__name__ + \".x\")\n__import__(__package__, fromlist=[\"b\"])\n__import__(__package__ + \".b\")\n";
 
     let facts = read(source);
     let of_the_anchored = read(anchored);
@@ -258,7 +258,13 @@ fn import_at_a_level_is_kept_as_a_relative_name_and_any_string_where_its_level_i
         .collect();
     assert_eq!(
         anchored,
-        [(Some(Anchor::Module), &known(&["x"])), (None, &any())]
+        [
+            (Some(Anchor::Module), &known(&["x"])),
+            (None, &any()),
+            (Some(Anchor::Module), &known(&[".x"])),
+            (Some(Anchor::Package), &after(".")),
+            (Some(Anchor::Package), &known(&[".b"])),
+        ]
     );
 }
 

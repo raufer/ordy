@@ -64,7 +64,7 @@ fn record() -> Record {
         not_admitted: vec!["broken.py".to_owned()],
         capped: vec!["deep.py".to_owned()],
         installers: vec!["plugins.py".to_owned()],
-        unresolved: vec![crate::build::listed::UnresolvedAt {
+        unresolved: vec![graph::UnresolvedCall {
             file: "plugins.py".to_owned(),
             called: "importlib.import_module".to_owned(),
             line: std::num::NonZeroU32::new(12).unwrap(),

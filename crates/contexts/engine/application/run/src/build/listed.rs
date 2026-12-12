@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use graph::TOP;
+use graph::{TOP, UnresolvedCall};
 use ports::{Beside, ReadThrough, Standing, TreePath};
 
 use super::read::Stated;
@@ -240,7 +240,7 @@ impl<'t> Listed<'t> {
         &self,
         projects: Vec<Stated>,
         unread: (Vec<String>, Vec<String>),
-        loading: (Vec<String>, Vec<UnresolvedAt>),
+        loading: (Vec<String>, Vec<UnresolvedCall>),
         contents: BTreeMap<TreePath, [u8; 32]>,
     ) -> Said {
         let (not_admitted, capped) = unread;
@@ -258,17 +258,6 @@ impl<'t> Listed<'t> {
             contents,
         }
     }
-}
-
-/// Holds one call that loads a module whose name its file does not work out (2.86 of `docs/spec/graph.md`): the file's path, what is called, as written, and the line that the call starts on.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct UnresolvedAt {
-    /// The path of the file that writes the call.
-    pub(crate) file: String,
-    /// What is called, as written.
-    pub(crate) called: String,
-    /// The line that the call starts on.
-    pub(crate) line: std::num::NonZeroU32,
 }
 
 /// Holds what a codebase as read says beside its files' facts: what a profile reads of it with its graph, and what a kept graph keeps of it.
@@ -291,7 +280,7 @@ pub(crate) struct Said {
     /// The paths of the files that install names (2.62 of `docs/spec/graph.md`), in the order of the paths.
     pub(crate) installers: Vec<String>,
     /// Each call that loads a module whose name its file does not work out (2.86 of `docs/spec/graph.md`), in the order of the paths, then of the lines.
-    pub(crate) unresolved: Vec<UnresolvedAt>,
+    pub(crate) unresolved: Vec<UnresolvedCall>,
     /// The content id of the bytes of each file that linking reads, by the path at which the tree lists it.
     pub(crate) contents: BTreeMap<TreePath, [u8; 32]>,
 }

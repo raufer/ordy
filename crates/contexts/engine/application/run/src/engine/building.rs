@@ -148,7 +148,7 @@ fn frozen(
     });
     let ignored = ignored.collect();
     let statements = builder.statements();
-    let unresolved = build::unresolved(&builder);
+    let unresolved = builder.unresolved_calls();
     let snapshot = opened(builder).map_err(|refused| unbuilt(folder, &refused))?;
     let linked = Linked {
         found,

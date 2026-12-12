@@ -14,7 +14,7 @@ A crate of the engine's `domain`. It holds what its line names. It depends on `f
 - **The builder and the frozen graph take what a dotted name gives as given, and so a file's kind and its module name:** neither looks a name up in roots or reads a path; `link` looks names up, and `kind` reads a path. A name gives each file that it is said to give, by their paths, or a package with no file, and its parent gives something too; several files may bear one name, and a file's module name is one of the names that give it. Held by `src/graph/tests/names.rs` and `src/build/tests/wellmade.rs`.
 - **An external package is a node that is no file: edges go into it, none leaves it, and no view follows one; a missing import is kept by its file, its name and its hop word.** A package's name gives nothing, of one part or under a first part that gives something; its import root is its first part. A missing import's name from the top stands under a first part that gives something. Held by `src/graph/tests/names.rs`, `src/build/tests/wellmade.rs` and `tests/it/outside.rs`.
 - **A view follows the edges of the graph that it reads up to its point, of the mechanisms named or of every one, and lists its components, a file alone among them, in the order of `src/view/components.rs` or sinks first, its closure, a witness and members as graph 3.3, 3.11 to 3.18 say;** what a page counts of them is that page's. Held by `tests/it/components.rs` and `chains.rs`, `src/view/tests.rs` and `src/algo/tests/chain.rs`.
-- **A codebase is read from what is given, and from no file, clock or setting,** as the docs of `src/link/mod.rs`, `src/roots.rs` and `src/kind.rs` say. Held by `tests/it/`'s `link.rs`, `link/relink.rs`, `link/changed.rs`, `several.rs`, `roots.rs`, `kinds.rs` and `recorded.rs`, and the tests of `src/link/`, `src/roots/` and `src/kind/`.
+- **A codebase is read from what is given, and from no file, clock or setting,** as the docs of `src/link/mod.rs`, `src/roots.rs` and `src/kind.rs` say. Held by `tests/it/`'s `link.rs`, `link/`, `several.rs`, `roots.rs`, `kinds.rs` and `recorded.rs`, and the tests of `src/link/`, `src/roots/` and `src/kind/`.
 - **Every change to what `link`, `roots`, `kind` and a freeze give raises `LINKER`,** so that a cache keyed by it keeps no other linking's graph. Held by `tests/it/link/pinned.rs`, as its doc says.
 
 ## Language
@@ -26,7 +26,7 @@ Owns:
 - **snapshot**: a frozen graph as one run of bytes, `Snapshot`.
 - **frozen graph**: a snapshot's bytes read in place, `Graph`.
 - **role**: which of two compared graphs a graph and its ids are of, `Role`: the base, `Base`, or the head, `Head`.
-- **linking**: reading a codebase as written, `Codebase`, each file a `Written`, into a graph's content, by `link`, numbered `LINKER`, reading `LINKER_READS`; **relinking**, of some files alone, round by round, by `Relinking`, to a `Relinked`; a change's **candidates**, the files whose rows it may move, by `candidates`.
+- **linking**: reading a codebase as written, `Codebase`, each file a `Written`, into a graph's content, by `link`, numbered `LINKER`, reading `LINKER_READS`; **relinking** some files alone, `Relinking`; a change's **candidates**, `candidates`.
 - **id**: the place of a file, a mechanism, a unit or an external package in its graph's order, `FileId`, `MechanismId`, `UnitId`, `ExternalId`.
 - **edge into an external package**: a file's statement that names one, with its hop word, `External`.
 - **manner**: an edge's certainty, hop word and mechanism together, kept in one number of 4 bytes.
@@ -50,7 +50,7 @@ Owns:
 - **layout**: where each part of a snapshot stands and what it holds, as `src/snapshot/layout.rs` states it, under the version `VERSION`.
 - **section**: one list of a snapshot, `Section`.
 - **fault**: what a section holds that the layout does not admit, `Fault`; with its section, one of the reasons why bytes do not open, `OpenError`.
-- **overlay**: imports cut, imports and files added, and a file's edges or edges into external packages given whole, assumed of a graph, `Overlay`.
+- **overlay**: imports cut, imports, files and a file's edges given, assumed of a graph, `Overlay`.
 - **alignment**: two graphs' files paired by path or move, the one bridge between their ids, `Alignment`; their packages paired by name, `Packages`.
 - **difference**: the edges that one of two graphs holds and the other does not, `Difference`; not selector 2.3's, of two sets.
 

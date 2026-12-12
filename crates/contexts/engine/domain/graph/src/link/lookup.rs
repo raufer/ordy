@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use facts::{Defined, Facts, Guard, Within};
 
-use super::codebase::{Codebase, TOP};
+use super::codebase::{Codebase, TOP, Written};
 use super::names::writable;
 use super::order::{Orders, Place, Searched, searched};
 
@@ -156,7 +156,7 @@ pub(super) struct Lookup<'given> {
 /// Returns whether the file of `facts` binds `__path__` at its top level
 /// by an assignment, plain, annotated or augmented, outside the body of a
 /// function, of a class and of an `if TYPE_CHECKING:` (2.37).
-fn extends(facts: &Facts) -> bool {
+pub(super) fn extends(facts: &Facts) -> bool {
     facts.definitions.iter().any(|definition| {
         definition.name == PATH
             && definition.defined == Defined::Assignment
@@ -229,6 +229,15 @@ impl<'given> Lookup<'given> {
     /// Returns the lookup of `codebase`, and what is known of the order
     /// of its roots.
     pub(super) fn of(codebase: &Codebase<'given>) -> (Self, Orders) {
+        Self::extended(codebase, &|file| extends(file.facts))
+    }
+
+    /// Returns the lookup of `codebase`, as [`Lookup::of`] does, where
+    /// `extending` says which files bind `__path__` (2.37).
+    pub(super) fn extended(
+        codebase: &Codebase<'given>,
+        extending: &dyn Fn(&Written<'given>) -> bool,
+    ) -> (Self, Orders) {
         let mut files = BTreeMap::new();
         let mut folders = Folders::default();
         folders.numbers.insert("", 0);
@@ -261,11 +270,7 @@ impl<'given> Lookup<'given> {
         let index = Self {
             paths,
             files,
-            extends: codebase
-                .files
-                .iter()
-                .map(|file| extends(file.facts))
-                .collect(),
+            extends: codebase.files.iter().map(extending).collect(),
             roots: found.map(|root| root.folder).collect(),
             numbers: folders.numbers,
             places,

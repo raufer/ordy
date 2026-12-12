@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Linking held equal to the reference model's reading of a codebase as written, on codebases drawn from seeds; `link/pinned.rs` holds the pin beside `LINKER`.
+//! Linking held equal to the reference model's reading of a codebase as written, on codebases drawn from seeds; `link/pinned.rs` holds the pin beside `LINKER`, and `link/relink.rs` some files relinked equal to the whole codebase linked.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -13,6 +13,7 @@ use ordy_graph::{Builder, Certainty, Codebase, Graph, Head, Loads, Snapshot, lin
 use crate::written::{Written, written};
 
 mod pinned;
+mod relink;
 
 /// Returns the builder that `link` gives for `drawn`, its files given in
 /// an order drawn from `rng`.

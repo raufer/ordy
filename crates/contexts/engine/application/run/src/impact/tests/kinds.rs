@@ -220,14 +220,14 @@ fn an_edited_conftest_owes_the_tests_beneath_its_folder() {
     assert_eq!(impacted.suite.len(), 2);
 }
 
-/// A test is owed by each mechanism that loads a file that the change touches: by a string as possibly, and by a declaration as certainly, as an import is.
+/// A test is owed by each mechanism that loads a file that the change touches: by a string as possibly, and by a declaration as certainly, as an import is; and a test whose call loads a module whose name it does not work out is owed possibly on every change, naming the call.
 ///
 /// Scenario: beside the import of `SHOP`, `tests/test_named.py` loads `shop.rates` by a string folded from two, and `tests/test_stated.py` loads a name that it makes as it runs, beside the comment `# ordy: loads(shop.rates)`; `tests/test_open.py` loads by that name with no comment. The change edits `shop/rates.py`; the chains of the first two are asked.
 ///
 /// Expected behavior:
 /// - `test_named.py` is owed by one possible hop, known by a string, on the string's line;
 /// - `test_stated.py` is owed by one certain hop, known by a declaration, on the comment's line;
-/// - `test_open.py`, whose name nothing states, is not owed, though it loads the same module.
+/// - `test_open.py`, whose name nothing states, is owed possibly by no hop: its call of `importlib.import_module` on line 3 loads a module whose name it does not work out, so it may load any file.
 #[test]
 fn a_test_is_owed_by_a_string_possibly_and_by_a_declaration_certainly() {
     let base = with(
@@ -254,6 +254,10 @@ fn a_test_is_owed_by_a_string_possibly_and_by_a_declaration_certainly() {
         owed(&named),
         these(&[
             ("tests/test_named.py", "possible 1 shop/rates.py"),
+            (
+                "tests/test_open.py",
+                "possible 0 unresolved tests/test_open.py:3 importlib.import_module"
+            ),
             ("tests/test_orders.py", "2 shop/rates.py"),
             ("tests/test_stated.py", "1 shop/rates.py"),
         ])

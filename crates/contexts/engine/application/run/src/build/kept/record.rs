@@ -9,7 +9,9 @@
 //! linking read, with the content id of those bytes and the stamp that the
 //! tree gave the path before they were read, in the order of the paths;
 //! the statements counted at link; the files not admitted, the capped
-//! ones and those that install names; each project's file, with its
+//! ones and those that install names; each call whose name its file does
+//! not work out, with its file, what is called and its line; each
+//! project's file, with its
 //! reading; and each missing import whose file would stand at an ignored
 //! path, with the rule that ignores it. Every number is
 //! little-endian, and every run of bytes follows its length. Bytes of
@@ -20,14 +22,14 @@ use encoded::{Cursor, Writer};
 use facts::seal;
 use std::num::NonZeroU32;
 
-use graph::{Loads, Statements};
+use graph::{Loads, Statements, UnresolvedCall};
 use ports::{Ignoring, Reading, Stamp, StatedRoot};
 
 use crate::build::link::IgnoredAt;
 use crate::build::read::Stated;
 
 /// The major of the records that this build writes and reads.
-const MAJOR: u32 = 3;
+const MAJOR: u32 = 4;
 
 /// Where the head starts: after the major, the seal and the head's length.
 const HEAD: usize = 4 + 8 + 8;
@@ -60,6 +62,8 @@ pub(crate) struct Record {
     pub(crate) capped: Vec<String>,
     /// The files that install names, in the order of the paths.
     pub(crate) installers: Vec<String>,
+    /// Each call whose name its file does not work out, in the order of the paths, then of the lines.
+    pub(crate) unresolved: Vec<UnresolvedCall>,
     /// Each project's file, with what it states of its roots, in the order of the paths.
     pub(crate) projects: Vec<Stated>,
     /// Each missing import whose file would stand at an ignored path, with the rule that ignores it, in their order.
@@ -130,6 +134,32 @@ fn read_texts(cursor: &mut Cursor<'_>) -> Option<Vec<String>> {
     (0..cursor.count()?).map(|_| cursor.text()).collect()
 }
 
+/// Returns the calls whose names their files do not work out that `cursor` reads next.
+fn read_unresolved(cursor: &mut Cursor<'_>) -> Option<Vec<UnresolvedCall>> {
+    (0..cursor.count()?)
+        .map(|_| {
+            Some(UnresolvedCall {
+                file: cursor.text()?,
+                called: cursor.text()?,
+                line: NonZeroU32::new(cursor.u32()?)?,
+            })
+        })
+        .collect()
+}
+
+/// Returns the projects' files, each with its reading, that `cursor` reads next.
+fn read_projects(cursor: &mut Cursor<'_>) -> Option<Vec<Stated>> {
+    (0..cursor.count()?)
+        .map(|_| {
+            Some(Stated {
+                folder: cursor.text()?,
+                file: cursor.text()?,
+                reading: read_reading(cursor)?,
+            })
+        })
+        .collect()
+}
+
 /// Returns the reading that `cursor` reads next.
 fn read_reading(cursor: &mut Cursor<'_>) -> Option<Reading> {
     Some(match cursor.take(1)? {
@@ -171,6 +201,12 @@ impl Record {
         texts(&mut head, &self.not_admitted);
         texts(&mut head, &self.capped);
         texts(&mut head, &self.installers);
+        head.count(self.unresolved.len());
+        for each in &self.unresolved {
+            head.run(each.file.as_bytes());
+            head.run(each.called.as_bytes());
+            head.u32(each.line.get());
+        }
         head.count(self.projects.len());
         for project in &self.projects {
             head.run(project.folder.as_bytes());
@@ -238,15 +274,8 @@ impl Record {
         }
         let (not_admitted, capped) = (read_texts(&mut cursor)?, read_texts(&mut cursor)?);
         let installers = read_texts(&mut cursor)?;
-        let projects = (0..cursor.count()?)
-            .map(|_| {
-                Some(Stated {
-                    folder: cursor.text()?,
-                    file: cursor.text()?,
-                    reading: read_reading(&mut cursor)?,
-                })
-            })
-            .collect::<Option<Vec<Stated>>>()?;
+        let unresolved = read_unresolved(&mut cursor)?;
+        let projects = read_projects(&mut cursor)?;
         let ignored = (0..cursor.count()?)
             .map(|_| {
                 let (file, name, at, by) = (
@@ -279,6 +308,7 @@ impl Record {
             not_admitted,
             capped,
             installers,
+            unresolved,
             projects,
             ignored,
             snapshot,

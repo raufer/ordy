@@ -6,11 +6,12 @@
 //! read what a statement imports, defines and lists; `uses.rs` finds where
 //! a name is used while its module loads, with the names that a
 //! comprehension keeps for itself in `own.rs`; `every.rs` looks at every
-//! expression of a statement, for the dotted strings of `strings.rs`, the
-//! chains of `chains.rs` and the calls of `pytest.rs`, which reads the
-//! fixtures and the requests of a `def` too; `caught.rs` says which `try`
-//! clauses catch an import's failure; and `shape.rs` names the few shapes of
-//! an expression that the others tell apart.
+//! expression of a statement, for the dotted strings and the calls that
+//! name modules of `strings.rs`, the chains of `chains.rs` and the calls of
+//! `pytest.rs`, which reads the fixtures and the requests of a `def` too;
+//! `caught.rs` says which `try` clauses catch an import's failure; and
+//! `shape.rs` names the few shapes of an expression that the others tell
+//! apart.
 
 mod caught;
 mod chains;

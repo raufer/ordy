@@ -5,7 +5,8 @@ use std::collections::BTreeSet;
 use std::num::NonZeroU32;
 
 use facts::{
-    Anchor, Body, Change, Clause, Defined, Extent, Facts, Guard, Imported, Origin, Values, Within,
+    Anchor, Body, Callee, Change, Clause, Defined, Extent, Facts, Guard, Imported, Origin, Values,
+    Within,
 };
 use ordy_graph::{
     Builder, Certainty, Codebase, Found, Given, Graph, Head, Kind, LazyMode, Loads, Rooted, Way,
@@ -13,7 +14,7 @@ use ordy_graph::{
 };
 
 /// Every line of the census: what linking reads, then what it gives.
-pub(crate) const CENSUS: [&str; 89] = [
+pub(crate) const CENSUS: [&str; 98] = [
     "a package's file",
     "a module",
     "a source file",
@@ -76,6 +77,13 @@ pub(crate) const CENSUS: [&str; 89] = [
     "a folded string after a name that `import ... as` binds",
     "a folded string after a name that `from` binds",
     "a declaration of loads",
+    "a call that lists modules by a known name",
+    "a call that lists modules by an open name",
+    "a call that imports by a known name",
+    "a call that imports by an open name",
+    "a call after an anchor",
+    "a call of `patch`",
+    "a call of `resolve_name`",
     "an edge certain at import",
     "an edge certain later",
     "an edge certain for types",
@@ -88,9 +96,11 @@ pub(crate) const CENSUS: [&str; 89] = [
     "an edge through a basedir",
     "an edge through a basedir, possible",
     "an edge by a string",
+    "an edge by discovery",
     "an edge by a declaration",
     "a declared name that names nothing",
     "a declaration of another verb",
+    "an unresolved call",
     "an edge into an external package",
     "a missing import",
     "a missing import caught",
@@ -229,6 +239,31 @@ fn strings(path: &str, facts: &Facts, lines: &mut BTreeSet<&'static str>) {
     }
 }
 
+/// Returns the lines of what linking reads of the calls that name modules
+/// in `facts`: one that lists modules and one that imports one, each by a
+/// known name and by an open one, one after an anchor, and `patch`'s and
+/// `resolve_name`'s.
+fn calls(facts: &Facts, lines: &mut BTreeSet<&'static str>) {
+    for call in &facts.calls {
+        let lists = matches!(call.callee, Callee::WalkPackages | Callee::IterModules);
+        lines.insert(match (lists, &call.value) {
+            (true, Values::Known(_)) => "a call that lists modules by a known name",
+            (true, Values::Open { .. }) => "a call that lists modules by an open name",
+            (false, Values::Known(_)) => "a call that imports by a known name",
+            (false, Values::Open { .. }) => "a call that imports by an open name",
+        });
+        if call.start.is_some() {
+            lines.insert("a call after an anchor");
+        }
+        if call.callee == Callee::Patch {
+            lines.insert("a call of `patch`");
+        }
+        if call.callee == Callee::ResolveName {
+            lines.insert("a call of `resolve_name`");
+        }
+    }
+}
+
 /// Returns the lines of what linking reads of each file of `codebase`
 /// beside its imports: whether it is a package's file, its kind, its
 /// strings and declarations, its lists of lazy modules and, of a package's
@@ -247,6 +282,7 @@ fn files(codebase: &Codebase<'_>, lines: &mut BTreeSet<&'static str>) {
             Kind::Test => "a test file",
         });
         strings(file.path, file.facts, lines);
+        calls(file.facts, lines);
         for list in &file.facts.lazy_modules {
             lines.insert(match list.change {
                 Change::Sets => "a list of lazy modules set",
@@ -335,6 +371,7 @@ fn by_mechanism(
         ordy_graph::BASEDIR if certainty == Certainty::Certain => "an edge through a basedir",
         ordy_graph::BASEDIR => "an edge through a basedir, possible",
         ordy_graph::STRING => "an edge by a string",
+        ordy_graph::DISCOVERY => "an edge by discovery",
         ordy_graph::DECLARED => "an edge by a declaration",
         _ => return None,
     })
@@ -369,6 +406,9 @@ fn given(builder: &Builder, graph: &Graph<'_, Head>, lines: &mut BTreeSet<&'stat
     }
     if !declarations.other.is_empty() {
         lines.insert("a declaration of another verb");
+    }
+    if !builder.unresolved_calls().is_empty() {
+        lines.insert("an unresolved call");
     }
     for (counted, line) in [
         (statements.external, "an edge into an external package"),

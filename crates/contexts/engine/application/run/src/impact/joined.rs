@@ -18,12 +18,24 @@ use super::asked;
 /// touches.
 pub(crate) type Against<'base, 'head> = (Alignment<'base, 'head>, BTreeSet<String>, Touches);
 
-/// Returns why a test is owed, in the engine's own words.
-fn owing(reason: &Reason) -> Owing {
+/// Returns why a test is owed, in the engine's own words, where `said`
+/// names the calls whose names their files do not work out.
+fn owing(reason: &Reason, said: &Said) -> Owing {
     let end = |start: &Start| match start {
         Start::Touched(path) => End::Touched(path.clone()),
         Start::Differing(path) => End::Moved(path.clone()),
-        Start::LoadsAny(path) => End::LoadsAny(path.clone()),
+        Start::LoadsAny(path) => said
+            .unresolved
+            .iter()
+            .find(|each| &each.file == path)
+            .map_or_else(
+                || End::LoadsAny(path.clone()),
+                |each| End::UnresolvedCall {
+                    path: path.clone(),
+                    called: each.called.clone(),
+                    line: each.line,
+                },
+            ),
         Start::Listed(path) => End::Listed(path.clone()),
     };
     match reason {
@@ -109,13 +121,44 @@ fn grounds(
     grounds
 }
 
+/// Returns each test of a selection in the engine's own words, with its
+/// chain as links, against the change of `changes` that owes it, where it
+/// holds one; `said` names the calls whose names their files do not work
+/// out.
+fn owed(
+    tests: Vec<impact::Owed>,
+    (head, said): (&Graph<'_, Head>, &Said),
+    changes: &[Change<'_, '_, '_>],
+) -> Vec<Owed> {
+    tests
+        .into_iter()
+        .map(|test| {
+            let chain = test.chain.as_ref().zip(changes.get(test.against));
+            let chain = chain.map(|(chain, change)| {
+                chain
+                    .steps
+                    .iter()
+                    .map(|step| link(head, change, step))
+                    .collect()
+            });
+            Owed {
+                why: owing(&test.reason, said),
+                path: test.path,
+                chain,
+            }
+        })
+        .collect()
+}
+
 /// Returns the tests that the change of `head` against each of `bases`
 /// owes, with what `said` says of the head's codebase: each file of it not
-/// read whole that the change leaves alone is one that may load any file;
-/// and with what `recording` shows, where it was read fresh, or why it was
-/// not. `resolved` holds the commits, `working` whether the head is the
-/// working tree, `test` the test asked about, where one is, and `chained`
-/// whether each test owed is given with its chain.
+/// read whole that the change leaves alone is one that may load any file,
+/// and so is each file with a call that loads a module whose name it does
+/// not work out (2.86 of `docs/spec/graph.md`), which no change of it owes
+/// every test for; and with what `recording` shows, where it was read
+/// fresh, or why it was not. `resolved` holds the commits, `working`
+/// whether the head is the working tree, `test` the test asked about, where
+/// one is, and `chained` whether each test owed is given with its chain.
 ///
 /// # Errors
 ///
@@ -138,11 +181,16 @@ pub(crate) fn impacted(
         Ok(recording) => (Some(recording), None),
         Err(unrecorded) => (None, Some(unrecorded)),
     };
+    let loads_any: BTreeSet<&str> = unread
+        .iter()
+        .copied()
+        .chain(said.unresolved.iter().map(|each| each.file.as_str()))
+        .collect();
     let changes: Vec<Change<'_, '_, '_>> = bases
         .iter()
         .map(|(aligned, touched, touches)| {
             let touched = touched.iter().map(String::as_str);
-            let change = Change::new(aligned, touched, unread.iter().copied());
+            let change = Change::new(aligned, touched, loads_any.iter().copied());
             change.recorded(touches.clone(), read.as_ref())
         })
         .collect();
@@ -168,24 +216,7 @@ pub(crate) fn impacted(
         .map(|cause| cause.start.as_str())
         .find(|start| head.file(start).is_some() && !graph::test_module(start))
         .map(str::to_owned);
-    let tests = tests
-        .into_iter()
-        .map(|test| {
-            let chain = test.chain.as_ref().zip(changes.get(test.against));
-            let chain = chain.map(|(chain, change)| {
-                chain
-                    .steps
-                    .iter()
-                    .map(|step| link(head, change, step))
-                    .collect()
-            });
-            Owed {
-                why: owing(&test.reason),
-                path: test.path,
-                chain,
-            }
-        })
-        .collect();
+    let tests = owed(tests, (head, said), &changes);
     Ok(Impacted {
         commit: resolved.head,
         working,

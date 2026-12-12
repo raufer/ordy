@@ -69,6 +69,9 @@ fn owed(impacted: &Impacted) -> Vec<(&str, String)> {
                         End::Moved(path) => format!("moved {path}"),
                         End::LoadsAny(path) => format!("any {path}"),
                         End::Listed(path) => format!("listed {path}"),
+                        End::UnresolvedCall { path, called, line } => {
+                            format!("unresolved {path}:{line} {called}")
+                        }
                     };
                     let by = match &test.why {
                         Owing::Recorded { .. } => "recorded ",

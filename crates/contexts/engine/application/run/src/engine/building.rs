@@ -191,13 +191,14 @@ fn frozen(
     });
     let ignored = ignored.collect();
     let statements = builder.statements();
+    let unresolved = builder.unresolved_calls();
     let snapshot = opened(builder).map_err(|refused| unbuilt(folder, &refused))?;
     let linked = Linked {
         found,
         statements,
         ignored,
     };
-    Ok((snapshot, read.said(), linked))
+    Ok((snapshot, read.said(unresolved), linked))
 }
 
 /// Returns the profile of the codebase `read` from the files at `revision` under `folder`, as [`frozen`] links it, with no graph kept or taken: what the tests ask of a codebase that no tree gives.
@@ -339,7 +340,7 @@ where
                 let said = listed.said(
                     taken.projects,
                     taken.unread,
-                    taken.installers,
+                    (taken.installers, taken.unresolved),
                     taken.contents,
                 );
                 let files: Vec<&str> = said

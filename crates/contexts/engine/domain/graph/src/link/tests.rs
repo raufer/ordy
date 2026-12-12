@@ -218,6 +218,7 @@ fn says(imports: Vec<Placed<Import>>, definitions: Vec<Placed<Definition>>) -> F
         catching: Vec::new(),
         installs: false,
         main_guards: Vec::new(),
+        calls: Vec::new(),
     }
 }
 

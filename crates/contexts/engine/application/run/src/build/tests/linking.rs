@@ -10,10 +10,10 @@ use crate::profile::Profile;
 /// Returns the profile of `read` linked under the roots that `given` gives, or under those of its projects where none is, or why it has none.
 pub(super) fn profile_of(read: &AsRead, given: &[&str]) -> Result<Profile, graph::Unfound> {
     let given: Vec<String> = given.iter().map(|root| (*root).to_owned()).collect();
-    let said = read.said();
     let files: Vec<&str> = read.files.iter().map(|(path, _)| path.as_str()).collect();
     let found = roots_found(&files, &read.projects, &given)?;
     let builder = linked(read, &found, &|_| false).unwrap();
+    let said = read.said(builder.unresolved_calls());
     let statements = builder.statements();
     let snapshot = builder.freeze().unwrap();
     let linked = Linked {

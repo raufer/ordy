@@ -110,7 +110,7 @@ fn chained() -> Impacted {
     }
 }
 
-/// Returns a change whose lists are longer than the answer names, against `main`, in a cut history: 25 tests, each two hops from a file of its own that the change leaves alone, one that may load any file, or itself; and 22 files that no test reaches.
+/// Returns a change whose lists are longer than the answer names, against `main`, in a cut history: 25 tests, each two hops from a file of its own that the change leaves alone, one that may load any file, one whose call loads a module whose name it does not work out, or itself, the test's own such call among them; and 22 files that no test reaches.
 fn long() -> Impacted {
     let tests: Vec<Owed> = (0..25)
         .map(|at| {
@@ -119,10 +119,26 @@ fn long() -> Impacted {
                 0 => (End::Moved(path.clone()), 0),
                 1 => (End::LoadsAny(path.clone()), 0),
                 2 => (End::LoadsAny("shop/legacy.py".to_owned()), 1),
+                3 => (
+                    End::UnresolvedCall {
+                        path: "shop/plugins.py".to_owned(),
+                        called: "importlib.import_module".to_owned(),
+                        line: std::num::NonZeroU32::MIN.saturating_add(6),
+                    },
+                    1,
+                ),
+                4 => (
+                    End::UnresolvedCall {
+                        path: path.clone(),
+                        called: "__import__".to_owned(),
+                        line: std::num::NonZeroU32::MIN.saturating_add(2),
+                    },
+                    0,
+                ),
                 _ => (End::Moved(format!("shop/part_{at:02}.py")), 2),
             };
             let sure = match end {
-                End::LoadsAny(_) => Sure::Possible,
+                End::LoadsAny(_) | End::UnresolvedCall { .. } => Sure::Possible,
                 End::Moved(_) | End::Touched(_) | End::Listed(_) => Sure::Certain,
             };
             reached(&path, sure, end, hops)
@@ -198,7 +214,7 @@ fn golden(case: &str, form: Form) -> PathBuf {
 
 /// Every answer of the leaf `impact` is its golden, in the form of the line and in its rendering; a result exits `0` whatever it holds, and a refusal with its class.
 ///
-/// Scenario: six cases are answered twice, as they are and with `--human`: `impact` on the tree of the page's example; that change asked about `tests/test_orders.py`, with its chain; a change whose lists are longer than 20, against `--base main`, its tests reached through files that the change leaves alone and files that may load any file; a change that reaches nothing; `impact` with no default branch, which offers `origin/main`; and `describe impact`; each text is compared with its golden.
+/// Scenario: six cases are answered twice, as they are and with `--human`: `impact` on the tree of the page's example; that change asked about `tests/test_orders.py`, with its chain; a change whose lists are longer than 20, against `--base main`, its tests reached through files that the change leaves alone, files that may load any file, a file whose call loads a module whose name it does not work out and such a call of the test itself; a change that reaches nothing; `impact` with no default branch, which offers `origin/main`; and `describe impact`; each text is compared with its golden.
 ///
 /// Expected behavior:
 /// - the line is the golden under `goldens/impact/json/`, and the rendering the golden under `goldens/impact/human/`, to the byte;

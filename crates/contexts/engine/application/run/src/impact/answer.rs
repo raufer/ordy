@@ -195,6 +195,18 @@ pub enum End {
     Moved(String),
     /// The change leaves it alone, and it may load any file.
     LoadsAny(String),
+    /// The change leaves it alone, and it may load any file: a call of it
+    /// loads a module whose name it does not work out (2.86 of
+    /// `docs/spec/graph.md`), the first such call by what is called, as
+    /// written, and its line.
+    UnresolvedCall {
+        /// The path of the file.
+        path: String,
+        /// What the call calls, as written.
+        called: String,
+        /// The line that the call starts on.
+        line: std::num::NonZeroU32,
+    },
     /// A folder whose entries the change touches, or `**`, every path.
     Listed(String),
 }
@@ -204,9 +216,11 @@ impl End {
     #[must_use]
     pub fn path(&self) -> &str {
         match self {
-            Self::Touched(path) | Self::Moved(path) | Self::LoadsAny(path) | Self::Listed(path) => {
-                path
-            }
+            Self::Touched(path)
+            | Self::Moved(path)
+            | Self::LoadsAny(path)
+            | Self::Listed(path)
+            | Self::UnresolvedCall { path, .. } => path,
         }
     }
 }

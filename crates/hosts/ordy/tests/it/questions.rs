@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The program's questions over a working tree: `ordy why`, `ordy reach` and `ordy dependents` of a repository that `git` made, asked from its top and from a folder below it, read by the engine that the program composes, and following the edges by a string and by a declaration; and the reach of tests that import their helpers by bare names, held to what pytest ran.
+//! The program's questions over a working tree: `ordy why`, `ordy reach` and `ordy dependents` of a repository that `git` made, asked from its top and from a folder below it, read by the engine that the program composes, and following the edges by a string and by a declaration; and the reach of tests that import their helpers by bare names, held to what pytest ran, and of programs that load modules by calls that name them, held to what `CPython` loaded.
 
 use std::path::Path;
 
@@ -309,5 +309,130 @@ fn the_reach_of_a_test_that_imports_a_helper_by_its_bare_name_is_what_pytest_ran
     ];
     for (test, files) in ran {
         assert_eq!(reach(test), files, "{test}");
+    }
+}
+
+/// The files of a package of plugins and a module of models, beside six programs, each loading them by one call that names modules.
+const CALLED: [(&str, &str); 13] = [
+    ("app/__init__.py", ""),
+    ("app/models.py", "class Thing:\n    pass\n"),
+    ("app/plugins/__init__.py", ""),
+    ("app/plugins/csv.py", ""),
+    ("app/plugins/deep/__init__.py", ""),
+    ("app/plugins/deep/json.py", ""),
+    ("helpers.py", ""),
+    (
+        "run_walk.py",
+        "import pkgutil\nimport app.plugins as plugins\n\nfor found in pkgutil.walk_packages(plugins.__path__, plugins.__name__ + \".\"):\n    __import__(found.name)\n",
+    ),
+    (
+        "run_import.py",
+        "import importlib\n\nimportlib.import_module(\"helpers\")\n",
+    ),
+    (
+        "run_patch.py",
+        "from unittest import mock\n\nwith mock.patch(\"app.models.Thing\"):\n    pass\n",
+    ),
+    (
+        "run_resolve.py",
+        "import pkgutil\n\npkgutil.resolve_name(\"app.models:Thing\")\n",
+    ),
+    (
+        "run_dunder.py",
+        "__import__(\"app.plugins\", fromlist=[\"csv\"])\n",
+    ),
+    (
+        "run_spec.py",
+        "import importlib.util\n\nimportlib.util.find_spec(\"app.plugins.csv\")\n",
+    ),
+];
+
+/// The reach of each program that loads modules by a call that names them holds each file that `CPython` loaded when it ran, and, where the call's argument is read wider than the run takes it, the files that it may load.
+///
+/// Scenario: the files of `CALLED` are written, and each program is imported alone by `CPython` 3.15.2, offline, under `python3 -I -B` with the top of the files first on its path; the files that each import added to `sys.modules` are listed. `run_walk.py` loaded `app/__init__.py`, `app/plugins/__init__.py`, `app/plugins/csv.py`, `app/plugins/deep/__init__.py` and `app/plugins/deep/json.py`; `run_import.py` loaded `helpers.py`; `run_patch.py` and `run_resolve.py` each loaded `app/__init__.py` and `app/models.py`; `run_dunder.py` loaded `app/__init__.py`, `app/plugins/__init__.py` and `app/plugins/csv.py`; and `run_spec.py` loaded `app/__init__.py` and `app/plugins/__init__.py`, and found `app/plugins/csv.py` without running it. In a folder of its own, `git init` makes a repository of the files, and the program is asked `reach` of each program.
+///
+/// Expected behavior:
+/// - the repository is made;
+/// - the reach of `run_walk.py`, `run_import.py`, `run_patch.py` and `run_resolve.py` is exactly the program and each file that its run loaded, those that only the call names as possible;
+/// - the reach of `run_dunder.py` holds what its run loaded and, as possible, every file under `app/plugins`, since the names of its list are not read; and that of `run_spec.py` what its run loaded and, as possible, `app/plugins/csv.py`, which it found.
+#[test]
+fn the_reach_of_a_call_that_names_modules_holds_what_cpython_loaded() {
+    let (top, home) = fresh("questions-called").unwrap();
+    for (path, text) in CALLED {
+        placed(&top, path, text).unwrap();
+    }
+    let made = ran(
+        "git",
+        &["init", "--quiet"],
+        &top,
+        &[("HOME", home.as_path())],
+    )
+    .unwrap();
+
+    let reach = |program: &str| {
+        let (output, _) = asked(&["reach", &format!("//{program}")], &top, &home).unwrap();
+        listed(&output.unwrap(), "files", "path")
+    };
+
+    assert!(made.status.success());
+    let plugins = [
+        "app/__init__.py possible",
+        "app/plugins/__init__.py possible",
+        "app/plugins/csv.py possible",
+        "app/plugins/deep/__init__.py possible",
+        "app/plugins/deep/json.py possible",
+    ];
+    let ran = [
+        (
+            "run_walk.py",
+            vec![
+                "app/__init__.py certain",
+                "app/plugins/__init__.py certain",
+                "app/plugins/csv.py possible",
+                "app/plugins/deep/__init__.py possible",
+                "app/plugins/deep/json.py possible",
+                "run_walk.py certain",
+            ],
+        ),
+        (
+            "run_import.py",
+            vec!["helpers.py possible", "run_import.py certain"],
+        ),
+        (
+            "run_patch.py",
+            vec![
+                "app/__init__.py possible",
+                "app/models.py possible",
+                "run_patch.py certain",
+            ],
+        ),
+        (
+            "run_resolve.py",
+            vec![
+                "app/__init__.py possible",
+                "app/models.py possible",
+                "run_resolve.py certain",
+            ],
+        ),
+        (
+            "run_dunder.py",
+            plugins
+                .iter()
+                .copied()
+                .chain(["run_dunder.py certain"])
+                .collect(),
+        ),
+        (
+            "run_spec.py",
+            vec![
+                "app/__init__.py possible",
+                "app/plugins/__init__.py possible",
+                "app/plugins/csv.py possible",
+                "run_spec.py certain",
+            ],
+        ),
+    ];
+    for (program, files) in ran {
+        assert_eq!(reach(program), files, "{program}");
     }
 }

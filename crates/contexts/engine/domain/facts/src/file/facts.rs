@@ -5,13 +5,14 @@
 //! of it, and its pragmas; then what minor 2 appends: the values of its
 //! computed strings; then what minor 3 appends: the `try` clauses whose
 //! statements catch an import's failure; then what minor 4 appends: the
-//! main guards.
+//! main guards; then what minor 5 appends: the calls that import, list or
+//! run modules by their names.
 
 use serde::{Deserialize, Serialize};
 
 use super::chain::Chain;
 use super::definition::Definition;
-use super::folded::Folded;
+use super::folded::{Call, Folded};
 use super::header::{Extractor, Header, ParseStatus};
 use super::import::Import;
 use super::names::Names;
@@ -27,8 +28,9 @@ use super::within::{Body, Catching, Clause, Enclosure, Guard, Raised, Within};
 /// same bytes give the same facts whatever reads them, and in whatever
 /// order a tree's files are read. The lists from `strings` to `pragmas` are
 /// those that minor 1 of the codec appends, `folded` the one that minor 2
-/// appends, `catching` the one that minor 3 appends, and `main_guards` the
-/// one that minor 4 appends: facts read from the
+/// appends, `catching` the one that minor 3 appends, `main_guards` the
+/// one that minor 4 appends, and `calls` the one that minor 5 appends:
+/// facts read from the
 /// bytes of an earlier minor hold none of what a later one appends, and are
 /// not [`Facts::whole`] for an extractor that reads them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,6 +91,10 @@ pub struct Facts {
     /// the file runs as the program, never where its module is imported.
     /// In the order of their indices.
     pub main_guards: Vec<u32>,
+    /// Each call that imports a module by its name, lists the modules
+    /// under a package, or runs Python, in the order that the file writes
+    /// them, by where each starts.
+    pub calls: Vec<Call>,
 }
 
 impl Facts {
@@ -129,6 +135,7 @@ impl Facts {
     ///     catching: Vec::new(),
     ///     installs: false,
     ///     main_guards: Vec::new(),
+    ///     calls: Vec::new(),
     /// };
     ///
     /// assert_eq!(facts.within(Some(1)), [&class, &Within::Guard(Guard::If)]);
@@ -194,6 +201,7 @@ impl Facts {
     ///     catching: vec![Catching { clause: 0, catches: Catches::ModuleNotFoundError }],
     ///     installs: false,
     ///     main_guards: Vec::new(),
+    ///     calls: Vec::new(),
     /// };
     ///
     /// assert!(facts.caught(Some(1), Raised::ModuleNotFoundError));
@@ -270,6 +278,7 @@ impl Facts {
     ///     catching: Vec::new(),
     ///     installs: false,
     ///     main_guards: vec![0],
+    ///     calls: Vec::new(),
     /// };
     ///
     /// assert!(facts.in_main_guard(Some(0)));

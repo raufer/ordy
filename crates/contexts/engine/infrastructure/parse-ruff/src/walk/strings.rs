@@ -16,16 +16,21 @@
 //! is not kept. Chains are kept once so too (`chains.rs`), by [`Once`], and
 //! so are the kept values of computed strings, for each anchor and value,
 //! which `folded/` gives before the walk, at the computed string's start.
+//!
+//! A call that imports, lists or runs modules by their names is kept at
+//! each place that one stands, never once, with the value of its argument
+//! that names them as `folded/` folded it: any string where it was not
+//! folded, or where the call is not given that argument.
 
 use std::collections::HashMap;
 use std::collections::hash_map::{Entry, RandomState};
 use std::hash::{BuildHasher, BuildHasherDefault, Hasher};
 
-use facts::{Anchor, Chain, Folded, Literal};
-use ruff_python_ast::{Expr, ExprStringLiteral};
+use facts::{Anchor, Call, Chain, Folded, Literal, Values};
+use ruff_python_ast::{Expr, ExprCall, ExprStringLiteral};
 
 use super::statements::Walk;
-use crate::folded::Start;
+use crate::folded::{Start, callee, given};
 
 /// A thing that the facts keep once in each innermost enclosure: its text
 /// and that enclosure.
@@ -195,5 +200,72 @@ impl Walk<'_> {
                 true
             })
         });
+    }
+}
+
+/// Returns any string, the value of an argument not worked out.
+fn any_string() -> Values {
+    Values::Open {
+        prefix: String::new(),
+        suffix: String::new(),
+    }
+}
+
+impl Walk<'_> {
+    /// Keeps `call` where it imports, lists or runs modules by their names.
+    pub(super) fn keep_call(&mut self, call: &ExprCall) {
+        let Some((callee, written)) = callee(call) else {
+            return;
+        };
+        let folded = given(call, callee)
+            .expression()
+            .and_then(|argument| self.folds.of_argument(argument));
+        let (start, value) = folded.map_or_else(
+            || (None, any_string()),
+            |(start, value)| (start, value.clone()),
+        );
+        // The call ends with its arguments' closing bracket.
+        let end = call.arguments.range.end().to_usize();
+        let last = self.lines.place(end.saturating_sub(1)).line;
+        let within = self.stands();
+        self.found.calls.push(Call {
+            callee,
+            called: written,
+            // An import is named, until the walk ends, by where its name
+            // starts (`anchor_calls`).
+            start: start.map(|start| match start {
+                Start::Module => Anchor::Module,
+                Start::Package => Anchor::Package,
+                Start::Imported(at) => Anchor::Imported(at),
+            }),
+            value,
+            place: self.lines.place(call.range_start.to_usize()),
+            last,
+            within,
+        });
+    }
+
+    /// Names the import of each call's anchor by its index among the facts'
+    /// imports, which the walk has all read now; a call whose import is not
+    /// among them is read as given any string. The calls are put in the
+    /// order of where they start.
+    pub(super) fn anchor_calls(&mut self) {
+        let aliases = &self.aliases;
+        for call in &mut self.found.calls {
+            let Some(Anchor::Imported(at)) = call.start else {
+                continue;
+            };
+            let index = aliases
+                .binary_search(&at)
+                .ok()
+                .and_then(|index| u32::try_from(index).ok());
+            if let Some(index) = index {
+                call.start = Some(Anchor::Imported(index));
+            } else {
+                call.start = None;
+                call.value = any_string();
+            }
+        }
+        self.found.calls.sort_by_key(|call| call.place);
     }
 }

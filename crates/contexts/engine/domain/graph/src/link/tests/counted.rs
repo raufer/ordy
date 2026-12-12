@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The lookups held, by counts and no clock, to asking few questions of the order on a tree whose orders no program could go over, a name that passes through a package of many `__init__.py`; and to questions, files visited and prefixes read that grow with a codebase's projects as they are said to (2.36, 2.54, 2.57 and 2.59 of `docs/spec/graph.md`).
+//! The lookups held, by counts and no clock, to asking few questions of the order on a tree whose orders no program could go over, a name that passes through a package of many `__init__.py`; and to questions, files visited and prefixes read that grow with a codebase's projects as they are said to (2.36, 2.54, 2.57 and 2.59 of `docs/spec/graph.md`); and a file whose names give no file to reading nothing of its own name (2.72).
 
 use super::super::lookup::Lookup;
 use super::super::order::{NOTHING, counted};
@@ -7,7 +7,8 @@ use super::super::walk::Lookups;
 use super::super::{Codebase, IMPORT_STATEMENT, LazyMode, PARENT_PACKAGE, Written, link};
 use super::{defines, from, loaded, may, module, says, stated, sure};
 use crate::{Graph, Head, Kind};
-use facts::Facts;
+use facts::{Call, Callee, Facts, Place, Values};
+use std::num::NonZeroU32;
 
 /// A name that passes through a package of 112 `__init__.py` is read with a few hundred questions of the order, and no order is gone over.
 ///
@@ -192,6 +193,52 @@ fn linking_asks_of_the_holders_of_a_package_once_and_not_once_for_each_project_f
 
     assert_eq!(of_the_stacked, [2 * 8, 2 * 16, 2 * 32]);
     assert_eq!(of_the_shared, [2 * 9, 2 * 17, 2 * 33]);
+}
+
+/// A portion of a namespace package whose one call imports a module of the standard library is linked with no more questions of the order than one that calls nothing, and one more prefix read for each project.
+///
+/// Scenario: the members are two codebases of 32 projects that each hold the packages `a` and `a.b`, whose `__init__.py` bind `__path__`, and a module of their own in them: as they are, and with each `__init__.py` calling `__import__("pkgutil")` on line 2 as well, as a portion that extends its path through `pkgutil` does. That name gives no file of the codebase. Each codebase is linked, and the questions put of the order and the prefixes read are counted.
+///
+/// Expected behavior:
+/// - the codebase whose `__init__.py` call puts as many questions as the one whose `__init__.py` do not, and reads 32 prefixes more: `pkgutil`, once with each project first. A file reads its own module name only where one of its names gives a file, so that no `__init__.py` reads its own on the orders that count for it, its root first among the 32;
+/// - the two graphs are the same.
+#[test]
+fn a_portion_whose_call_gives_no_file_reads_nothing_of_its_own_name() {
+    let calling = |mut made: Made| {
+        let call = Call {
+            callee: Callee::Import,
+            called: Some("__import__".to_owned()),
+            start: None,
+            value: Values::Known(vec!["pkgutil".to_owned()]),
+            place: Place {
+                line: NonZeroU32::new(2).unwrap(),
+                column: NonZeroU32::MIN,
+            },
+            last: NonZeroU32::new(2).unwrap(),
+            within: None,
+        };
+        for (path, facts) in &mut made.0 {
+            if path.ends_with("__init__.py") {
+                facts.calls.push(call.clone());
+            }
+        }
+        made
+    };
+    let linked = |made: &Made| {
+        over(made, |codebase| {
+            counted::taken();
+            counted::prefixes();
+            let snapshot = link(codebase).unwrap().freeze().unwrap();
+            let counts = (counted::taken(), counted::prefixes());
+            (counts, snapshot.as_bytes().to_vec())
+        })
+    };
+
+    let (plain, of_the_plain) = linked(&stacked(32));
+    let (called, of_the_called) = linked(&calling(stacked(32)));
+
+    assert_eq!(called, (plain.0, plain.1 + 32));
+    assert!(of_the_called == of_the_plain, "the two graphs differ");
 }
 
 /// Ways that are alike are made one by a visit of each file that each of them met, and by one reading of each way's files.

@@ -57,14 +57,15 @@ pub(crate) fn give(linking: &mut Linking<'_, '_>, builder: &mut Builder) {
         if asks.names.is_empty() {
             continue;
         }
-        let own = own(linking, file, written.path, named.as_ref());
+        let mut read = Read {
+            file,
+            path: written.path,
+            named: named.as_ref(),
+            own: None,
+            under: &mut under,
+        };
         let mut edges = Edges::new();
         for ask in &once(asks.names) {
-            let read = Read {
-                file,
-                own: &own,
-                under: &mut under,
-            };
             read.one(linking, builder, ask, &mut edges);
         }
         put_edges(builder, written.path, edges, &|target| linking.path(target));
@@ -129,30 +130,50 @@ fn own(
     own
 }
 
-/// One file while its names are read: its place, the files that its own
-/// module name loads, and the files under each package read so far.
-struct Read<'own, 'under> {
+/// One file while its names are read: its place, its path and its module
+/// name, the files that its own module name loads once they are read, and
+/// the files under each package read so far.
+struct Read<'file, 'given, 'under> {
     /// The file's place in the codebase's list.
     file: usize,
-    /// The file itself and the packages on the way to its own module name.
-    own: &'own BTreeSet<usize>,
+    /// The file's path.
+    path: &'file str,
+    /// The file's module name.
+    named: Option<&'file Named<'given>>,
+    /// The file itself and the packages on the way to its own module name,
+    /// read at the first file that one of its names gives: a file whose
+    /// names give none never reads them, as a portion of a namespace
+    /// package that asks only for a module of the standard library does,
+    /// whose own name may be looked up through every root that holds a
+    /// portion.
+    own: Option<BTreeSet<usize>>,
     /// The files under each package read so far.
     under: &'under mut Under,
 }
 
-impl Read<'_, '_> {
+impl Read<'_, '_, '_> {
+    /// Returns whether the file is the file at `target` or loads it before
+    /// itself (2.72), reading what it loads so at the first such question.
+    fn is_own(&mut self, linking: &mut Linking<'_, '_>, target: usize) -> bool {
+        let (file, path, named) = (self.file, self.path, self.named);
+        let own = self
+            .own
+            .get_or_insert_with(|| own(linking, file, path, named));
+        own.contains(&target)
+    }
+
     /// Keeps among `edges` the edges of `ask`, and gives `builder` the edges
     /// to the files under a package that it names, where it is the start of
     /// an open folded string, and the name where a declaration lists it and
     /// it names nothing.
     fn one(
-        self,
+        &mut self,
         linking: &mut Linking<'_, '_>,
         builder: &mut Builder,
         ask: &Ask,
         edges: &mut Edges,
     ) {
-        let path = linking.path(self.file).unwrap_or_default();
+        let path = self.path;
         if !dotted(&ask.name) {
             if ask.by == By::Declared {
                 builder.declared_missing(path, ask.line, &ask.name);
@@ -170,7 +191,7 @@ impl Read<'_, '_> {
             By::Discovery => DISCOVERY,
         };
         for (target, _, certainty) in folded.edges {
-            if !self.own.contains(&target) {
+            if !self.is_own(linking, target) {
                 let certainty = match ask.by {
                     By::String | By::Open | By::Discovery => Certainty::Possible,
                     By::Declared => certainty,
@@ -198,7 +219,11 @@ impl Read<'_, '_> {
                 .under
                 .entry(folders)
                 .or_insert_with(|| index.under(&way.path).into());
-            beneath.extend(files.iter().filter(|file| !self.own.contains(file)));
+            for file in Rc::clone(files).iter() {
+                if !self.is_own(linking, *file) {
+                    beneath.insert(*file);
+                }
+            }
         }
         let to: Vec<&str> = beneath
             .iter()

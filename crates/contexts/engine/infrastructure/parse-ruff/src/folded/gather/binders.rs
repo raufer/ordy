@@ -8,9 +8,9 @@ use ruff_python_ast::{
     Comprehension, Expr, ExprLambda, Parameters, Pattern, TypeParam, TypeParams,
 };
 
+use super::Gather;
 use super::expressions::{FREE, Step};
-use super::gather::Gather;
-use super::scopes::{Each, How, Kind, Private};
+use crate::folded::scopes::{Each, How, Kind, Private};
 
 impl<'a> Gather<'a> {
     /// Binds `name`, which `:=` binds in the scope at `scope`: in the

@@ -17,12 +17,12 @@ use ruff_python_ast::{
     InterpolatedStringElement, InterpolatedStringElements, Operator, Pattern,
 };
 
-use super::called::callee;
-use super::candidate::{computed, head, start};
-use super::gather::Gather;
-use super::kept::begins;
-use super::scopes::Each;
-use super::unseen::Through;
+use super::Gather;
+use crate::folded::called::callee;
+use crate::folded::candidate::{computed, head, start};
+use crate::folded::kept::begins;
+use crate::folded::scopes::Each;
+use crate::folded::unseen::Through;
 
 /// Where an expression stands among the operands of computed strings.
 #[derive(Clone, Copy)]

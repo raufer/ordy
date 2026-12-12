@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Goes through a module's statements once, at any depth, for its scopes,
 //! the way each binds each name, and the computed strings to fold, which
-//! `expressions.rs` finds in every expression.
+//! `gather/expressions.rs` finds in every expression, with the names that
+//! `gather/binders.rs` binds.
 //!
 //! What a statement evaluates where it stands, its decorators, its
 //! defaults, its annotations and a class's bases, is read in the scope
@@ -18,10 +19,14 @@ use ruff_python_ast::{
 };
 
 use super::called::Called;
-use super::expressions::Step;
 use super::scopes::{Declared, Each, How, Imports, Kind, Name, Private, Scope, Scopes, Unseen};
 use super::unseen::Writes;
 use crate::walk::written_as;
+
+mod binders;
+mod expressions;
+
+use expressions::Step;
 
 /// A computed string to fold: where it starts, the expression, and the
 /// scope that it is read in.
@@ -60,7 +65,7 @@ pub(super) struct Gather<'a> {
     /// What lets the file bind names where the text does not say.
     pub(super) writes: Writes<'a>,
     /// The steps that wait, of the expressions being gone through.
-    pub(super) steps: Vec<Step<'a>>,
+    steps: Vec<Step<'a>>,
 }
 
 impl<'a> Gather<'a> {

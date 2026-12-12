@@ -3,14 +3,16 @@
 //!
 //! A package that an edge given goes into, and that the graph names none
 //! of, takes its place among the graph's names by their order; a package
-//! that only the edges given away went into is named no more. Every other
-//! file's edges then go into each package at its place overlaid.
+//! that only the edges given away, or those of files removed, went into is
+//! named no more. Every other file's edges then go into each package at its
+//! place overlaid.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::assumed::Overlay;
 use super::error::OverlayError;
 use super::files::Files;
+use super::names::Names;
 use crate::line;
 use crate::name::{first_part, is_dotted, is_one_part};
 use crate::snapshot::{EXTERNALS, Section, Sections, Writer, between, place};
@@ -33,6 +35,8 @@ pub(super) struct Outside<'text> {
     /// The edges of each file whose edges are given, by its place among the
     /// files overlaid, in their order.
     given: BTreeMap<u32, Vec<Kept>>,
+    /// Whether files are removed, whose edges go with them.
+    removed: bool,
 }
 
 /// The four sections of the edges into external packages, written out:
@@ -51,18 +55,20 @@ pub(super) struct Edges {
 impl<'text> Outside<'text> {
     /// Returns the edges into external packages of the graph whose sections
     /// are `sections` overlaid by `overlay`, whose files overlaid are
-    /// `files`.
+    /// `files` and whose table of names overlaid is `table`.
     ///
     /// # Errors
     ///
     /// Returns [`OverlayError::ImportRoot`] for the first package, in order,
-    /// that an edge given goes into and that names none, as a freeze refuses
+    /// that an edge given goes into, or where the table is written again,
+    /// that an edge kept goes into, and that names none, as a freeze refuses
     /// it; and [`OverlayError::TooLarge`] where the packages are more than a
     /// snapshot counts.
     pub(super) fn of(
         sections: &Sections<'text>,
         files: &Files<'_>,
         overlay: &'text Overlay,
+        table: &Names<'_>,
     ) -> Result<Self, OverlayError> {
         let texts = sections.texts(Section::ExternalNameOffsets, Section::ExternalNameText);
         let held: Vec<&'text str> = (0..texts.len()).filter_map(|at| texts.text(at)).collect();
@@ -70,62 +76,113 @@ impl<'text> Outside<'text> {
             names: None,
             places: Vec::new(),
             given: BTreeMap::new(),
+            removed: !files.removed.is_empty(),
         };
-        if overlay.entering.is_empty() {
-            return Ok(outside);
-        }
-        let wanted = overlay.entering.values().flatten();
-        let wanted: BTreeSet<&str> = wanted.map(|(name, ..)| name.as_str()).collect();
         let modules = sections.texts(Section::ModuleNameOffsets, Section::ModuleNameText);
-        let gives = |name: &str| modules.find(name).is_some();
+        let gives = |name: &str| {
+            table
+                .holds(name)
+                .unwrap_or_else(|| modules.find(name).is_some())
+        };
         let fits = |name: &str| {
             let rooted = is_one_part(name) || gives(first_part(name));
             is_dotted(name) && rooted && !gives(name)
         };
+        let renamed = !table.same();
+        let refused = |names: &[&str]| {
+            let unfit = names.iter().find(|name| !fits(name));
+            unfit.map_or(Ok(()), |package| {
+                Err(OverlayError::ImportRoot {
+                    package: (*package).to_owned(),
+                })
+            })
+        };
+        if overlay.entering.is_empty() && files.removed.is_empty() {
+            return if renamed { refused(&held) } else { Ok(()) }.map(|()| outside);
+        }
+        let wanted = overlay.entering.values().flatten();
+        let wanted: BTreeSet<&str> = wanted.map(|(name, ..)| name.as_str()).collect();
         let brought = wanted
             .iter()
             .filter(|name| held.binary_search(name).is_err());
         let brought: Vec<&'text str> = brought.copied().collect();
-        if let Some(package) = brought.iter().find(|name| !fits(name)) {
-            return Err(OverlayError::ImportRoot {
-                package: (*package).to_owned(),
-            });
-        }
         let mut whole: BTreeMap<u32, Option<u32>> = BTreeMap::new();
         for path in overlay.entering.keys() {
             let at = files.find(sections, path).ok_or(OverlayError::TooLarge)?;
             whole.insert(at, files.held_at(at));
         }
-        let away: BTreeSet<u32> = whole.values().flatten().copied().collect();
+        let mut away: BTreeSet<u32> = whole.values().flatten().copied().collect();
+        away.extend(&files.removed);
         let used = used(sections, files.held(), &away, held.len());
         let gone = |at: usize| !used.get(at).copied().unwrap_or(true);
         let gone = |(at, name): &(usize, &&str)| gone(*at) && !wanted.contains(**name);
-        if !brought.is_empty() || held.iter().enumerate().any(|at| gone(&at)) {
-            let mut names: Vec<&'text str> = held
-                .iter()
-                .enumerate()
-                .filter(|at| !gone(at))
-                .map(|(_, name)| *name)
-                .collect();
-            names.extend(&brought);
-            names.sort_unstable();
-            if names.len() > EXTERNALS {
-                return Err(OverlayError::TooLarge);
-            }
-            let place = |name: &&str| {
-                names
-                    .binary_search(name)
-                    .ok()
-                    .and_then(|at| u32::try_from(at).ok())
-            };
-            outside.places = held
-                .iter()
-                .enumerate()
-                .map(|at| (!gone(&at)).then(|| place(at.1)).flatten())
-                .collect();
-            outside.names = Some(names);
+        let kept: Vec<bool> = held.iter().enumerate().map(|at| !gone(&at)).collect();
+        let mut judged: Vec<&str> = brought.clone();
+        if renamed {
+            let kept_names = held.iter().zip(&kept).filter(|(_, kept)| **kept);
+            judged.extend(kept_names.map(|(name, _)| *name));
         }
-        let names = outside.names.as_deref().unwrap_or(&held);
+        judged.sort_unstable();
+        refused(&judged)?;
+        outside.rename(&held, &kept, &brought)?;
+        outside.give(sections, files, overlay, &held)?;
+        Ok(outside)
+    }
+
+    /// Names the packages overlaid, where they are not the graph's: those
+    /// of the graph's, `held`, that are `kept`, with those `brought`, in
+    /// their order.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OverlayError::TooLarge`] where they are more than a
+    /// snapshot counts.
+    fn rename(
+        &mut self,
+        held: &[&'text str],
+        kept: &[bool],
+        brought: &[&'text str],
+    ) -> Result<(), OverlayError> {
+        if brought.is_empty() && kept.iter().all(|kept| *kept) {
+            return Ok(());
+        }
+        let kept_names = held.iter().zip(kept).filter(|(_, kept)| **kept);
+        let mut names: Vec<&'text str> = kept_names.map(|(name, _)| *name).collect();
+        names.extend(brought);
+        names.sort_unstable();
+        if names.len() > EXTERNALS {
+            return Err(OverlayError::TooLarge);
+        }
+        let place = |name: &&str| {
+            let at = names.binary_search(name).ok();
+            at.and_then(|at| u32::try_from(at).ok())
+        };
+        self.places = held
+            .iter()
+            .zip(kept)
+            .map(|(name, kept)| kept.then(|| place(name)).flatten())
+            .collect();
+        self.names = Some(names);
+        Ok(())
+    }
+
+    /// Keeps the edges into external packages of each file whose edges
+    /// into them `overlay` gives, each into its package at its place among
+    /// the names overlaid, or among the graph's, `held`, where they are
+    /// the graph's; as a freeze keeps them.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OverlayError::TooLarge`] where a file or a package is
+    /// more than a snapshot counts.
+    fn give(
+        &mut self,
+        sections: &Sections<'_>,
+        files: &Files<'_>,
+        overlay: &Overlay,
+        held: &[&'text str],
+    ) -> Result<(), OverlayError> {
+        let names = self.names.clone().unwrap_or_else(|| held.to_vec());
         for (path, edges) in &overlay.entering {
             let at = files.find(sections, path).ok_or(OverlayError::TooLarge)?;
             let mut kept: Vec<Kept> = Vec::with_capacity(edges.len());
@@ -139,15 +196,15 @@ impl<'text> Outside<'text> {
                 (*package, *loads, line::rank(*line))
             });
             kept.dedup_by_key(|(package, loads, _)| (*package, *loads));
-            outside.given.insert(at, kept);
+            self.given.insert(at, kept);
         }
-        Ok(outside)
+        Ok(())
     }
 
     /// Returns whether the edges and the names are the graph's, but for
     /// the files added, which have none.
     pub(super) fn same(&self) -> bool {
-        self.names.is_none() && self.given.is_empty()
+        self.names.is_none() && self.given.is_empty() && !self.removed
     }
 
     /// Writes the section of the names' offsets.
@@ -169,16 +226,14 @@ impl<'text> Outside<'text> {
 
     /// Returns the edges of each file overlaid, in the order of the files:
     /// those given of a file whose edges are given, the graph's of every
-    /// other file of the graph, each into its package at its place
-    /// overlaid, and none of a file added.
+    /// other file of the graph that is not removed, each into its package
+    /// at its place overlaid, and none of a file added.
     pub(super) fn edges(&self, sections: &Sections<'_>, files: &Files<'_>) -> Edges {
         let offsets = sections.numbers(Section::ExternalOffsets);
         let targets = sections.numbers(Section::ExternalTargets);
         let lines = sections.numbers(Section::ExternalLines);
         let loads = sections.bytes(Section::ExternalLoads);
-        let total = files
-            .held()
-            .saturating_add(u32::try_from(files.added.len()).unwrap_or(u32::MAX));
+        let total = files.count();
         let mut edges = Edges {
             counts: Vec::with_capacity(place(total)),
             targets: Vec::with_capacity(targets.len()),

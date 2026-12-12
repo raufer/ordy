@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The edge rows of each file that an overlay touches, written again as a freeze writes them; and the labels and the target sets that the graph overlaid then holds.
 //!
-//! A file is touched where a cut goes from it, an import added does, or
-//! its edges are given whole. Its edges are the graph's, less those cut,
+//! A file is touched where a cut goes from it, an import added does, its
+//! edges are given whole, or an edge of it goes into a file removed, which
+//! is cut. A file removed keeps no edge row. Its edges are the graph's, less those cut,
 //! with those added; or, given whole, those given with those added; of an edge
 //! held and added, the certain one is kept, and of two certain the one with
 //! a line, as a freeze keeps an edge given twice (2.3 and 2.32 of
@@ -103,7 +104,7 @@ pub(super) fn rewritten<'text>(
     overlay: &'text Overlay,
 ) -> Result<Rewritten<'text>, OverlayError> {
     let read = touched(sections, files, overlay)?;
-    let untouched = untouched(sections, &read);
+    let untouched = untouched(sections, &read, &files.removed);
     let kept = kept(sections, files, &read)?;
     let labels = labels(sections, &read, &kept, &untouched)?;
     let importing = import_manner(&labels);
@@ -207,6 +208,15 @@ fn kept(
             }
         }
         kept.edges.push(edges);
+    }
+    for file in &files.removed {
+        for row in between(offsets, place(*file)).unwrap_or_default() {
+            let manner = number(sections, Section::RowManners, row);
+            let label = u16::try_from(manner >> 16).map_err(|_| OverlayError::TooLarge)?;
+            kept.cut.insert(label);
+            let to = number(sections, Section::RowTargets, row);
+            row_files(sections, to, &mut kept.sets);
+        }
     }
     Ok(kept)
 }
@@ -327,6 +337,9 @@ fn touched<'text>(
         let to = files.find(sections, to).ok_or(OverlayError::TooLarge)?;
         entry(&mut read, files, from).added.insert(to);
     }
+    for (from, to) in into_removed(sections, files) {
+        entry(&mut read, files, files.place(from)).cut.insert(to);
+    }
     for (from, edges) in &overlay.edges {
         let from = files.find(sections, from).ok_or(OverlayError::TooLarge)?;
         let mut given = Vec::with_capacity(edges.len());
@@ -355,14 +368,36 @@ fn entry<'read, 'text>(
     })
 }
 
+/// Returns each pair of a file of the graph, not removed, and a file
+/// removed that an edge of it goes into: the first by its place among the
+/// graph's files, the second too.
+fn into_removed(sections: &Sections<'_>, files: &Files<'_>) -> Vec<(u32, u32)> {
+    let mut pairs = Vec::new();
+    if files.removed.is_empty() {
+        return pairs;
+    }
+    let offsets = sections.numbers(Section::RowOffsets);
+    let mut sets = BTreeSet::new();
+    for from in (0..files.held()).filter(|from| !files.is_removed(*from)) {
+        for row in between(offsets, place(from)).unwrap_or_default() {
+            let to = number(sections, Section::RowTargets, row);
+            let gone = row_files(sections, to, &mut sets).into_iter();
+            pairs.extend(gone.filter(|to| files.is_removed(*to)).map(|to| (from, to)));
+        }
+    }
+    pairs
+}
+
 /// Returns the ranges of the graph's edge rows of the files that `read`
-/// does not touch, in their order.
-fn untouched(sections: &Sections<'_>, read: &[Read<'_>]) -> Vec<Range<usize>> {
+/// does not touch and that are not `removed`, in their order.
+fn untouched(sections: &Sections<'_>, read: &[Read<'_>], removed: &[u32]) -> Vec<Range<usize>> {
     let offsets = sections.numbers(Section::RowOffsets);
     let at = |file: usize| offsets.get(file).map_or(0, |offset| place(offset.get()));
     let mut ranges = Vec::new();
     let mut start = 0;
-    for file in read.iter().filter_map(|file| file.held) {
+    let held = read.iter().filter_map(|file| file.held);
+    let skipped: BTreeSet<u32> = held.chain(removed.iter().copied()).collect();
+    for file in skipped {
         ranges.push(start..at(place(file)));
         start = at(place(file) + 1);
     }

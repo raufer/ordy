@@ -1,14 +1,30 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a caller assumes of a frozen graph: imports cut, imports and files added, and a file's edges given whole.
+//! What a caller assumes of a frozen graph: imports cut, imports and files added, files removed, a file's edges and module name given whole, and what a dotted name gives.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::error::OverlayError;
 use crate::link::{Entering, Row};
+use crate::name::is_dotted;
+
+/// What a dotted name gives in a graph overlaid, in place of what the
+/// graph's table of names says of it.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Gives {
+    /// The files at these paths, each a file of the graph or one added: an
+    /// import statement of the name names the one, or one of the several
+    /// that bear it. None of them is the same as [`Gives::Nothing`].
+    Files(BTreeSet<String>),
+    /// A package with no file, through which modules are named.
+    Package,
+    /// Nothing: the table holds no entry of the name.
+    Nothing,
+}
 
 /// What a caller assumes of a frozen graph: imports cut away, imports
-/// added, files added that the graph does not hold, and the edges and the
-/// edges into external packages of a file given whole.
+/// added, files added that the graph does not hold, files that it holds
+/// removed, the edges, the edges into external packages and the module
+/// name of a file given whole, and what a dotted name gives.
 ///
 /// A cut from `a` to `b` takes away every edge from the file `a` to the
 /// file `b`, whatever its mechanism, its hop word and its certainty. An
@@ -78,6 +94,12 @@ pub struct Overlay {
     /// The files whose edges into external packages are given whole, each
     /// with them.
     pub(super) entering: BTreeMap<Box<str>, BTreeSet<Entering>>,
+    /// The files removed.
+    pub(super) removed: BTreeSet<Box<str>>,
+    /// The files whose module name is given, each with it, or with none.
+    pub(super) modules: BTreeMap<Box<str>, Option<Box<str>>>,
+    /// The dotted names whose giving is given, each with what it gives.
+    pub(super) names: BTreeMap<Box<str>, Gives>,
 }
 
 impl Overlay {
@@ -164,12 +186,124 @@ impl Overlay {
         Ok(())
     }
 
+    /// Assumes that the graph holds no file at `path`: the file, its edges
+    /// and every edge into it, its edges into external packages, its
+    /// missing imports, its place in its unit and every name's giving of it
+    /// go, and a name that gave it alone gives nothing, but where the
+    /// overlay gives what the name gives. Nothing else that the overlay
+    /// assumes may name the path.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OverlayError::NoPath`] where `path` is no path of a file of
+    /// a codebase; the overlay is then as it was. A path at which the graph
+    /// holds no file, or that another thing assumed names, is refused where
+    /// the overlay is written.
+    pub fn remove(&mut self, path: &str) -> Result<(), OverlayError> {
+        let path = self::path(path)?;
+        self.removed.insert(path);
+        Ok(())
+    }
+
+    /// Assumes that the file at `path` has the module name `name`, or none,
+    /// in place of the graph's; a module name gives its file besides, as a
+    /// freeze keeps it ([`Builder::module`](crate::Builder::module)). Where
+    /// the graph holds no file at `path`, it is a file added. Given twice,
+    /// the name given last is kept.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OverlayError::NoPath`] where `path` is no path of a file of
+    /// a codebase, and [`OverlayError::NoName`] where `name` is no dotted
+    /// name; the overlay is then as it was.
+    pub fn module(&mut self, path: &str, name: Option<&str>) -> Result<(), OverlayError> {
+        let path = self::path(path)?;
+        let name = name.map(dotted).transpose()?;
+        self.modules.insert(path, name);
+        Ok(())
+    }
+
+    /// Assumes that the dotted name `name` gives what `gives` says, in
+    /// place of what the graph's table of names says of it; each file whose
+    /// module name is `name` is given by it besides, and a name that gives
+    /// a file gives no package with no file, as a freeze keeps them. A path
+    /// of the files given where the graph holds no file is a file added.
+    /// Given twice, what is given last is kept.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OverlayError::NoName`] where `name` is no dotted name, and
+    /// [`OverlayError::NoPath`] for the first path of the files given that is
+    /// no path of a file of a codebase; the overlay is then as it was. A
+    /// name whose parent the table overlaid holds no entry of is refused
+    /// where the overlay is written.
+    pub fn gives(&mut self, name: &str, gives: Gives) -> Result<(), OverlayError> {
+        let name = dotted(name)?;
+        if let Gives::Files(paths) = &gives {
+            for path in paths {
+                self::path(path)?;
+            }
+        }
+        self.names.insert(name, gives);
+        Ok(())
+    }
+
     /// Returns whether the overlay assumes nothing: no cut, no import, no
-    /// file, and no file's edges or edges into external packages.
+    /// file added or removed, no file's edges, edges into external packages
+    /// or module name, and no name's giving.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         let given = self.edges.is_empty() && self.entering.is_empty();
-        self.cuts.is_empty() && self.adds.is_empty() && self.files.is_empty() && given
+        let named = self.removed.is_empty() && self.modules.is_empty() && self.names.is_empty();
+        self.cuts.is_empty() && self.adds.is_empty() && self.files.is_empty() && given && named
+    }
+
+    /// Returns each path that the overlay names but in its removals: the
+    /// ends of its cuts, and each path that [`Overlay::adding`] gives.
+    pub(super) fn named(&self) -> impl Iterator<Item = &str> {
+        let cut = self.cuts.iter().flat_map(|(from, to)| [&**from, &**to]);
+        cut.chain(self.adding())
+    }
+
+    /// Returns each path that the overlay adds a file at where the graph
+    /// holds none: the ends of its imports, its files added, the files
+    /// whose edges are given and their targets, the files whose edges into
+    /// external packages or module names are given, and the files of its
+    /// names.
+    pub(super) fn adding(&self) -> impl Iterator<Item = &str> {
+        let ends = self.adds.iter().flat_map(|(from, to)| [&**from, &**to]);
+        let given = self.edges.iter().flat_map(|(from, edges)| {
+            let targets = edges.iter().map(|(to, ..)| to.as_str());
+            std::iter::once(&**from).chain(targets)
+        });
+        let named = self.names.values().flat_map(|gives| match gives {
+            Gives::Files(paths) => paths.iter().map(String::as_str).collect(),
+            Gives::Package | Gives::Nothing => Vec::new(),
+        });
+        let files = self.files.iter().map(|path| &**path);
+        let entering = self.entering.keys().map(|path| &**path);
+        let modules = self.modules.keys().map(|path| &**path);
+        ends.chain(given)
+            .chain(named)
+            .chain(files)
+            .chain(entering)
+            .chain(modules)
+    }
+}
+
+/// Returns `text` as a dotted name: one or more parts, joined by dots, none
+/// of them empty.
+///
+/// # Errors
+///
+/// Returns [`OverlayError::NoName`] with `text` where it is no such name.
+fn dotted(text: &str) -> Result<Box<str>, OverlayError> {
+    if is_dotted(text) {
+        Ok(text.into())
+    } else {
+        Err(OverlayError::NoName {
+            name: text.to_owned(),
+        })
     }
 }
 

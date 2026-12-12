@@ -106,7 +106,8 @@
 //! other.
 //!
 //! An [`Overlay`] is what a caller assumes of a graph: imports cut,
-//! imports and files added. [`Graph::overlaid`] writes the snapshot of the
+//! imports and files added, files removed, a file's edges and module name
+//! given, and what a name [`Gives`]. [`Graph::overlaid`] writes the snapshot of the
 //! graph that it assumes, byte for byte what a freeze of that graph's
 //! content writes, or gives an [`OverlayError`]. An [`Alignment`] pairs
 //! the files of a base and a head by their paths, and across the moves
@@ -188,7 +189,7 @@ pub use link::{
     IMPORT_STATEMENT, LINKER, LINKER_READS, LazyMode, PARENT_PACKAGE, Relinked, Relinking, Row,
     Rows, STRING, TOP, Twice, Written, basedirs, candidates, extends_its_path, link, link_ignoring,
 };
-pub use overlay::{Overlay, OverlayError};
+pub use overlay::{Gives, Overlay, OverlayError};
 pub use roots::{
     Dropped, Found, Passed, Project, Root, Rooted, Source, StatedRoot, States, Unfound, Why, roots,
 };

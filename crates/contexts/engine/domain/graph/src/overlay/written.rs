@@ -3,15 +3,19 @@
 //!
 //! A section that keeps an item for each file gains one for each file
 //! added, at its place: none of a unit, of a module name, of an edge row, of
-//! an edge into an external package or of a missing import. A section that
+//! an edge into an external package or of a missing import; and loses
+//! those of each file removed, which `dropped.rs` writes. A section that
 //! names a file names it at its place overlaid; one that names a label or a
-//! target set, likewise. Every other section is copied.
+//! target set, likewise; the table of names is `names.rs`'s. Every other
+//! section is copied.
 
 use std::ops::Range;
 
 use zerocopy::byteorder::little_endian::U32;
 
+use super::dropped::{Missing, units};
 use super::files::Files;
+use super::names::Names;
 use super::outside::{Edges, Outside};
 use super::rows::Rewritten;
 use super::rows::Row;
@@ -50,13 +54,14 @@ enum Fill {
 }
 
 /// Returns the snapshot of the graph whose sections are `sections`, with
-/// the files `files` and the edges `rewritten`; none where a list of it is
-/// longer than a number of 4 bytes counts.
+/// the files `files`, the edges `rewritten`, the edges into external
+/// packages `outside` and the table of names `names`; none where a list of
+/// it is longer than a number of 4 bytes counts.
 pub(super) fn written(
     sections: &Sections<'_>,
     files: &Files<'_>,
     rewritten: &Rewritten<'_>,
-    outside: &Outside<'_>,
+    (outside, names): (&Outside<'_>, &Names<'_>),
 ) -> Option<Snapshot> {
     let paths = sections.texts(Section::PathOffsets, Section::PathText);
     let merged: Vec<&str> = if files.same() {
@@ -82,49 +87,70 @@ pub(super) fn written(
     } else {
         writer.offsets(rewritten.labels.texts().iter().map(|label| label.len()))?;
     }
-    writer.copied(sections.bytes(Section::UnitNameOffsets));
-    writer.copied(sections.bytes(Section::UnitFileOffsets));
-    placed(&mut writer, sections, files, Section::UnitFiles);
-    inserted(
-        &mut writer,
-        sections,
-        files,
-        Section::FileUnits,
-        Fill::Nothing,
-    );
-    writer.copied(sections.bytes(Section::ModuleNameOffsets));
-    placed(&mut writer, sections, files, Section::ModuleFiles);
-    inserted(
-        &mut writer,
-        sections,
-        files,
-        Section::FileModules,
-        Fill::Nothing,
-    );
+    named(&mut writer, sections, files, names)?;
     let entering = entering(&mut writer, sections, files, outside)?;
-    inserted(
-        &mut writer,
-        sections,
-        files,
-        Section::MissingOffsets,
-        Fill::Next,
-    );
-    writer.copied(sections.bytes(Section::MissingNameOffsets));
-    writer.copied(sections.bytes(Section::MissingLines));
+    let missing = (!files.removed.is_empty()).then(|| Missing::of(sections, files));
+    if let Some(missing) = &missing {
+        missing.offsets(&mut writer)?;
+        missing.name_offsets(&mut writer, sections)?;
+        missing.lines(&mut writer, sections);
+    } else {
+        inserted(
+            &mut writer,
+            sections,
+            files,
+            Section::MissingOffsets,
+            Fill::Next,
+        );
+        writer.copied(sections.bytes(Section::MissingNameOffsets));
+        writer.copied(sections.bytes(Section::MissingLines));
+    }
     kinds(&mut writer, sections, files);
     match &entering {
         Outward::Written(entering) => entering.loads(&mut writer),
         Outward::Copied => writer.copied(sections.bytes(Section::ExternalLoads)),
     }
-    writer.copied(sections.bytes(Section::MissingLoads));
-    writer.copied(sections.bytes(Section::MissingFails));
+    if let Some(missing) = &missing {
+        missing.bytes(&mut writer, sections, Section::MissingLoads);
+        missing.bytes(&mut writer, sections, Section::MissingFails);
+    } else {
+        writer.copied(sections.bytes(Section::MissingLoads));
+        writer.copied(sections.bytes(Section::MissingFails));
+    }
     texts(
         &mut writer,
         sections,
-        (rewritten, outside),
-        (!files.same()).then_some(&merged),
+        (rewritten, outside, names),
+        ((!files.same()).then_some(&merged), missing.as_ref()),
     );
     writer.sealed()
+}
+
+/// Writes the sections of the units and of the table of names, from the
+/// units' names' offsets to each file's module name: the graph's with each
+/// file at its place, less those of files removed, and the table `names`.
+fn named(
+    writer: &mut Writer,
+    sections: &Sections<'_>,
+    files: &Files<'_>,
+    names: &Names<'_>,
+) -> Option<()> {
+    writer.copied(sections.bytes(Section::UnitNameOffsets));
+    if files.removed.is_empty() {
+        writer.copied(sections.bytes(Section::UnitFileOffsets));
+        placed(writer, sections, files, Section::UnitFiles);
+        inserted(writer, sections, files, Section::FileUnits, Fill::Nothing);
+    } else {
+        units(writer, sections, files)?;
+    }
+    names.offsets(writer, sections)?;
+    if names.files(writer).is_none() {
+        placed(writer, sections, files, Section::ModuleFiles);
+    }
+    if names.modules(writer).is_none() {
+        inserted(writer, sections, files, Section::FileModules, Fill::Nothing);
+    }
+    Some(())
 }
 
 /// Writes the sections of the edges into external packages that stand
@@ -159,13 +185,15 @@ fn entering(
 
 /// Writes the sections of text of the snapshot of `sections`: the paths
 /// `merged`, or the graph's where the files are the same; the labels of
-/// the edges `rewritten`; the names of the external packages that
-/// `outside` holds; and the other names, as the graph holds them.
+/// the edges `rewritten`; the units' names, as the graph holds them; the
+/// names of the table `names`; the names of the external packages that
+/// `outside` holds; and the names of the missing imports `missing`, or
+/// the graph's.
 fn texts(
     writer: &mut Writer,
     sections: &Sections<'_>,
-    (rewritten, outside): (&Rewritten<'_>, &Outside<'_>),
-    merged: Option<&Vec<&str>>,
+    (rewritten, outside, names): (&Rewritten<'_>, &Outside<'_>, &Names<'_>),
+    (merged, missing): (Option<&Vec<&str>>, Option<&Missing>),
 ) {
     match merged {
         None => writer.copied(sections.bytes(Section::PathText)),
@@ -177,13 +205,16 @@ fn texts(
         writer.texts(rewritten.labels.texts());
     }
     writer.copied(sections.bytes(Section::UnitNameText));
-    writer.copied(sections.bytes(Section::ModuleNameText));
+    names.text(writer, sections);
     outside.name_text(writer, sections);
-    writer.copied(sections.bytes(Section::MissingNameText));
+    match missing {
+        None => writer.copied(sections.bytes(Section::MissingNameText)),
+        Some(missing) => missing.text(writer, sections),
+    }
 }
 
 /// Returns the paths of the files overlaid in their order: `held`, the
-/// graph's, with the files added at their places.
+/// graph's less those removed, with the files added at their places.
 fn merged<'text>(held: &[&'text str], files: &Files<'text>) -> Vec<&'text str> {
     let mut merged = Vec::with_capacity(held.len() + files.added.len());
     let mut added = files.added.iter().zip(&files.before).peekable();
@@ -191,7 +222,9 @@ fn merged<'text>(held: &[&'text str], files: &Files<'text>) -> Vec<&'text str> {
         while let Some((first, _)) = added.next_if(|(_, before)| place(**before) == at) {
             merged.push(*first);
         }
-        merged.push(*path);
+        if !files.is_removed(numbered(at)) {
+            merged.push(*path);
+        }
     }
     merged.extend(added.map(|(path, _)| *path));
     merged
@@ -207,9 +240,8 @@ fn edge_rows(
     rewritten: &Rewritten<'_>,
 ) -> Option<()> {
     let offsets = sections.numbers(Section::RowOffsets);
-    let total = place(files.held()) + files.added.len();
-    let mut degrees = vec![0_usize; total];
-    for file in 0..files.held() {
+    let mut degrees = vec![0_usize; place(files.count())];
+    for file in (0..files.held()).filter(|file| !files.is_removed(*file)) {
         let rows = between(offsets, place(file))?;
         *degrees.get_mut(place(files.place(file)))? = rows.len();
     }
@@ -285,17 +317,26 @@ fn rows_section(
 }
 
 /// Returns the runs of the edge rows overlaid, in their order: between two
-/// files touched, the graph's edge rows of the files that stand between
-/// them.
+/// files touched or removed, the graph's edge rows of the files that stand
+/// between them.
 fn segments(offsets: &[U32], files: &Files<'_>, rewritten: &Rewritten<'_>) -> Option<Vec<Segment>> {
     let at = |file: u32| offsets.get(place(file)).map(|offset| place(offset.get()));
-    let mut segments = Vec::with_capacity(2 * rewritten.touched.len() + 1);
-    let mut next = 0;
+    // Each file touched or removed, by how many of the graph's files stand
+    // before it, a file added before the graph's file at that place: and
+    // the file touched, none for one removed.
+    let mut bounds: Vec<(u32, bool, Option<usize>)> = Vec::new();
     for (touched, file) in rewritten.touched.iter().enumerate() {
         let bound = file.held.unwrap_or_else(|| files.held_before(file.place));
+        bounds.push((bound, file.held.is_some(), Some(touched)));
+    }
+    bounds.extend(files.removed.iter().map(|file| (*file, true, None)));
+    bounds.sort_unstable();
+    let mut segments = Vec::with_capacity(2 * bounds.len() + 1);
+    let mut next = 0;
+    for (bound, held, touched) in bounds {
         segments.push(Segment::Held(at(next)?..at(bound)?));
-        segments.push(Segment::Touched(touched));
-        next = file.held.map_or(bound, |held| held + 1);
+        segments.extend(touched.map(Segment::Touched));
+        next = if held { bound + 1 } else { bound };
     }
     segments.push(Segment::Held(at(next)?..at(files.held())?));
     segments.retain(|segment| !matches!(segment, Segment::Held(range) if range.is_empty()));
@@ -383,7 +424,9 @@ fn inserted(
                 Fill::Next => number.get(),
             });
         }
-        numbers.push(number.get());
+        if !files.is_removed(numbered(at)) {
+            numbers.push(number.get());
+        }
     }
     numbers.extend(before.map(|_| NONE));
     writer.numbers(numbers.into_iter());
@@ -403,7 +446,9 @@ fn kinds(writer: &mut Writer, sections: &Sections<'_>, files: &Files<'_>) {
         while let Some((path, _)) = added.next_if(|(_, before)| place(**before) == at) {
             bytes.push(kind(path).byte());
         }
-        bytes.push(*byte);
+        if !files.is_removed(numbered(at)) {
+            bytes.push(*byte);
+        }
     }
     bytes.extend(added.map(|(path, _)| kind(path).byte()));
     writer.bytes(bytes.into_iter());

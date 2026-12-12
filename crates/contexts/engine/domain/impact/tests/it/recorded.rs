@@ -79,9 +79,7 @@ fn changed<'a>(
         .touches
         .iter()
         .map(|(path, touch)| ((*path).to_owned(), *touch));
-    let touches = Touches::new(paths, |folder, _| {
-        folder.is_empty() || asked.held.contains(&folder)
-    });
+    let touches = Touches::new(paths, |folder, _| asked.held.contains(&folder));
     Change::new(aligned, asked.touched.iter().copied(), []).recorded(touches, Some(recording))
 }
 
@@ -234,6 +232,74 @@ fn a_list_is_touched_by_its_folder_s_entries_and_every_path_s_list_explains_noth
         (
             vec![("test_d.py".to_owned(), listed(1, "**"))],
             vec!["docs/new.txt".to_owned()]
+        )
+    );
+}
+
+/// The top folder, `.`, is read wherever a folder is: its list is touched by a path added or removed at the top, or beneath it where the base lacks the folders between, and it owes every test.
+///
+/// Scenario: the tests `test_a.py` and `tests/test_b.py`, which nothing loads; a recording in which `test_a.py` listed `.` and the folder `.` opened `conf.yaml`; the changes add `new.txt`, remove `old.txt`, add `deep/x.yaml` where the base lacks `deep`, add `tests/new.txt` where the base holds `tests`, and edit `conf.yaml`.
+///
+/// Expected behavior:
+/// - each of the first three owes `test_a.py` by `.`, listed, and the path is explained;
+/// - the fourth owes no test, and `tests/new.txt` is left;
+/// - the last owes both tests by one hop to `conf.yaml`.
+#[test]
+fn the_top_folder_is_read_wherever_a_folder_is() {
+    let graph = frozen(&["test_a.py", "tests/test_b.py"], &[]);
+    let actors = vec![
+        Actor::Test("test_a.py".to_owned()),
+        Actor::Folder(".".to_owned()),
+    ];
+    let recording = recording(
+        actors,
+        &[
+            (".", [&[], &[], &[0], &[]]),
+            ("conf.yaml", [&[1], &[], &[], &[]]),
+        ],
+    );
+    let ask = |path: &str, touch: Touch| {
+        let touches = [(path, touch)];
+        let asked = Asked {
+            graph: &graph,
+            touched: &[],
+            touches: &touches,
+            held: &["tests"],
+        };
+        let selection = selected(&asked, &recording);
+        let tests = selection.tests.iter();
+        let owed: Vec<(String, Reason)> = tests
+            .map(|test| (test.path.clone(), test.reason.clone()))
+            .collect();
+        (owed, selection.unexplained)
+    };
+    let top = || {
+        vec![(
+            "test_a.py".to_owned(),
+            recorded(1, Start::Listed(".".to_owned())),
+        )]
+    };
+    let conf = || recorded(1, touched("conf.yaml"));
+
+    for (path, touch) in [
+        ("new.txt", Touch::Added),
+        ("old.txt", Touch::Removed),
+        ("deep/x.yaml", Touch::Added),
+    ] {
+        assert_eq!(ask(path, touch), (top(), Vec::new()), "{path}");
+    }
+    assert_eq!(
+        ask("tests/new.txt", Touch::Added),
+        (Vec::new(), vec!["tests/new.txt".to_owned()])
+    );
+    assert_eq!(
+        ask("conf.yaml", Touch::Edited),
+        (
+            vec![
+                ("test_a.py".to_owned(), conf()),
+                ("tests/test_b.py".to_owned(), conf())
+            ],
+            Vec::new()
         )
     );
 }

@@ -13,6 +13,9 @@ use crate::walk::followed;
 /// every path at once.
 const WHOLE: &str = "**";
 
+/// The path of the top folder, as a recording writes it.
+const TOP: &str = ".";
+
 /// How a change touches a path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Touch {
@@ -41,7 +44,7 @@ impl Touches {
     /// folders whose entries it touches: of a path added or removed, its
     /// folder, and each folder above it up to the first that the other side
     /// holds, as `held` says whether the side that lacks the path holds a
-    /// folder; the top, `""`, both hold.
+    /// folder; the top, `.`, both hold, and `held` is not asked of it.
     #[must_use]
     pub fn new(
         paths: impl IntoIterator<Item = (String, Touch)>,
@@ -55,12 +58,12 @@ impl Touches {
             }
             let mut at = path.as_str();
             loop {
-                let folder = at.rsplit_once('/').map_or("", |(folder, _)| folder);
+                let folder = at.rsplit_once('/').map_or(TOP, |(folder, _)| folder);
                 folders
                     .entry(folder.to_owned())
                     .or_default()
                     .insert(path.clone());
-                if folder.is_empty() || held(folder, *touch) {
+                if folder == TOP || held(folder, *touch) {
                     break;
                 }
                 at = folder;
@@ -246,7 +249,7 @@ impl Seen {
                     .iter()
                     .filter(|(test, _)| {
                         let rest = test.strip_prefix(folder.as_str());
-                        rest.is_some_and(|rest| rest.starts_with('/'))
+                        folder == TOP || rest.is_some_and(|rest| rest.starts_with('/'))
                     })
                     .collect();
                 let tests = beneath.iter().filter_map(|(_, file)| *file).collect();

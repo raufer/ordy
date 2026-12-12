@@ -21,6 +21,8 @@ enum Lie {
     ReadsAnewEachTime,
     /// It gives the first stamp of the file after it was rewritten.
     KeepsTheFirstStamp,
+    /// It refuses to read the file that stands there.
+    RefusesTheFile,
 }
 
 /// A reader of one file, `r.jsonl`, which a test rewrites, that lies as `lie` says.
@@ -70,6 +72,12 @@ impl Recordings for Planted {
         if file != Path::new("r.jsonl") {
             return Err(RecordingsError::Absent {
                 file: file.to_path_buf(),
+            });
+        }
+        if self.lie == Lie::RefusesTheFile {
+            return Err(RecordingsError::Refused {
+                file: file.to_path_buf(),
+                said: "permission denied".to_owned(),
             });
         }
         self.reads.set(self.reads.get() + 1);
@@ -136,6 +144,18 @@ fn a_reader_that_does_not_lie_passes_the_check() {
 )]
 fn a_reader_that_stamps_a_path_where_no_file_stands_fails_the_check() {
     checked(&Planted::new(Lie::StampsTheAbsent));
+}
+
+/// A reader that refuses to read the file that stands there fails the check.
+///
+/// Scenario: a reader that stamps `r.jsonl` and refuses to read it, as the system may, is held to the check.
+///
+/// Expected behavior:
+/// - the check panics, saying that the file has a stamp, and is read as a recording.
+#[test]
+#[should_panic(expected = "the file has a stamp, and is read as a recording")]
+fn a_reader_that_refuses_the_file_that_stands_there_fails_the_check() {
+    checked(&Planted::new(Lie::RefusesTheFile));
 }
 
 /// A reader that reads another recording each time fails the check.

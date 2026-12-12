@@ -11,7 +11,7 @@ use std::thread::ThreadId;
 use std::time::SystemTime;
 
 use facts::{ContentId, Extractor};
-use impact::Recording;
+use impact::{Ran, Recorded, Recording};
 use ports::{Cache, Caches, GraphKey, Kept, Place, SETTLED, Stamp, Stored, TreePath, nanoseconds};
 
 pub(super) use super::lie::Lie;
@@ -229,7 +229,17 @@ impl Caches for Planted {
 
     fn recording(&self, place: &Place, extractor: Extractor, key: &[u8]) -> Option<Recording> {
         let store = self.store.lock().ok()?;
-        let (kept_by, recording) = store.recordings.get(&self.recording_at(place, extractor))?;
+        let at = self.recording_at(place, extractor);
+        if self.lie == Lie::RecordingsWhereNoneWasKept && !store.recordings.contains_key(&at) {
+            let recorded = Recorded {
+                name: "none was kept".to_owned(),
+                revision: String::new(),
+                ran: Ran::Part,
+                actors: Vec::new(),
+            };
+            return Some(Recording::new(recorded, []));
+        }
+        let (kept_by, recording) = store.recordings.get(&at)?;
         let any = self.lie == Lie::RecordingsOfAnyKey;
         (any || kept_by.as_slice() == key).then(|| recording.clone())
     }
@@ -247,10 +257,13 @@ impl Caches for Planted {
         let Ok(mut store) = self.store.lock() else {
             return Stored::NotWritten("a run stopped".to_owned());
         };
-        store.recordings.insert(
-            self.recording_at(place, extractor),
-            (key.to_vec(), recording.clone()),
-        );
+        let at = self.recording_at(place, extractor);
+        if self.lie == Lie::KeepsTheFirstRecording && store.recordings.contains_key(&at) {
+            return Stored::Written;
+        }
+        store
+            .recordings
+            .insert(at, (key.to_vec(), recording.clone()));
         Stored::Written
     }
 }

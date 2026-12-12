@@ -215,9 +215,9 @@ where
     }
 }
 
-/// Returns each folder that `entries` stand in, the top `""` among them.
+/// Returns each folder below the top that `entries` stand in.
 fn folders(entries: &[Entry]) -> BTreeSet<String> {
-    let mut folders = BTreeSet::from([String::new()]);
+    let mut folders = BTreeSet::new();
     for entry in entries {
         let Some(path) = entry.path.text() else {
             continue;

@@ -10,10 +10,11 @@ use crate::{Recording, RecordingError};
 const TEXT: &str = "a text that is not empty";
 
 /// What the reader expects of an actor.
-const ACTOR: &str = "an object that holds one key of `test`, `folder` and `file`, with a path, or `run`, with `true`";
+const ACTOR: &str = "an object that holds one key: `test` or `file`, with a file's path; `folder`, with a folder's path or `.`; or `run`, with `true`";
 
 /// What the reader expects of a path.
-const PATH: &str = "a path from the top whose parts are none of them empty, `.` or `..`, or `**`";
+const PATH: &str =
+    "a path from the top whose parts are none of them empty, `.` or `..`, `.` for the top, or `**`";
 
 /// Returns the refusal of the field at `field` of line `line`, where the reader expected `expected`.
 const fn field(line: usize, field: &'static str, expected: &'static str) -> RecordingError {
@@ -66,10 +67,11 @@ fn bytes_that_are_no_text_no_line_and_lines_that_are_no_object_are_refused() {
 
 /// A version that the reader does not know is refused before any other field, in every spelling but the plain one.
 ///
-/// Scenario: the first line's `format_version` is given as `1`, `"0"`, `0.0`, `-0`, `null` and left out, each on a line that lacks `producer` too.
+/// Scenario: the first line's `format_version` is given as `1`, `"0"`, `0.0`, `-0`, `null` and left out, each on a line that lacks `producer` too; and as `1` on a line followed by one that is not JSON.
 ///
 /// Expected behavior:
-/// - each is refused for its version, holding what the line gave: `1`, `"0"`, `0.0`, `-0.0`, `null`, and `nothing` where it was left out.
+/// - each is refused for its version, holding what the line gave: `1`, `"0"`, `0.0`, `-0.0`, `null`, and `nothing` where it was left out;
+/// - the version `1` is refused before the later line is read, so not as a line that is not JSON.
 #[test]
 fn a_version_that_the_reader_does_not_know_is_refused_before_any_other_field() {
     let given = |version: Option<Value>| {
@@ -115,6 +117,12 @@ fn a_version_that_the_reader_does_not_know_is_refused_before_any_other_field() {
         given(None),
         Some(RecordingError::UnknownVersion("nothing".to_owned()))
     );
+    let first = planted(1, |value| value["format_version"] = json!(1));
+    let first = first.lines().next().unwrap_or_default();
+    assert_eq!(
+        refusal(&format!("{first}\n{{\"path\":\n")),
+        Some(RecordingError::UnknownVersion("1".to_owned()))
+    );
 }
 
 /// A line of 64 levels is read, and one of 65 is refused for its depth before its version, on any line.
@@ -157,7 +165,7 @@ fn a_line_of_64_levels_is_read_and_one_of_65_refused_before_its_version() {
 
 /// Each field of the first line that is missing or holds what the format does not give it is refused at that field.
 ///
-/// Scenario: on the first line, `producer`, `name` and `commit` are each emptied and each left out; `whole` is given as `"yes"` and left out; `actors` is given as an object and left out; and the first actor is given as no key, as two keys, as `run` holding `false`, as a test of path `..`, as a folder of path `**`, and as a file of path `a//b`.
+/// Scenario: on the first line, `producer`, `name` and `commit` are each emptied and each left out; `whole` is given as `"yes"` and left out; `actors` is given as an object and left out; and the first actor is given as no key, as two keys, as `run` holding `false`, as a test of path `..`, as a folder of path `**`, as a file of path `a//b`, and as a test and a file of path `.`.
 ///
 /// Expected behavior:
 /// - each text is refused at its field as not a text that is not empty;
@@ -201,6 +209,8 @@ fn a_field_of_the_first_line_missing_or_outside_its_values_is_refused_at_that_fi
         json!({ "test": ".." }),
         json!({ "folder": "**" }),
         json!({ "file": "a//b" }),
+        json!({ "test": "." }),
+        json!({ "file": "." }),
     ] {
         assert_eq!(actor(given), Some(field(1, "actors", ACTOR)));
     }

@@ -59,7 +59,14 @@
           "properties": {
             "test": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "pattern": "^(?:\\*\\*|\\.|(?:[^/.][^/]*|\\.[^/.][^/]*|\\.\\.[^/]+)(?:/(?:[^/.][^/]*|\\.[^/.][^/]*|\\.\\.[^/]+))*)$",
+              "not": {
+                "enum": [
+                  "**",
+                  "."
+                ]
+              }
             }
           },
           "required": [
@@ -67,12 +74,18 @@
           ]
         },
         {
-          "description": "A folder whose tests were being collected, by its path.",
+          "description": "A folder whose tests were being collected, by its path, or `.` for the top.",
           "type": "object",
           "properties": {
             "folder": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "pattern": "^(?:\\*\\*|\\.|(?:[^/.][^/]*|\\.[^/.][^/]*|\\.\\.[^/]+)(?:/(?:[^/.][^/]*|\\.[^/.][^/]*|\\.\\.[^/]+))*)$",
+              "not": {
+                "enum": [
+                  "**"
+                ]
+              }
             }
           },
           "required": [
@@ -85,7 +98,14 @@
           "properties": {
             "file": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "pattern": "^(?:\\*\\*|\\.|(?:[^/.][^/]*|\\.[^/.][^/]*|\\.\\.[^/]+)(?:/(?:[^/.][^/]*|\\.[^/.][^/]*|\\.\\.[^/]+))*)$",
+              "not": {
+                "enum": [
+                  "**",
+                  "."
+                ]
+              }
             }
           },
           "required": [
@@ -107,7 +127,7 @@
       ]
     },
     "Path": {
-      "description": "A path, or `**` for the whole tree, and for each use the places among the actors of those that made it.",
+      "description": "A path from the top, `.` for the top folder or `**` for the whole tree, and for each use the places among the actors of those that made it.",
       "type": "object",
       "properties": {
         "opened": {
@@ -140,7 +160,8 @@
         },
         "path": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "^(?:\\*\\*|\\.|(?:[^/.][^/]*|\\.[^/.][^/]*|\\.\\.[^/]+)(?:/(?:[^/.][^/]*|\\.[^/.][^/]*|\\.\\.[^/]+))*)$"
         }
       },
       "required": [

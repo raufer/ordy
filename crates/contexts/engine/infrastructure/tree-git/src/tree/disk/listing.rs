@@ -6,9 +6,9 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use ports::TreeError;
+use ports::{Stamp, TreeError};
 
-use super::{Listed, RULES, What, looked, stamped};
+use super::{Listed, RULES, What, looked};
 use crate::tree::failure;
 use crate::tree::fold::OWN;
 use crate::tree::nested::holds_a_repository;
@@ -33,7 +33,7 @@ pub(super) fn listed(
     // its time, later than the run's start that a host takes before any
     // listing, would keep the next run from trusting it: no guard where
     // the file system's clock runs behind the machine's.
-    let stamp = looked(place, folder)?.map(|metadata| stamped(&metadata));
+    let stamp = looked(place, folder)?.as_ref().map(Stamp::of);
     let mut names = BTreeMap::new();
     for entry in std::fs::read_dir(place).map_err(refused)? {
         let entry = entry.map_err(refused)?;

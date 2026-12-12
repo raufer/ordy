@@ -54,6 +54,30 @@ fn a_cache_that_gives_its_recording_under_any_key_fails_the_check() {
     assert_keeps_a_recording_for_the_next_run(&planted(Lie::RecordingsOfAnyKey));
 }
 
+/// A cache that gives a recording of its own where no run kept one fails the check.
+///
+/// Scenario: a cache that gives a recording for a place that no run kept one for is held to keeping a recording for the next run.
+///
+/// Expected behavior:
+/// - the check panics, saying that a place that no run kept a recording for gives none.
+#[test]
+#[should_panic(expected = "a place that no run kept a recording for gives none")]
+fn a_cache_that_gives_a_recording_where_none_was_kept_fails_the_check() {
+    assert_keeps_a_recording_for_the_next_run(&planted(Lie::RecordingsWhereNoneWasKept));
+}
+
+/// A cache that keeps the first recording of a place, and none after it, fails the check.
+///
+/// Scenario: a cache that keeps no recording of a place once it holds one is held to keeping a recording for the next run.
+///
+/// Expected behavior:
+/// - the check panics, saying that a recording kept again takes the place of the first.
+#[test]
+#[should_panic(expected = "a recording kept again takes the place of the first")]
+fn a_cache_that_keeps_the_first_recording_alone_fails_the_check() {
+    assert_keeps_a_recording_for_the_next_run(&planted(Lie::KeepsTheFirstRecording));
+}
+
 /// A cache that does not lie passes the check.
 ///
 /// Scenario: a cache that lies in no way about recordings, one that forgets its folders, is held to keeping a recording for the next run.

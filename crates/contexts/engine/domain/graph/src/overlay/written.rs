@@ -12,6 +12,7 @@ use std::ops::Range;
 use zerocopy::byteorder::little_endian::U32;
 
 use super::files::Files;
+use super::outside::{Edges, Outside};
 use super::rows::Rewritten;
 use super::rows::Row;
 use super::tables::Stands;
@@ -28,6 +29,14 @@ enum Segment {
     /// The edge rows written again of the file touched at this place of
     /// the files touched.
     Touched(usize),
+}
+
+/// How the edges into external packages of a graph overlaid were written.
+enum Outward {
+    /// Copied from the graph's, with none for each file added.
+    Copied,
+    /// Written again, as these edges.
+    Written(Edges),
 }
 
 /// What an item stands at, for a file added, in a section that keeps an
@@ -47,6 +56,7 @@ pub(super) fn written(
     sections: &Sections<'_>,
     files: &Files<'_>,
     rewritten: &Rewritten<'_>,
+    outside: &Outside<'_>,
 ) -> Option<Snapshot> {
     let paths = sections.texts(Section::PathOffsets, Section::PathText);
     let merged: Vec<&str> = if files.same() {
@@ -91,16 +101,7 @@ pub(super) fn written(
         Section::FileModules,
         Fill::Nothing,
     );
-    writer.copied(sections.bytes(Section::ExternalNameOffsets));
-    inserted(
-        &mut writer,
-        sections,
-        files,
-        Section::ExternalOffsets,
-        Fill::Next,
-    );
-    writer.copied(sections.bytes(Section::ExternalTargets));
-    writer.copied(sections.bytes(Section::ExternalLines));
+    let entering = entering(&mut writer, sections, files, outside)?;
     inserted(
         &mut writer,
         sections,
@@ -111,25 +112,59 @@ pub(super) fn written(
     writer.copied(sections.bytes(Section::MissingNameOffsets));
     writer.copied(sections.bytes(Section::MissingLines));
     kinds(&mut writer, sections, files);
-    writer.copied(sections.bytes(Section::ExternalLoads));
+    match &entering {
+        Outward::Written(entering) => entering.loads(&mut writer),
+        Outward::Copied => writer.copied(sections.bytes(Section::ExternalLoads)),
+    }
     writer.copied(sections.bytes(Section::MissingLoads));
     writer.copied(sections.bytes(Section::MissingFails));
     texts(
         &mut writer,
         sections,
-        rewritten,
+        (rewritten, outside),
         (!files.same()).then_some(&merged),
     );
     writer.sealed()
 }
 
+/// Writes the sections of the edges into external packages that stand
+/// before the files' kinds: the names' offsets, each file's offsets, and
+/// each edge's package and line; and returns whether they were copied, the
+/// graph's but for the files added, or written again.
+fn entering(
+    writer: &mut Writer,
+    sections: &Sections<'_>,
+    files: &Files<'_>,
+    outside: &Outside<'_>,
+) -> Option<Outward> {
+    outside.name_offsets(writer, sections)?;
+    if !outside.same() {
+        let entering = outside.edges(sections, files);
+        entering.offsets(writer)?;
+        entering.targets(writer);
+        entering.lines(writer);
+        return Some(Outward::Written(entering));
+    }
+    inserted(
+        writer,
+        sections,
+        files,
+        Section::ExternalOffsets,
+        Fill::Next,
+    );
+    writer.copied(sections.bytes(Section::ExternalTargets));
+    writer.copied(sections.bytes(Section::ExternalLines));
+    Some(Outward::Copied)
+}
+
 /// Writes the sections of text of the snapshot of `sections`: the paths
 /// `merged`, or the graph's where the files are the same; the labels of
-/// the edges `rewritten`; and the names, as the graph holds them.
+/// the edges `rewritten`; the names of the external packages that
+/// `outside` holds; and the other names, as the graph holds them.
 fn texts(
     writer: &mut Writer,
     sections: &Sections<'_>,
-    rewritten: &Rewritten<'_>,
+    (rewritten, outside): (&Rewritten<'_>, &Outside<'_>),
     merged: Option<&Vec<&str>>,
 ) {
     match merged {
@@ -143,7 +178,7 @@ fn texts(
     }
     writer.copied(sections.bytes(Section::UnitNameText));
     writer.copied(sections.bytes(Section::ModuleNameText));
-    writer.copied(sections.bytes(Section::ExternalNameText));
+    outside.name_text(writer, sections);
     writer.copied(sections.bytes(Section::MissingNameText));
 }
 

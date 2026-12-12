@@ -30,7 +30,10 @@ fn a_frozen_graph_given_back_to_a_builder_freezes_to_its_own_bytes() {
         let snapshot = lined(&content(&mut rng), &mut rng).unwrap();
         let graph: Graph<'_, Head> = Graph::of(&snapshot);
 
-        let again = rebuilt(&graph, &BTreeSet::new()).unwrap().freeze().unwrap();
+        let again = rebuilt(&graph, &BTreeSet::new(), &BTreeSet::new())
+            .unwrap()
+            .freeze()
+            .unwrap();
 
         assert_eq!(again.as_bytes(), snapshot.as_bytes(), "seed {seed}");
     }
@@ -88,9 +91,9 @@ fn an_overlay_writes_what_a_freeze_of_the_graph_that_it_assumes_writes() {
     }
 }
 
-/// An overlay that gives files' edges whole writes, byte for byte, what a freeze of the graph that it assumes writes.
+/// An overlay that gives files' edges and edges into external packages whole writes, byte for byte, what a freeze of the graph that it assumes writes.
 ///
-/// Scenario: 300 graphs are drawn from the seeds 0 to 299 by `content`, with lines drawn, and frozen; over each, 4 overlays are drawn by `given_whole`: those of `assumed`, with one or two files, the graph's or added, each given up to four edges whole, to the graph's files or to paths added, each with a certainty, a hop word, a label (one of the graph's, or one that sorts before or after them) and a line drawn. Each overlay is written, and the graph that it assumes is given again to a builder, less the edges cut and every edge of a file given whole, with the edges given, the imports and the files added, and frozen.
+/// Scenario: 300 graphs are drawn from the seeds 0 to 299 by `content`, with lines drawn, and frozen; over each, 4 overlays are drawn by `given_whole`: those of `assumed`, with one or two files, the graph's or added, each given up to four edges whole, to the graph's files or to paths added, each with a certainty, a hop word, a label (one of the graph's, or one that sorts before or after them) and a line drawn; and at most one file given up to three edges into external packages whole, each into one of the graph's packages or one that sorts before or after them, with a hop word and a line drawn. Each overlay is written, and the graph that it assumes is given again to a builder, less the edges cut and every edge, or edge into an external package, of a file whose edges, or edges into them, are given whole, with those given, the imports and the files added, and frozen.
 ///
 /// Expected behavior:
 /// - the snapshot that the overlay writes is the bytes of the freeze;

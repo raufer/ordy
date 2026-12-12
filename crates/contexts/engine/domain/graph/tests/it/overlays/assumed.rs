@@ -6,8 +6,8 @@ use std::num::NonZeroU32;
 
 use fastrand::Rng;
 use ordy_graph::{
-    BuildError, Builder, Certainty, Edge, Given, Graph, Head, Kind, Loads, Overlay, Role, Row,
-    Snapshot,
+    BuildError, Builder, Certainty, Edge, Entering, Given, Graph, Head, Kind, Loads, Overlay, Role,
+    Row, Snapshot,
 };
 
 use crate::drawn::{Content, hop_word};
@@ -32,8 +32,13 @@ const NEW: [&str; 6] = [
 /// one before the label of an import statement and one after every label.
 const LABELS: [&str; 3] = ["a call", STATEMENT, "zz drawn"];
 
+/// The external packages that an edge given whole into one is drawn into,
+/// beside the graph's: one before them all and one after.
+const PACKAGES: [&str; 2] = ["aaa_drawn", "zzz_drawn"];
+
 /// An overlay as it is drawn: the pairs cut, the imports added, the files
-/// added, each by its paths, and the files whose edges are given whole.
+/// added, each by its paths, and the files whose edges or edges into
+/// external packages are given whole.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Assumed {
     /// The pairs cut.
@@ -44,6 +49,9 @@ pub(crate) struct Assumed {
     pub(crate) files: BTreeSet<String>,
     /// The files whose edges are given whole, each with its edges.
     pub(crate) edges: BTreeMap<String, BTreeSet<Row>>,
+    /// The files whose edges into external packages are given whole, each
+    /// with them.
+    pub(crate) entering: BTreeMap<String, BTreeSet<Entering>>,
 }
 
 impl Assumed {
@@ -64,12 +72,16 @@ impl Assumed {
         for (from, edges) in &self.edges {
             overlay.edges(from, edges.clone()).ok()?;
         }
+        for (from, edges) in &self.entering {
+            overlay.externals(from, edges.clone()).ok()?;
+        }
         Some(overlay)
     }
 
     /// Returns the paths that the overlay adds to `graph`: each file added,
-    /// each end of an import added, and each file whose edges are given
-    /// whole and each of their targets, where the graph holds no file.
+    /// each end of an import added, each file whose edges are given whole
+    /// and each of their targets, and each file whose edges into external
+    /// packages are given whole, where the graph holds no file.
     pub(crate) fn added(&self, graph: &Graph<'_, Head>) -> BTreeSet<String> {
         let ends = self.adds.iter().flat_map(|(from, to)| [from, to]);
         let given = self
@@ -77,6 +89,7 @@ impl Assumed {
             .iter()
             .flat_map(|(from, edges)| std::iter::once(from).chain(edges.iter().map(|(to, ..)| to)));
         let paths = self.files.iter().chain(ends).chain(given);
+        let paths = paths.chain(self.entering.keys());
         paths
             .filter(|path| graph.file(path).is_none())
             .cloned()
@@ -128,7 +141,9 @@ pub(crate) fn assumed(graph: &Graph<'_, Head>, rng: &mut Rng) -> Assumed {
 /// one, with one or two files, the graph's or added, each given up to four
 /// edges whole: to the graph's files or to paths added, each with a
 /// certainty, a hop word, a label, one of the graph's or of [`LABELS`], and
-/// a line drawn.
+/// a line drawn; and at most one file given up to three edges into
+/// external packages whole, each into one of the graph's or of
+/// [`PACKAGES`], with a hop word and a line drawn.
 pub(crate) fn given_whole(graph: &Graph<'_, Head>, rng: &mut Rng) -> Assumed {
     let mut assumed = assumed(graph, rng);
     let paths: Vec<&str> = graph.files().filter_map(|file| graph.path(file)).collect();
@@ -160,6 +175,21 @@ pub(crate) fn given_whole(graph: &Graph<'_, Head>, rng: &mut Rng) -> Assumed {
             edges.insert((to, certainty, loads, label.to_owned(), drawn_line(rng)));
         }
         assumed.edges.insert(from, edges);
+    }
+    let held = graph.files().flat_map(|file| graph.externals_from(file));
+    let mut packages: Vec<&str> = held
+        .filter_map(|edge| graph.external_name(edge.package))
+        .collect();
+    packages.extend(PACKAGES);
+    for _ in 0..rng.usize(0..=1) {
+        let from = any(rng);
+        let mut edges = BTreeSet::new();
+        for _ in 0..rng.usize(0..=3) {
+            let name = rng.choice(&packages).copied().unwrap_or("aaa_drawn");
+            let loads = hop_word(rng.usize(0..3));
+            edges.insert((name.to_owned(), loads, drawn_line(rng)));
+        }
+        assumed.entering.insert(from, edges);
     }
     assumed
 }
@@ -223,11 +253,13 @@ pub(crate) fn lined(content: &Content, rng: &mut Rng) -> Result<Snapshot, BuildE
 
 /// Returns the content of `graph` given to a builder as the graph reads it,
 /// each edge, edge into an external package and missing import with its
-/// line, less each edge between the two files of a pair of `cuts`; none
-/// where the graph gives an id that it does not read back.
+/// line, less each edge between the two files of a pair of `cuts` and each
+/// edge into an external package of a file at `outside`; none where the
+/// graph gives an id that it does not read back.
 pub(crate) fn rebuilt(
     graph: &Graph<'_, Head>,
     cuts: &BTreeSet<(String, String)>,
+    outside: &BTreeSet<&str>,
 ) -> Option<Builder> {
     let mut builder = Builder::default();
     for file in graph.files() {
@@ -251,7 +283,10 @@ pub(crate) fn rebuilt(
         if let Some(module) = graph.module(file) {
             builder.module(path, module);
         }
-        for external in graph.externals_from(file) {
+        let entering = graph
+            .externals_from(file)
+            .filter(|_| !outside.contains(path));
+        for external in entering {
             let name = graph.external_name(external.package)?;
             builder.external(path, name, external.loads, graph.external_line(external));
         }
@@ -289,8 +324,9 @@ pub(crate) fn kind_of(path: &str) -> Kind {
 }
 
 /// Returns the graph that `assumed` assumes over `graph`, given again to a
-/// builder, less the edges cut and every edge of a file whose edges are
-/// given whole, with the edges given, each import added and each file added
+/// builder, less the edges cut and every edge, or edge into an external
+/// package, of a file whose edges, or edges into them, are given whole,
+/// with those given, each import added and each file added
 /// where the graph holds none at its path, of the kind that the model reads
 /// from its path; and frozen. None where the graph gives an id that it does
 /// not read back, or the freeze refuses the content.
@@ -304,10 +340,16 @@ pub(crate) fn recomputed(graph: &Graph<'_, Head>, assumed: &Assumed) -> Option<S
         let ends = held.filter_map(|edge| Some((from.clone(), graph.path(edge.to)?.to_owned())));
         cuts.extend(ends);
     }
-    let mut builder = rebuilt(graph, &cuts)?;
+    let outside: BTreeSet<&str> = assumed.entering.keys().map(String::as_str).collect();
+    let mut builder = rebuilt(graph, &cuts, &outside)?;
     for (from, edges) in &assumed.edges {
         for (to, certainty, loads, label, line) in edges {
             builder.edge(from, to, *certainty, *loads, label, *line);
+        }
+    }
+    for (from, edges) in &assumed.entering {
+        for (name, loads, line) in edges {
+            builder.external(from, name, *loads, *line);
         }
     }
     for (from, to) in &assumed.adds {

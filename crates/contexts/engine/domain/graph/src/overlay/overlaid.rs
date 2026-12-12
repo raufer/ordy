@@ -3,6 +3,7 @@
 
 use super::assumed::Overlay;
 use super::error::OverlayError;
+use super::outside::Outside;
 use super::{files, rows, written};
 use crate::graph::Graph;
 use crate::id::Role;
@@ -25,12 +26,14 @@ impl<R: Role> Graph<'_, R> {
     /// the graph overlaid stands under it, or it under one, the first in
     /// order; [`OverlayError::NoFile`] for a cut that names a path at
     /// which this graph holds no file, the first in the order of the cuts;
-    /// and [`OverlayError::TooLarge`] where the graph assumed holds more
-    /// than a snapshot counts.
+    /// [`OverlayError::ImportRoot`] for an edge given into an external
+    /// package that names none; and [`OverlayError::TooLarge`] where the
+    /// graph assumed holds more than a snapshot counts.
     pub fn overlaid(&self, overlay: &Overlay) -> Result<Snapshot, OverlayError> {
         let sections = self.sections();
         let files = files::Files::of(&sections, overlay)?;
         let rewritten = rows::rewritten(&sections, &files, overlay)?;
-        written::written(&sections, &files, &rewritten).ok_or(OverlayError::TooLarge)
+        let outside = Outside::of(&sections, &files, overlay)?;
+        written::written(&sections, &files, &rewritten, &outside).ok_or(OverlayError::TooLarge)
     }
 }

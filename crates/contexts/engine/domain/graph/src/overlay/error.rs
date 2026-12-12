@@ -7,7 +7,8 @@ use std::fmt;
 ///
 /// A path that is no path of a file is refused as it is said. Where the
 /// overlay is written, the paths that it adds are judged first, in their
-/// order, and then the cuts, in theirs, and the first fault is given; so the same overlay is refused in the same way whatever
+/// order, then the cuts, in theirs, then the packages that the edges given
+/// go into, in theirs, and the first fault is given; so the same overlay is refused in the same way whatever
 /// order it was said in.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum OverlayError {
@@ -28,6 +29,13 @@ pub enum OverlayError {
     NoFile {
         /// The path.
         path: String,
+    },
+    /// An edge given goes into an external package whose name names none,
+    /// as a freeze refuses it: one that gives something, or of several
+    /// parts whose first gives nothing.
+    ImportRoot {
+        /// The package's name, as it was given.
+        package: String,
     },
     /// The graph that the overlay assumes holds more than a snapshot
     /// counts.
@@ -51,6 +59,11 @@ impl fmt::Display for OverlayError {
             Self::NoFile { path } => write!(
                 formatter,
                 "A cut names `{path}`, where the graph holds no file. Cut an import between two files of the graph."
+            ),
+            Self::ImportRoot { package } => write!(
+                formatter,
+                "An edge given goes into the external package `{}`, which names none: it gives something, or it has several parts and its first part gives nothing. Name an external package by the first part of a name, where that part gives nothing.",
+                package.escape_debug()
             ),
             Self::TooLarge => write!(
                 formatter,

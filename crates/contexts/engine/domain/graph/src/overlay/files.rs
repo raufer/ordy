@@ -30,8 +30,9 @@ pub(super) struct Files<'given> {
 impl<'given> Files<'given> {
     /// Returns the files of the graph whose sections are `sections`
     /// overlaid by `overlay`: the files that it adds, the ends of each
-    /// import that it adds, and each file whose edges it gives and their
-    /// targets, where the graph holds no file at their paths.
+    /// import that it adds, and each file whose edges or edges into
+    /// external packages it gives, and their targets, where the graph holds
+    /// no file at their paths.
     ///
     /// # Errors
     ///
@@ -116,6 +117,7 @@ impl<'given> Files<'given> {
         let added: BTreeSet<&str> = named
             .chain(ends)
             .chain(given)
+            .chain(overlay.entering.keys().map(|path| &**path))
             .filter(|path| paths.find(path).is_none())
             .collect();
         let added: Vec<&str> = added.into_iter().collect();

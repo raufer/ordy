@@ -4,11 +4,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::error::OverlayError;
-use crate::link::Row;
+use crate::link::{Entering, Row};
 
 /// What a caller assumes of a frozen graph: imports cut away, imports
-/// added, files added that the graph does not hold, and the edges of a file
-/// given whole.
+/// added, files added that the graph does not hold, and the edges and the
+/// edges into external packages of a file given whole.
 ///
 /// A cut from `a` to `b` takes away every edge from the file `a` to the
 /// file `b`, whatever its mechanism, its hop word and its certainty. An
@@ -75,6 +75,9 @@ pub struct Overlay {
     pub(super) files: BTreeSet<Box<str>>,
     /// The files whose edges are given whole, each with its edges.
     pub(super) edges: BTreeMap<Box<str>, BTreeSet<Row>>,
+    /// The files whose edges into external packages are given whole, each
+    /// with them.
+    pub(super) entering: BTreeMap<Box<str>, BTreeSet<Entering>>,
 }
 
 impl Overlay {
@@ -142,12 +145,31 @@ impl Overlay {
         Ok(())
     }
 
+    /// Assumes that the file at `from` has the edges into external packages
+    /// `edges`, each the package's name, its hop word and its line, in place
+    /// of every one that the graph gives it, as a freeze keeps them: of one
+    /// package and hop word given more than once, the least line, a line
+    /// before none. Where the graph holds no file at `from`, it is a file
+    /// added. A package that only the edges given away went into is named no
+    /// more. Given twice, the edges given last are kept.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`OverlayError::NoPath`] where `from` is no path of a file of
+    /// a codebase; the overlay is then as it was. A package that names none
+    /// is refused where the overlay is written.
+    pub fn externals(&mut self, from: &str, edges: BTreeSet<Entering>) -> Result<(), OverlayError> {
+        let from = path(from)?;
+        self.entering.insert(from, edges);
+        Ok(())
+    }
+
     /// Returns whether the overlay assumes nothing: no cut, no import, no
-    /// file and no file's edges.
+    /// file, and no file's edges or edges into external packages.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        let edges = self.edges.is_empty();
-        self.cuts.is_empty() && self.adds.is_empty() && self.files.is_empty() && edges
+        let given = self.edges.is_empty() && self.entering.is_empty();
+        self.cuts.is_empty() && self.adds.is_empty() && self.files.is_empty() && given
     }
 }
 

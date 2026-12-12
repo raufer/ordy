@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! An overlay: what a caller assumes of a frozen graph, imports cut, imports and files added, a file's edges given whole, and the snapshot of the graph that it assumes.
+//! An overlay: what a caller assumes of a frozen graph, imports cut, imports and files added, a file's edges and edges into external packages given whole, and the snapshot of the graph that it assumes.
 //!
 //! `assumed.rs` holds what is assumed, and `overlaid.rs` the snapshot of
 //! the graph assumed, written from the graph's own sections and not through
 //! a builder: `files.rs` places the files added among the graph's; `rows.rs`
 //! writes again the edge rows of each file that the overlay touches, and
-//! `tables.rs` the labels and the target sets that the graph then holds; `written.rs`
+//! `tables.rs` the labels and the target sets that the graph then holds;
+//! `outside.rs` the edges into external packages and the packages' names;
+//! `written.rs`
 //! writes each section, copied from the graph's where the overlay leaves it
 //! as it is; `error.rs` says why an overlay writes none.
 //!
@@ -25,6 +27,7 @@
 mod assumed;
 mod error;
 mod files;
+mod outside;
 mod overlaid;
 mod rows;
 mod tables;

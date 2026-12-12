@@ -7,6 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use impact::{Actor, Ran, Recorded, Recording};
 use ordy_cache_disk::DiskCaches;
 use ports::{Cache, Caches, Kept, Place, Stored, TreePath};
 use ports_suite::cache::{EXTRACTOR, assert_keeps_a_recording_for_the_next_run};
@@ -18,6 +19,23 @@ const FIRST: u64 = 1_100_000_000;
 
 /// A day, in seconds.
 const DAY: u64 = 24 * 60 * 60;
+
+/// The key that the recording is kept under.
+const KEY: &[u8] = b"run.jsonl";
+
+/// Returns a recording in which the run as a whole opened `a.yaml`.
+fn recording() -> Recording {
+    let recorded = Recorded {
+        name: "nightly".to_owned(),
+        revision: "c1".to_owned(),
+        ran: Ran::Whole,
+        actors: vec![Actor::Run],
+    };
+    Recording::new(
+        recorded,
+        [("a.yaml".to_owned(), [vec![0], vec![], vec![], vec![]])],
+    )
+}
 
 /// Returns the caches in `root` for a run that began at `begun`.
 fn caches(root: &Path, begun: SystemTime) -> DiskCaches {
@@ -46,7 +64,7 @@ fn recordings(root: &Path) -> Vec<PathBuf> {
 ///
 /// Expected behavior:
 /// - a place that no run kept a recording for gives none, and a recording kept is written and given back as kept;
-/// - another extractor, another tree and another repository are given none, and a recording kept again takes the place of the first.
+/// - another extractor, another tree, another repository and another key are given none, and a recording kept again takes the place of the first.
 #[test]
 fn the_caches_on_disk_keep_a_recording_for_the_next_run() {
     assert_keeps_a_recording_for_the_next_run(&caches(&fresh("recording-next"), at(FIRST)));
@@ -70,7 +88,7 @@ fn a_recording_is_refreshed_when_given_and_pruned_when_not() {
             tree.tree.as_os_str().as_encoded_bytes(),
         );
         assert_eq!(
-            caches(&root, at(FIRST)).keep_recording(tree, EXTRACTOR, b"recording"),
+            caches(&root, at(FIRST)).keep_recording(tree, EXTRACTOR, KEY, &recording()),
             Stored::Written,
             "the recording is written"
         );
@@ -83,7 +101,7 @@ fn a_recording_is_refreshed_when_given_and_pruned_when_not() {
         assert!(set.is_ok(), "the time of {} is set", file.display());
     }
 
-    let given = caches(&root, at(FIRST + 2 * DAY)).recording(&read, EXTRACTOR);
+    let given = caches(&root, at(FIRST + 2 * DAY)).recording(&read, EXTRACTOR, KEY);
     let refreshed = recordings(&root)
         .iter()
         .filter(|file| {
@@ -99,7 +117,7 @@ fn a_recording_is_refreshed_when_given_and_pruned_when_not() {
         b"third",
     );
 
-    assert_eq!(given.as_deref(), Some(&b"recording"[..]));
+    assert_eq!(given, Some(recording()));
     assert_eq!(refreshed, 1, "one recording's file is refreshed");
     assert_eq!(
         recordings(&root).len(),
@@ -107,10 +125,8 @@ fn a_recording_is_refreshed_when_given_and_pruned_when_not() {
         "one recording stands after the prune"
     );
     assert_eq!(
-        caches(&root, at(FIRST + 31 * DAY))
-            .recording(&read, EXTRACTOR)
-            .as_deref(),
-        Some(&b"recording"[..])
+        caches(&root, at(FIRST + 31 * DAY)).recording(&read, EXTRACTOR, KEY),
+        Some(recording())
     );
 }
 

@@ -11,76 +11,10 @@ use std::thread::ThreadId;
 use std::time::SystemTime;
 
 use facts::{ContentId, Extractor};
+use impact::Recording;
 use ports::{Cache, Caches, GraphKey, Kept, Place, SETTLED, Stamp, Stored, TreePath, nanoseconds};
 
-/// Names one way in which a cache lies.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Lie {
-    /// It lies in no way.
-    None,
-    /// It says that it wrote, and keeps nothing.
-    ForgetsWrites,
-    /// It writes what it read beside what the run kept.
-    KeepsWhatWasNotUsed,
-    /// It gives the facts kept for a path whatever stamp is asked.
-    TrustsAnyStamp,
-    /// It gives what the run itself kept.
-    ReadsBackItsOwnKeeps,
-    /// It says that it wrote when the run kept what it read.
-    SaysWrittenWhenUnchanged,
-    /// It starts a tree that no run wrote from the newest tree of any
-    /// repository.
-    SeedsFromAnyRepository,
-    /// It keeps every extractor's facts as one.
-    IgnoresTheExtractor,
-    /// It starts a tree that no run wrote with the stamps of another.
-    SeedsStamps,
-    /// It starts a tree that no run wrote from the oldest tree of its
-    /// repository.
-    SeedsFromTheOldest,
-    /// It keeps only what the thread that made it keeps.
-    KeepsOnlyItsOwnThread,
-    /// It reads what was damaged.
-    ReadsDamage,
-    /// It writes nothing once damaged.
-    StaysDamaged,
-    /// It says that it wrote when it was closed to writing.
-    SaysWrittenWhenClosed,
-    /// It drops what was kept when it was closed to writing.
-    DropsWhenClosed,
-    /// It trusts every stamp equal to the one kept, settled or not.
-    TrustsEveryEqualStamp,
-    /// It trusts a stamp whose file was changed before the run that kept
-    /// it began, with no margin.
-    TrustsWithinTheTick,
-    /// It trusts a stamp whose file was changed after the run that asks
-    /// began.
-    TrustsTheFuture,
-    /// It says that nothing changed when the run kept what it read, with
-    /// stamps that it did not trust.
-    UnchangedOverUnsettledStamps,
-    /// It gives the facts kept with a stamp for whichever path is asked.
-    IgnoresThePath,
-    /// It says that it kept a graph, and keeps none.
-    ForgetsGraphs,
-    /// It gives a place's graph whatever key is asked.
-    IgnoresTheGraphKey,
-    /// It keeps one graph for each repository, whichever tree is asked.
-    KeepsGraphsByRepository,
-    /// It says that it kept a memory of folders, and keeps none.
-    ForgetsFolders,
-    /// It keeps one memory of folders for each repository, whichever tree
-    /// is asked.
-    KeepsFoldersByRepository,
-    /// It keeps every extractor's memory of folders as one.
-    FoldersOfAnyExtractor,
-    /// It says that it kept a recording, and keeps none.
-    ForgetsRecordings,
-    /// It keeps one recording for each repository, whichever tree is asked.
-    KeepsRecordingsByRepository,
-    /// It keeps every extractor's recording as one.
-    RecordingsOfAnyExtractor,
-}
+pub(super) use super::lie::Lie;
 
 /// Holds what was kept of one place.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -90,6 +24,9 @@ struct Held {
     /// Each path kept, with its stamp and its content id.
     paths: BTreeMap<TreePath, (Option<Stamp>, ContentId)>,
 }
+
+/// A recording kept, with the key that it was kept under.
+type Keyed = (Vec<u8>, Recording);
 
 /// Holds every place's last write, in the order written.
 #[derive(Debug, Default)]
@@ -106,8 +43,8 @@ struct Store {
     /// tree and extractor.
     folders: BTreeMap<(PathBuf, PathBuf, Option<Extractor>), Vec<u8>>,
     /// The recording kept for each place, by its repository, tree and
-    /// extractor.
-    recordings: BTreeMap<(PathBuf, PathBuf, Option<Extractor>), Vec<u8>>,
+    /// extractor, with its key.
+    recordings: BTreeMap<(PathBuf, PathBuf, Option<Extractor>), Keyed>,
 }
 
 /// Holds the caches that lie in one way, and whether the store is damaged
@@ -290,24 +227,30 @@ impl Caches for Planted {
         Stored::Written
     }
 
-    fn recording(&self, place: &Place, extractor: Extractor) -> Option<Vec<u8>> {
+    fn recording(&self, place: &Place, extractor: Extractor, key: &[u8]) -> Option<Recording> {
         let store = self.store.lock().ok()?;
-        store
-            .recordings
-            .get(&self.recording_at(place, extractor))
-            .cloned()
+        let (kept_by, recording) = store.recordings.get(&self.recording_at(place, extractor))?;
+        let any = self.lie == Lie::RecordingsOfAnyKey;
+        (any || kept_by.as_slice() == key).then(|| recording.clone())
     }
 
-    fn keep_recording(&self, place: &Place, extractor: Extractor, recording: &[u8]) -> Stored {
+    fn keep_recording(
+        &self,
+        place: &Place,
+        extractor: Extractor,
+        key: &[u8],
+        recording: &Recording,
+    ) -> Stored {
         if self.lie == Lie::ForgetsRecordings {
             return Stored::Written;
         }
         let Ok(mut store) = self.store.lock() else {
             return Stored::NotWritten("a run stopped".to_owned());
         };
-        store
-            .recordings
-            .insert(self.recording_at(place, extractor), recording.to_vec());
+        store.recordings.insert(
+            self.recording_at(place, extractor),
+            (key.to_vec(), recording.clone()),
+        );
         Stored::Written
     }
 }

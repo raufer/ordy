@@ -59,6 +59,6 @@ mod walk;
 pub use change::{Change, suite};
 pub use grounds::{CEILING, FRESH_FOR, Group, fresh, group, passes};
 pub use owed::{Chain, Owed, Reason, Start, Step};
-pub use recording::{Actor, Ran, Recorded, Recording, Use, Used};
+pub use recording::{Actor, Parts, Ran, Recorded, Recording, Use, Used};
 pub use seen::{Touch, Touches};
 pub use selection::{Cause, Chains, Selection, select};

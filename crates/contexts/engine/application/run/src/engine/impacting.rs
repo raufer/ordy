@@ -200,17 +200,16 @@ where
             key
         });
         let settled = stamp.is_some_and(|stamp| stamp.settled(begun, begun));
-        if let (Some(place), Some(key), true) = (&place, &key, settled) {
-            let kept = caches.recording(place, extractor);
-            if let Some(recording) = kept.and_then(|bytes| Recording::from_laid(&bytes, key)) {
-                return Ok(recording);
-            }
+        if let (Some(place), Some(key), true) = (&place, &key, settled)
+            && let Some(recording) = caches.recording(place, extractor, key)
+        {
+            return Ok(recording);
         }
         let recording = recordings
             .read(file)
             .map_err(|refused| Unrecorded::NotRead(refused.to_string()))?;
         if let (Some(place), Some(key), true) = (&place, &key, settled) {
-            let _ = caches.keep_recording(place, extractor, &recording.laid(key));
+            let _ = caches.keep_recording(place, extractor, key, &recording);
         }
         Ok(recording)
     }

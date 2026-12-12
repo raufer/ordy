@@ -1,12 +1,12 @@
 Which tests a change owes: a selection, why each test is in it, and the policy that may only widen it.
-A crate of the engine's `domain`. Of what its line names it holds the tests that a change owes by the graph, each with why and its chain, what pulls them, and the touched files that no test reaches; a recording, asked by path and laid out as bytes for a run to keep, whose uses the stage `recorded` joins to the walk; and the grounds as data, the default inputs, the ceiling and how long a recording stays fresh. No policy of a repository's own. It depends on `graph`, and on `facts` for the seal of a recording's bytes; its tests on the reference model.
+A crate of the engine's `domain`. Of what its line names it holds the tests that a change owes by the graph, each with why and its chain, what pulls them, and the touched files that no test reaches; a recording, asked by path, whose uses the stage `recorded` joins to the walk; and the grounds as data, the default inputs, the ceiling and how long a recording stays fresh. No policy of a repository's own. It depends on `graph` alone, and its tests on the reference model.
 
 ## Rules
 
 - **The tests owed are found by one walk, back from the starts on the base's graph, and are those of two whole walks, one on each graph,** so that a change costs one walk and misses no route of either side: before the first start of a route no file's edges differ (2.4 of [`docs/spec/impact.md`](../../../../../docs/spec/impact.md)). Held by `tests/it/drawn.rs`, on changes drawn at random, against the reference model's two walks.
 - **A test's chain is the model's witness to the starts, then one hop more to a touched file where an edge that differs goes to one,** so that a chain is the same on every run and ends at what the change touches (2.5, 2.6). Held by `tests/it/drawn.rs` and by `tests/it/ends.rs`, a case for each end.
 - **A file that may load any file is asked apart from the starts, after them,** so that a certain chain is never hidden by a file that only may load the change (2.7). Held by `tests/it/ends.rs`.
-- **A recording is asked by path in one search, its paths in one text and its places in one list, and its laid-out bytes are read back the same under their key alone, and as none where any byte differs,** so that a run keeps a recording of a whole suite as a few runs of bytes and never reads one that was damaged or kept for another file. Held by `tests/it/recording.rs`.
+- **A recording is asked by path in one search, its paths in one text and its places in one list, its parts, and parts that do not hold together are no recording,** so that a recording of a whole suite is a few runs of bytes that a cache keeps as they are. Held by `tests/it/recording.rs`, and by `ordy-cache-disk`'s tests of a recording laid out.
 - **A recorded use that the change touches joins the walk as an edge, after the graph's: a test owes itself, a folder the tests beneath it, a file those that reach it, and the run no test,** so that a recording adds tests and never takes one away (2.9). Held by `tests/it/recorded.rs`.
 - **The default inputs, the ceiling and the bound of freshness are tables and constants of `src/grounds.rs`,** so that one place states each (3.2, 3.6, 6.6). Held by `tests/it/grounds.rs`.
 - **A selection says only what the graphs give: which run is owed, and what a file's bytes are, stay with whoever asks,** so that the crate reads no file and the decision is made in one place. Held by nothing yet.
@@ -26,7 +26,7 @@ Owns:
 - **touches**: each path that a change touches, with how, and the folders whose entries it touches, `Touches`, `Touch`.
 - **seen**: what a recording shows of one change against one base, `Seen`: the edges it joins, the paths beyond the base and what the run touched.
 - **group**: the group of a default input, `Group`.
-- **laid out**: said of a recording written as bytes under a key that the caller gives, with its seal, for a run to keep.
+- **parts**: the text of a recording's paths and its ends, marks and places, which a cache lays out, `Parts`.
 
 Reads from below: graph, base, head, alignment, difference, edge, certain, possible, point, hop word, mechanism, route, witness and test module, as [`graph`](../graph/AGENTS.md) defines them.
 

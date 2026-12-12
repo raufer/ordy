@@ -6,6 +6,7 @@
 use std::path::Path;
 
 use facts::{ContentId, Extractor};
+use impact::Recording;
 
 use super::graph::GraphKey;
 use super::kept::{Kept, Stored};
@@ -58,24 +59,28 @@ pub trait Caches {
     /// a write that fails refuses nothing.
     fn keep_folders(&self, place: &Place, extractor: Extractor, folders: &[u8]) -> Stored;
 
-    /// Returns the bytes of the recording of a run that the last run of
-    /// the tree at `place` kept beside the facts that `extractor` reads:
-    /// none where no run kept one, where what was kept cannot be read, and
-    /// by default. Whether the bytes are of the recording that a run asks
-    /// for, by the key that they hold, is the caller's to judge. Reading
-    /// them refreshes them as reading a graph does.
-    fn recording(&self, place: &Place, extractor: Extractor) -> Option<Vec<u8>> {
-        let _ = (place, extractor);
+    /// Returns the recording of a run that the last run of the tree at
+    /// `place` kept beside the facts that `extractor` reads, under `key`,
+    /// what the caller keeps it by: none where no run kept one, where it
+    /// was kept under another key or cannot be read, and by default.
+    /// Reading it refreshes it as reading a graph does.
+    fn recording(&self, place: &Place, extractor: Extractor, key: &[u8]) -> Option<Recording> {
+        let _ = (place, extractor, key);
         None
     }
 
-    /// Keeps `recording`, the bytes of a recording of a run laid out with
-    /// its key, for the next run of the tree at `place`, beside the facts
-    /// that `extractor` reads, in the place of any kept for it, and says
-    /// what the write did: a write that fails refuses nothing. By default
-    /// nothing is kept.
-    fn keep_recording(&self, place: &Place, extractor: Extractor, recording: &[u8]) -> Stored {
-        let _ = (place, extractor, recording);
+    /// Keeps `recording` under `key` for the next run of the tree at
+    /// `place`, beside the facts that `extractor` reads, in the place of
+    /// any kept for it, and says what the write did: a write that fails
+    /// refuses nothing. By default nothing is kept.
+    fn keep_recording(
+        &self,
+        place: &Place,
+        extractor: Extractor,
+        key: &[u8],
+        recording: &Recording,
+    ) -> Stored {
+        let _ = (place, extractor, key, recording);
         Stored::NotWritten("these caches keep no recording".to_owned())
     }
 

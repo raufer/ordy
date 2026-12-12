@@ -1700,6 +1700,7 @@ version = "0.0.3"
 dependencies = [
  "ordy-encoded",
  "ordy-facts",
+ "ordy-impact",
  "ordy-ports",
  "ordy-ports-suite",
  "rustix",
@@ -1774,7 +1775,6 @@ name = "ordy-impact"
 version = "0.0.3"
 dependencies = [
  "model",
- "ordy-facts",
  "ordy-graph",
 ]
 

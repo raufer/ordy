@@ -16,11 +16,13 @@ workspace = true
 # The trait that this crate implements; the facts' codec, whose major and
 # extractor name the folder that a pack stands in; and SHA-256, from
 # RustCrypto's `sha2` in pure Rust at the line that the facts take it, which
-# seals a pack and names a place by its folders; and the writer and cursor
-# of numbers and runs of bytes, through which a pack is written and read.
+# seals a pack and names a place by its folders; the writer and cursor of
+# numbers and runs of bytes, through which a pack and a recording are
+# written and read; and the impact's recording, whose parts are laid out.
 [dependencies]
 encoded.workspace = true
 facts.workspace = true
+impact.workspace = true
 ports.workspace = true
 sha2 = { version = "0.11.1", default-features = false }
 

@@ -2,6 +2,8 @@
 //! What a file of a recording is read as, through the published reader, and each reason that it is not.
 
 use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use impact::{Actor, Ran, Recorded, Recording};
@@ -126,4 +128,26 @@ fn each_reason_that_a_file_is_not_read_is_said_apart() {
         said(&not_text),
         "The recording is not UTF-8. Give the reader a recording of version 0."
     );
+}
+
+/// A file that the system does not let the run read is refused with the system's words, apart from a path where nothing stands.
+///
+/// Scenario: a file that holds a recording is set to the mode `000`, so that its owner may not read it, and is read; its mode is given back at the end.
+///
+/// Expected behavior:
+/// - it is refused, not absent, and what is said is what the system says of reading it.
+#[cfg(unix)]
+#[test]
+fn a_file_that_the_system_does_not_let_the_run_read_is_refused_with_its_words() {
+    let folder = fresh("denied");
+    let file = written(&folder, "denied.jsonl", RECORDING.as_bytes());
+    let closed = fs::set_permissions(&file, fs::Permissions::from_mode(0o000));
+    assert!(closed.is_ok(), "{} is closed: {closed:?}", file.display());
+
+    let read = RecordingFiles.read(&file);
+    let system = fs::read(&file).map_err(|error| error.to_string());
+    let _ = fs::set_permissions(&file, fs::Permissions::from_mode(0o600));
+
+    let said = system.expect_err("the system refuses to read a file of mode 000");
+    assert_eq!(read, Err(RecordingsError::Refused { file, said }));
 }

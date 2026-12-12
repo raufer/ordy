@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
 use facts::{ContentId, Extractor};
+use impact::Recording;
 
 use super::graph::GraphKey;
 use super::kept::{Kept, Stored};
@@ -39,8 +40,9 @@ struct Store {
     /// The memory of its folders that each place's last run kept, for
     /// each extractor.
     folders: BTreeMap<(Place, Extractor), Vec<u8>>,
-    /// The recording that each place's last run kept, for each extractor.
-    recordings: BTreeMap<(Place, Extractor), Vec<u8>>,
+    /// The recording that each place's last run kept, for each extractor,
+    /// with its key.
+    recordings: BTreeMap<(Place, Extractor), (Vec<u8>, Recording)>,
     /// What the last run of a fixed revision of each repository kept, for
     /// each extractor, with the start of the run that wrote it.
     revisions: BTreeMap<(PathBuf, Extractor), (Held, i128)>,
@@ -208,18 +210,26 @@ impl Caches for MemoryCaches {
         Stored::Written
     }
 
-    fn recording(&self, place: &Place, extractor: Extractor) -> Option<Vec<u8>> {
+    fn recording(&self, place: &Place, extractor: Extractor, key: &[u8]) -> Option<Recording> {
         let store = self.store.lock().ok()?;
-        store.recordings.get(&(place.clone(), extractor)).cloned()
+        let (kept_by, recording) = store.recordings.get(&(place.clone(), extractor))?;
+        (kept_by.as_slice() == key).then(|| recording.clone())
     }
 
-    fn keep_recording(&self, place: &Place, extractor: Extractor, recording: &[u8]) -> Stored {
+    fn keep_recording(
+        &self,
+        place: &Place,
+        extractor: Extractor,
+        key: &[u8],
+        recording: &Recording,
+    ) -> Stored {
         let Ok(mut store) = self.store.lock() else {
             return Stored::NotWritten("a run stopped while it wrote the store".to_owned());
         };
-        store
-            .recordings
-            .insert((place.clone(), extractor), recording.to_vec());
+        store.recordings.insert(
+            (place.clone(), extractor),
+            (key.to_vec(), recording.clone()),
+        );
         Stored::Written
     }
 

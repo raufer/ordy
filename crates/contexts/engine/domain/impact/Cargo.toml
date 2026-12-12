@@ -14,10 +14,8 @@ publish = false
 workspace = true
 
 # The two graphs of a change, aligned: their difference, the edges that are
-# walked back, and the chain to one test; and the seal that a recording laid
-# out as bytes carries of itself, as a snapshot does, from `facts`.
+# walked back, and the chain to one test.
 [dependencies]
-facts.workspace = true
 graph.workspace = true
 
 # The reference model, which the selection is held equal to on random changes.

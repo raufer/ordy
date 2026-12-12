@@ -157,11 +157,11 @@ fn a_line_of_64_levels_is_read_and_one_of_65_refused_before_its_version() {
 
 /// Each field of the first line that is missing or holds what the format does not give it is refused at that field.
 ///
-/// Scenario: on the first line, `producer`, `name` and `commit` are each emptied and each left out; `whole` is given as `"yes"`; `actors` is given as an object; and the first actor is given as no key, as two keys, as `run` holding `false`, as a test of path `..`, as a folder of path `**`, and as a file of path `a//b`.
+/// Scenario: on the first line, `producer`, `name` and `commit` are each emptied and each left out; `whole` is given as `"yes"` and left out; `actors` is given as an object and left out; and the first actor is given as no key, as two keys, as `run` holding `false`, as a test of path `..`, as a folder of path `**`, and as a file of path `a//b`.
 ///
 /// Expected behavior:
 /// - each text is refused at its field as not a text that is not empty;
-/// - `whole` is refused as not `true` or `false`; `actors` as not a list of actors;
+/// - `whole`, given or left out, is refused as not `true` or `false`; `actors`, given or left out, as not a list of actors;
 /// - each actor is refused at `actors` as not an object of one key.
 #[test]
 fn a_field_of_the_first_line_missing_or_outside_its_values_is_refused_at_that_field() {
@@ -180,14 +180,20 @@ fn a_field_of_the_first_line_missing_or_outside_its_values_is_refused_at_that_fi
             Some(field(1, key, TEXT))
         );
     }
+    let without = |key: &str| {
+        at(&|value: &mut Value| {
+            value.as_object_mut().unwrap().remove(key);
+        })
+    };
+    let whole = Some(field(1, "whole", "`true` or `false`"));
+    let actors = Some(field(1, "actors", "a list of actors"));
     assert_eq!(
         at(&|value: &mut Value| value["whole"] = json!("yes")),
-        Some(field(1, "whole", "`true` or `false`"))
+        whole
     );
-    assert_eq!(
-        at(&|value: &mut Value| value["actors"] = json!({})),
-        Some(field(1, "actors", "a list of actors"))
-    );
+    assert_eq!(without("whole"), whole);
+    assert_eq!(at(&|value: &mut Value| value["actors"] = json!({})), actors);
+    assert_eq!(without("actors"), actors);
     for given in [
         json!({}),
         json!({ "test": "t.py", "file": "t.py" }),

@@ -82,8 +82,10 @@ pub(super) fn relinked<'files>(
     lazy: LazyMode,
     linked: &BTreeSet<&'files str>,
 ) -> Result<Gave, String> {
-    let by_path: BTreeMap<&str, &Facts> =
-        files.iter().map(|(path, _, facts)| (*path, *facts)).collect();
+    let by_path: BTreeMap<&str, &Facts> = files
+        .iter()
+        .map(|(path, _, facts)| (*path, *facts))
+        .collect();
     let extending = |path: &str| {
         by_path
             .get(path)
@@ -200,10 +202,9 @@ fn fuller(drawn: &Written, rng: &mut Rng) -> Vec<(String, Facts)> {
         let name = path.rsplit('/').next().unwrap_or_default();
         if name.starts_with("test_") {
             facts.imports.push(importing("helpers", 900));
-            facts.imports.extend(
-                rng.choice(&spelled)
-                    .map(|module| importing(module, 901)),
-            );
+            facts
+                .imports
+                .extend(rng.choice(&spelled).map(|module| importing(module, 901)));
         }
         if rng.bool()
             && let Some(text) = rng.choice(&dotted)
@@ -323,7 +324,10 @@ fn relinking_some_files_gives_each_what_linking_the_whole_codebase_gives_it() {
     assert!(read * 3 < held, "files read {read} of {held}");
     for label in [STRING, DISCOVERY, DECLARED, CONFTEST, BASEDIR] {
         let count = labels.get(label).copied().unwrap_or_default();
-        assert!(count >= 20, "files relinked with a `{label}` edge: {count} of {labels:?}");
+        assert!(
+            count >= 20,
+            "files relinked with a `{label}` edge: {count} of {labels:?}"
+        );
     }
 }
 

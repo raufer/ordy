@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The candidates of a change held against linking: on codebases drawn from seeds and changes drawn over them, every file that the change does not touch and whose module name, edges or edges into external packages differ between the two sides linked whole is a candidate, and the candidates relinked on the second side give what it gives them linked whole.
+//! The candidates of a change held against linking: on codebases drawn from seeds and changes drawn over them, every file that the change does not touch and whose module name, edges or edges into external packages differ between the two sides linked whole is a candidate, and the candidates relinked on the second side, as `relink.rs` relinks, give what it gives them linked whole.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::num::NonZeroU32;
 
-use facts::{Call, Callee, ContentId, Extractor, Facts, Header, ParseStatus, Place, Values};
+use facts::{Callee, Facts, Values};
 use fastrand::Rng;
 use ordy_graph::{
-    Asks, Before, Builder, Change, Codebase, Found, Graph, Head, LazyMode, Relinked, Relinking,
-    Rows, basedirs, candidates, extends_its_path, link,
+    Asks, Before, Builder, Change, Codebase, Found, Graph, Head, Kind, LazyMode, basedirs,
+    candidates, link,
 };
 
+use super::relink::{calling, relinked, rows};
 use crate::written::{Written, in_projects, written};
 
 /// A side of a change: each file's path with its facts.
@@ -87,75 +87,6 @@ fn linked(side: &Side, found: &ordy_graph::Found, drawn: &Written) -> Option<Bui
     link(&codebase).ok()
 }
 
-/// Returns the file at `path` as `graph` holds it.
-fn rows(graph: &Graph<'_, Head>, path: &str) -> Rows {
-    let Some(file) = graph.file(path) else {
-        return Rows::default();
-    };
-    let edges = graph.edges_from(file).map(|edge| {
-        (
-            graph.path(edge.to).unwrap_or_default().to_owned(),
-            edge.certainty,
-            edge.loads,
-            graph.label(edge.mechanism).unwrap_or_default().to_owned(),
-            graph.line(edge),
-        )
-    });
-    let externals = graph.externals_from(file).map(|external| {
-        (
-            graph
-                .external_name(external.package)
-                .unwrap_or_default()
-                .to_owned(),
-            external.loads,
-            graph.external_line(external),
-        )
-    });
-    Rows {
-        module: graph.module(file).map(str::to_owned),
-        edges: edges.collect(),
-        externals: externals.collect(),
-    }
-}
-
-/// Returns what relinking `linked` on `side` gives, round by round, each
-/// round given the facts of the files that the last wanted; none where a
-/// round wants only files given.
-fn relinked(
-    side: &Side,
-    found: &ordy_graph::Found,
-    drawn: &Written,
-    linked: &BTreeSet<&str>,
-) -> Option<BTreeMap<String, Rows>> {
-    let paths: Vec<&str> = side.keys().map(String::as_str).collect();
-    let extending = |path: &str| side.get(path).is_some_and(extends_its_path);
-    let relinking = Relinking::of(
-        paths
-            .iter()
-            .map(|path| (*path, Written::kind(path)))
-            .collect(),
-        found,
-        drawn.lazy,
-        &extending,
-    )
-    .ok()?;
-    let mut read: BTreeSet<&str> = linked.clone();
-    for _ in 0..=paths.len() {
-        let given = |path: &str| read.contains(path).then(|| side.get(path)).flatten();
-        match relinking.relink(linked, &given) {
-            Relinked::Linked(rows) => return Some(rows),
-            Relinked::Wants(wanted) => {
-                let before = read.len();
-                read.extend(paths.iter().filter(|path| wanted.contains(**path)));
-                if read.len() == before {
-                    return None;
-                }
-            }
-        }
-    }
-    None
-}
-
 /// Every file that a drawn change moves is a candidate, and the candidates relinked on the second side give what it gives them linked whole.
 ///
 /// Scenario: 500 codebases are drawn from the seeds 0 to 499, the even seeds by `written`, under given roots, and the odd ones by `in_projects`, under the roots of several projects; over each, one to three steps are drawn: a file removed, a file added beside another (a package's file, a module that statements name, a conftest or a test module) with the facts of a file of the codebase, or a file's facts replaced by another's. Both sides are linked whole, the first keeping the names that each file asked, and the candidates read from the paths of both sides, the paths edited, and the first side's roots, basedirs and those names.
@@ -222,11 +153,15 @@ fn every_file_that_a_drawn_change_moves_is_a_candidate_and_relinking_the_candida
             );
         }
         let linked: BTreeSet<&str> = candidates.iter().map(String::as_str).collect();
-        let relinked = relinked(&head, &found, &drawn, &linked)
-            .unwrap_or_else(|| panic!("seed {seed}: no round came to an end"));
+        let second_side: Vec<(&str, Kind, &Facts)> = head
+            .iter()
+            .map(|(path, facts)| (path.as_str(), Written::kind(path), facts))
+            .collect();
+        let relinked = relinked(&second_side, &found, drawn.lazy, &linked)
+            .unwrap_or_else(|why| panic!("seed {seed}: {why}"));
         for path in &linked {
             assert_eq!(
-                relinked.get(*path),
+                relinked.rows.get(*path),
                 Some(&rows(&second, path)),
                 "seed {seed}: `{path}` relinked"
             );
@@ -239,52 +174,6 @@ fn every_file_that_a_drawn_change_moves_is_a_candidate_and_relinking_the_candida
     assert!(moved >= 400, "files moved: {moved}");
     assert!(moving >= 140, "changes that move a file: {moving}");
     assert!(taken < files, "candidates {taken} of {files} files");
-}
-
-/// Returns the facts of a file that states nothing, but for `calls`, each
-/// its callee and its value, at the top level, one to a line from line 1.
-fn calling(calls: Vec<(Callee, Values)>) -> Facts {
-    let placed = (1..).zip(calls).filter_map(|(line, (callee, value))| {
-        let line = NonZeroU32::new(line)?;
-        let place = Place {
-            line,
-            column: NonZeroU32::MIN,
-        };
-        let call = Call {
-            callee,
-            called: None,
-            start: None,
-            value,
-            place,
-            last: line,
-            within: None,
-        };
-        Some(call)
-    });
-    Facts {
-        header: Header {
-            extractor: Extractor::new(1),
-            content: ContentId::of(b""),
-            parse: ParseStatus::Valid,
-            caps: Vec::new(),
-        },
-        enclosures: Vec::new(),
-        definitions: Vec::new(),
-        imports: Vec::new(),
-        lazy_modules: Vec::new(),
-        all: Vec::new(),
-        strings: Vec::new(),
-        chains: Vec::new(),
-        fixtures: Vec::new(),
-        requests: Vec::new(),
-        pytest_plugins: Vec::new(),
-        pragmas: Vec::new(),
-        folded: Vec::new(),
-        catching: Vec::new(),
-        installs: false,
-        main_guards: Vec::new(),
-        calls: placed.collect(),
-    }
 }
 
 /// Returns `side` linked whole from the top, frozen; none where it holds a

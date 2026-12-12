@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The reach of programs that load modules by a loop over constants, the
-//! names that a listing gives, a function that a module re-exports or a
-//! name that is no identifier, held to what `CPython` loaded.
+//! names that a listing gives, a function that a module re-exports or that
+//! a function imports under `global`, or a name that is no identifier, held
+//! to what `CPython` loaded.
 
 use super::{asked, listed};
 use crate::profile::{fresh, placed, ran};
 
-/// The files of three packages and a module of models, one of which re-exports `import_module`, beside eight programs, each loading them by a loop over constants, a listing's names, a module's own `__path__`, a function of its own named as a library's, a library's function that another module re-exports, a patch of a mapping or of a target with a `:`, or a name that is no identifier.
-const LOOPED: [(&str, &str); 19] = [
+/// The files of three packages, a module of models and a module of helpers, one of which re-exports `import_module`, beside nine programs, each loading them by a loop over constants, a listing's names, a module's own `__path__`, a function of its own named as a library's, a library's function that another module re-exports or that a function imports under `global`, a patch of a mapping or of a target with a `:`, or a name that is no identifier.
+const LOOPED: [(&str, &str); 21] = [
     ("app/__init__.py", ""),
     (
         "app/models.py",
@@ -22,6 +23,7 @@ const LOOPED: [(&str, &str); 19] = [
     ("other/__init__.py", ""),
     ("other/x.py", ""),
     ("other/loader.py", "from importlib import import_module\n"),
+    ("helpers.py", ""),
     (
         "run_loop.py",
         "import importlib\nimport pkgutil\n\nWALKED = (\"app.plugins\", \"app.tools\")\nfor package_name in WALKED:\n    package = importlib.import_module(package_name)\n    for module in pkgutil.walk_packages(package.__path__, f\"{package_name}.\"):\n        importlib.import_module(module.name)\n",
@@ -51,13 +53,17 @@ const LOOPED: [(&str, &str); 19] = [
         "from other.loader import import_module\n\nimport_module(\"app.tools.zip\")\n",
     ),
     (
+        "run_global.py",
+        "def _setup():\n    global import_module\n    from importlib import import_module\n\n\n_setup()\nimport_module(\"helpers\")\n",
+    ),
+    (
         "run_join.py",
         "import importlib\n\nROOTS = {\"app\": 1}\n\n\ndef load(rest):\n    for package, root in ROOTS.items():\n        parts = (package, *rest)\n        importlib.import_module(\".\".join(parts))\n\n\nload((\"tools\", \"zip\"))\n",
     ),
 ];
 
 /// Each program but the two that patch, with the reach that the test holds it to: the program certain, and the files that only a call names possible.
-const REACHED: [(&str, &[&str]); 6] = [
+const REACHED: [(&str, &[&str]); 7] = [
     (
         "run_loop.py",
         &[
@@ -100,6 +106,10 @@ const REACHED: [(&str, &[&str]); 6] = [
         ],
     ),
     (
+        "run_global.py",
+        &["helpers.py possible", "run_global.py certain"],
+    ),
+    (
         "run_join.py",
         &[
             "app/__init__.py possible",
@@ -115,9 +125,9 @@ const REACHED: [(&str, &[&str]); 6] = [
     ),
 ];
 
-/// The reach of each program that loads modules by a loop over constants, the names that a listing gives, a module's own `__path__`, a library's function that another module re-exports, a patch of a mapping or of a target with a `:`, or a name that is no identifier, holds each file that `CPython` loaded when it ran; a function of the program's own named `resolve_name` loads nothing.
+/// The reach of each program that loads modules by a loop over constants, the names that a listing gives, a module's own `__path__`, a library's function that another module re-exports or that a function imports under `global`, a patch of a mapping or of a target with a `:`, or a name that is no identifier, holds each file that `CPython` loaded when it ran; a function of the program's own named `resolve_name` loads nothing.
 ///
-/// Scenario: the files of `LOOPED` are written, and each program is imported alone by `CPython` 3.15.2, offline, under `python3 -I -B` with the top of the files first on its path; the files that each import added to `sys.modules` are listed. `run_loop.py` loaded `app/__init__.py`, `app/plugins/__init__.py`, `app/plugins/csv.py`, `app/tools/__init__.py` and `app/tools/zip.py`; `run_path.py` loaded `app/__init__.py`, `app/plugins/__init__.py` and `app/plugins/csv.py`; `run_local.py` loaded nothing else; `run_dict.py` and `run_colon.py` each loaded `app/__init__.py` and `app/models.py`; `run_migration.py` loaded `app/__init__.py`, `app/migrations/__init__.py` and `app/migrations/0001_initial.py`; `run_reexport.py`, which imports `import_module` from `other.loader`, loaded `other/__init__.py`, `other/loader.py`, `app/__init__.py`, `app/tools/__init__.py` and `app/tools/zip.py`; and `run_join.py` loaded `app/__init__.py`, `app/tools/__init__.py` and `app/tools/zip.py`. In a folder of its own, `git init` makes a repository of the files, and the program is asked `reach` of each program.
+/// Scenario: the files of `LOOPED` are written, and each program is imported alone by `CPython` 3.15.2, offline, under `python3 -I -B` with the top of the files first on its path; the files that each import added to `sys.modules` are listed. `run_loop.py` loaded `app/__init__.py`, `app/plugins/__init__.py`, `app/plugins/csv.py`, `app/tools/__init__.py` and `app/tools/zip.py`; `run_path.py` loaded `app/__init__.py`, `app/plugins/__init__.py` and `app/plugins/csv.py`; `run_local.py` loaded nothing else; `run_dict.py` and `run_colon.py` each loaded `app/__init__.py` and `app/models.py`; `run_migration.py` loaded `app/__init__.py`, `app/migrations/__init__.py` and `app/migrations/0001_initial.py`; `run_reexport.py`, which imports `import_module` from `other.loader`, loaded `other/__init__.py`, `other/loader.py`, `app/__init__.py`, `app/tools/__init__.py` and `app/tools/zip.py`; `run_global.py`, whose `_setup()` imports `import_module` under `global`, loaded `helpers.py`; and `run_join.py` loaded `app/__init__.py`, `app/tools/__init__.py` and `app/tools/zip.py`. In a folder of its own, `git init` makes a repository of the files, and the program is asked `reach` of each program.
 ///
 /// Expected behavior:
 /// - the repository is made;

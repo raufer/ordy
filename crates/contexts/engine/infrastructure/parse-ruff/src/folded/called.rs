@@ -11,11 +11,11 @@
 //! `mock.patch` or pytest's `mocker.patch` and `module_mocker.patch`. A
 //! method of the same name on anything else, `client.patch(url)` or a
 //! finder's `find_spec`, is another function. A name alone is the
-//! function unless the file defines it itself (`the_library_s`). Three
-//! calls read their argument as a callee does where it is a string:
-//! `patch.dict` and `patch.multiple`, `resolve_name`'s, and pytest's
-//! `monkeypatch.setattr` given two arguments, `import_module`'s, of its
-//! target but for its last part.
+//! function unless the file defines it itself (`the_library_s`). Two
+//! calls read their argument as `resolve_name` reads its name where it is
+//! a string: `patch.dict` and `patch.multiple`. pytest's
+//! `monkeypatch.setattr` given two arguments reads its target as
+//! `import_module` reads its name, but for its last part, whatever it is.
 
 use std::collections::BTreeSet;
 
@@ -58,9 +58,11 @@ enum Form {
 
 impl Called<'_> {
     /// Returns whether the call names modules only where its argument is a
-    /// string: other values are objects that it patches in place.
+    /// string: other values are objects that it patches in place. pytest's
+    /// two-argument `monkeypatch.setattr` raises unless its target is a
+    /// string, so every target is read, as `patch`'s is.
     pub(crate) fn of_a_string(self) -> bool {
-        self.form != Form::Function
+        matches!(self.form, Form::Dict | Form::Multiple)
     }
 }
 

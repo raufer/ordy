@@ -153,15 +153,22 @@ impl<'a> Gather<'a> {
     /// Keeps that the scope at `scope` binds `name`, as it reads it, so. A
     /// name that the scope declares `global` is bound in the module's, and
     /// one that it declares `nonlocal` in an enclosing function's; there,
-    /// neither is a plain assignment, and the second is bound so in each
+    /// neither is a plain assignment or a loop's, whose value is read in
+    /// another scope, but an import stays one, so that a function that it
+    /// binds is the library's (2.83); the second is bound so in each
     /// function around, of which one is the scope that it lands in.
     pub(super) fn bind_named(&mut self, scope: usize, name: Name<'a>, how: How<'a>) {
         let Some(here) = self.scopes.get(scope) else {
             return;
         };
         let declared = Declared(name.clone());
+        let elsewhere = if matches!(how, How::Import(..)) {
+            how
+        } else {
+            How::Other
+        };
         if scope != 0 && here.globals.contains(&declared) {
-            self.bindings.push((0, name, How::Other));
+            self.bindings.push((0, name, elsewhere));
         } else if here.nonlocals.contains(&declared) {
             let mut around = here.parent;
             while let Some(index) = around
@@ -169,7 +176,7 @@ impl<'a> Gather<'a> {
                 && found.kind != Kind::Module
             {
                 if found.kind != Kind::Class {
-                    self.bindings.push((index, name.clone(), How::Other));
+                    self.bindings.push((index, name.clone(), elsewhere));
                 }
                 around = found.parent;
             }

@@ -153,14 +153,14 @@ pub enum Callee {
     /// `import_module(name, package)`, `importlib`'s: it imports the module
     /// that `name` names, and the packages on the way, `name` read from
     /// `package` where it starts with a dot. The value is `name`. pytest's
-    /// `monkeypatch.setattr(target, value)`, given two arguments and a
-    /// string, imports `target` but for its last part so too, by the import
-    /// system part by part, and is kept as this callee, with what is called
-    /// as written, of that module: each known target cut at its last dot,
-    /// none of one with no dot, which pytest refuses, any string after an
-    /// anchor where what follows the anchor holds no dot, and an open value
-    /// as it is; given what may be no string, or three arguments, it is not
-    /// kept.
+    /// `monkeypatch.setattr(target, value)`, given two arguments, imports
+    /// `target` but for its last part so too, by the import system part by
+    /// part, and raises unless `target` is a string; it is kept as this
+    /// callee, with what is called as written, of that module: each known
+    /// target cut at its last dot, none of one with no dot, which pytest
+    /// refuses, any string after an anchor where what follows the anchor
+    /// holds no dot, and an open value as it is, any string among them.
+    /// Given three arguments, it is not kept.
     ImportModule,
     /// `__import__(name, globals, locals, fromlist, level)`, the built-in:
     /// it imports `name`, read at `level` from the package that `globals`

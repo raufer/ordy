@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use facts::Facts;
 use fastrand::Rng;
 use ordy_graph::{
-    Asks, Change, Codebase, Graph, Head, Relinked, Relinking, Rows, candidates, extends_its_path,
-    link,
+    Asks, Before, Builder, Change, Codebase, Graph, Head, Relinked, Relinking, Rows, basedirs,
+    candidates, extends_its_path, link,
 };
 
 use crate::written::{Written, in_projects, written};
@@ -68,6 +68,22 @@ fn changed(rng: &mut Rng, side: &Side) -> (Side, BTreeSet<String>) {
         .filter(|(path, facts)| side.get(*path).is_some_and(|was| was != *facts));
     let edited = edited.map(|(path, _)| path.clone()).collect();
     (head, edited)
+}
+
+/// Returns `side` linked whole, under the roots that `found` gives and the
+/// lazy mode of `drawn`; none where it holds a module twice.
+fn linked(side: &Side, found: &ordy_graph::Found, drawn: &Written) -> Option<Builder> {
+    let files = side.iter().map(|(path, facts)| ordy_graph::Written {
+        path,
+        kind: Written::kind(path),
+        facts,
+    });
+    let codebase = Codebase {
+        files: files.collect(),
+        found,
+        lazy: drawn.lazy,
+    };
+    link(&codebase).ok()
 }
 
 /// Returns the file at `path` as `graph` holds it.
@@ -141,7 +157,7 @@ fn relinked(
 
 /// Every file that a drawn change moves is a candidate, and the candidates relinked on the second side give what it gives them linked whole.
 ///
-/// Scenario: 500 codebases are drawn from the seeds 0 to 499, the even seeds by `written`, under given roots, and the odd ones by `in_projects`, under the roots of several projects; over each, one to three steps are drawn: a file removed, a file added beside another (a package's file, a module that statements name, a conftest or a test module) with the facts of a file of the codebase, or a file's facts replaced by another's. Both sides are linked whole, the first keeping the names that each file asked, and the candidates read from the paths of both sides, the paths edited, the roots and those names.
+/// Scenario: 500 codebases are drawn from the seeds 0 to 499, the even seeds by `written`, under given roots, and the odd ones by `in_projects`, under the roots of several projects; over each, one to three steps are drawn: a file removed, a file added beside another (a package's file, a module that statements name, a conftest or a test module) with the facts of a file of the codebase, or a file's facts replaced by another's. Both sides are linked whole, the first keeping the names that each file asked, and the candidates read from the paths of both sides, the paths edited, and the first side's roots, basedirs and those names.
 ///
 /// Expected behavior:
 /// - each file that both sides hold, unedited, whose module name, edges or edges into external packages differ between them, is a candidate;
@@ -161,23 +177,11 @@ fn every_file_that_a_drawn_change_moves_is_a_candidate_and_relinking_the_candida
         let base: Side = drawn.paths.iter().cloned().zip(drawn.facts()).collect();
         let (head, edited) = changed(&mut rng, &base);
         let found = drawn.found_to_link();
-        let linked = |side: &Side| {
-            let files = side.iter().map(|(path, facts)| ordy_graph::Written {
-                path,
-                kind: Written::kind(path),
-                facts,
-            });
-            let codebase = Codebase {
-                files: files.collect(),
-                found: &found,
-                lazy: drawn.lazy,
-            };
-            link(&codebase).unwrap()
-        };
-        let first = linked(&base);
+        let first = linked(&base, &found, &drawn).unwrap();
         let raw = first.asks();
         let asks = Asks::of(raw.clone());
-        let (first, second) = (first.freeze().unwrap(), linked(&head).freeze().unwrap());
+        let second = linked(&head, &found, &drawn).unwrap().freeze().unwrap();
+        let first = first.freeze().unwrap();
         let (first, second): (Graph<'_, Head>, Graph<'_, Head>) =
             (Graph::of(&first), Graph::of(&second));
         let before: BTreeSet<&str> = base.keys().map(String::as_str).collect();
@@ -191,7 +195,14 @@ fn every_file_that_a_drawn_change_moves_is_a_candidate_and_relinking_the_candida
             edited: &edited_paths,
         };
 
-        let candidates = candidates(&change, &roots, &asks);
+        let basedirs = basedirs(&before);
+        let kept = Before {
+            roots: &roots,
+            basedirs: &basedirs,
+            asks: &asks,
+        };
+
+        let candidates = candidates(&change, &kept);
 
         let kept = before
             .intersection(&after)

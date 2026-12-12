@@ -35,6 +35,7 @@ pub use asks::Asks;
 
 use super::codebase::TOP;
 use super::pytest::Folders;
+use crate::kind::test_module;
 
 /// The paths of the files of a codebase on two sides of a change: before
 /// it and after it, and those that both hold with other bytes.
@@ -46,6 +47,19 @@ pub struct Change<'change> {
     pub head: &'change BTreeSet<&'change str>,
     /// The paths that both sides hold with other bytes.
     pub edited: &'change BTreeSet<&'change str>,
+}
+
+/// What the first side of a change keeps of its names, read with its
+/// paths and never with its files' bytes: its roots, its basedirs and the
+/// names that each file's lookups asked.
+#[derive(Clone, Copy, Debug)]
+pub struct Before<'kept> {
+    /// The folders of its roots, from the top, [`TOP`] for the top itself.
+    pub roots: &'kept [&'kept str],
+    /// Its basedirs (2.77), as [`basedirs`] gives them.
+    pub basedirs: &'kept BTreeSet<&'kept str>,
+    /// The names that each of its files asked.
+    pub asks: &'kept Asks,
 }
 
 /// The file name of a conftest.
@@ -119,9 +133,18 @@ fn under<'paths>(paths: &BTreeSet<&'paths str>, folder: &str) -> Vec<&'paths str
     held
 }
 
-/// Returns the basedirs that the paths `paths` have (2.77).
-fn basedirs<'paths>(paths: &BTreeSet<&'paths str>) -> BTreeSet<&'paths str> {
+/// Returns the basedirs of the codebase whose files stand at `paths`
+/// (2.77): the folders that pytest puts on Python's path for its test
+/// modules, its conftests and the packages above them.
+#[must_use]
+pub fn basedirs<'paths>(paths: &BTreeSet<&'paths str>) -> BTreeSet<&'paths str> {
     Folders::of(paths).basedirs(paths)
+}
+
+/// Returns whether the presence of the file at `path` moves the basedirs
+/// (2.77): a conftest, a test module or a package's file.
+fn loads_by_path(path: &str) -> bool {
+    path.ends_with(CONFTEST) || path.ends_with(INIT) || test_module(path)
 }
 
 /// Returns the names that the paths `moving`, those that `change` adds or
@@ -149,15 +172,25 @@ fn moved_names(change: &Change<'_>, moving: &[&str], folders: &BTreeSet<&str>) -
 /// Returns the paths of the files whose rows `change` may move, those
 /// that it adds or edits among them, every one a path of its second side:
 /// names taken beneath each root at `roots` and each basedir of either
-/// side, and `asks` the names that each file asked on the first side.
+/// side, as `kept` holds them with the names that each file asked there.
+/// The basedirs of the second side are read from its paths only where the
+/// change adds or removes a conftest, a test module or a package's file,
+/// and are otherwise the first side's: its time is then the paths that it
+/// adds, removes and edits and the names and files that they move, and
+/// never the codebase's.
 #[must_use]
-pub fn candidates(change: &Change<'_>, roots: &[&str], asks: &Asks) -> BTreeSet<String> {
-    let (base, head) = (change.base, change.head);
+pub fn candidates(change: &Change<'_>, kept: &Before<'_>) -> BTreeSet<String> {
+    let (base, head, asks) = (change.base, change.head, kept.asks);
     let added: Vec<&str> = head.difference(base).copied().collect();
     let removed: Vec<&str> = base.difference(head).copied().collect();
     let moving: Vec<&str> = added.iter().chain(&removed).copied().collect();
-    let (before, after) = (basedirs(base), basedirs(head));
-    let mut folders: BTreeSet<&str> = roots.iter().copied().collect();
+    let before: BTreeSet<&str> = kept.basedirs.iter().copied().collect();
+    let after = if moving.iter().any(|path| loads_by_path(path)) {
+        basedirs(head)
+    } else {
+        before.clone()
+    };
+    let mut folders: BTreeSet<&str> = kept.roots.iter().copied().collect();
     folders.extend(before.iter().chain(&after));
     let mut taken: BTreeSet<&str> = added.iter().copied().collect();
     taken.extend(

@@ -184,9 +184,9 @@ pub use graph::{Edges, External, Fails, Given, Graph, Missing, MissingAt, Resolv
 pub use id::{Base, ExternalId, FileId, Head, MechanismId, Role, UnitId};
 pub use kind::{Kind, kind, test_module};
 pub use link::{
-    Asks, BASEDIR, CONFTEST, Change, Codebase, DECLARED, DISCOVERY, Entering, IMPORT_STATEMENT,
-    LINKER, LINKER_READS, LazyMode, PARENT_PACKAGE, Relinked, Relinking, Row, Rows, STRING, TOP,
-    Twice, Written, candidates, extends_its_path, link, link_ignoring,
+    Asks, BASEDIR, Before, CONFTEST, Change, Codebase, DECLARED, DISCOVERY, Entering,
+    IMPORT_STATEMENT, LINKER, LINKER_READS, LazyMode, PARENT_PACKAGE, Relinked, Relinking, Row,
+    Rows, STRING, TOP, Twice, Written, basedirs, candidates, extends_its_path, link, link_ignoring,
 };
 pub use overlay::{Overlay, OverlayError};
 pub use roots::{

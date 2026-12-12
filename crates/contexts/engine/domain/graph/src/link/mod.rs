@@ -49,7 +49,7 @@ mod walk;
 #[cfg(test)]
 mod tests;
 
-pub use changed::{Asks, Change, candidates};
+pub use changed::{Asks, Before, Change, basedirs, candidates};
 pub use codebase::{Codebase, LazyMode, TOP, Twice, Written};
 pub use pytest::{BASEDIR, CONFTEST};
 pub use read::{

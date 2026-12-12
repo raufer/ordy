@@ -105,10 +105,11 @@ impl std::error::Error for RecordingError {}
 const TEXT: &str = "a text that is not empty";
 
 /// What the reader expects of a path.
-const PATH: &str = "a path from the top whose parts are none of them empty, `.` or `..`, or `**`";
+const PATH: &str =
+    "a path from the top whose parts are none of them empty, `.` or `..`, `.` for the top, or `**`";
 
 /// What the reader expects of an actor.
-const ACTOR: &str = "an object that holds one key of `test`, `folder` and `file`, with a path, or `run`, with `true`";
+const ACTOR: &str = "an object that holds one key: `test` or `file`, with a file's path; `folder`, with a folder's path or `.`; or `run`, with `true`";
 
 /// What the reader expects of a use.
 const PLACES: &str = "a list of whole numbers";
@@ -227,7 +228,7 @@ fn head(line: usize, fields: &Map<String, Value>) -> Result<Recording, Recording
     })
 }
 
-/// Returns the actor that `value` holds: an object of one key alone of the four.
+/// Returns the actor that `value` holds: an object of one key alone of the four, whose path is never `**`, and a test's or a file's never `.`.
 fn actor(value: &Value) -> Option<Actor> {
     let fields = value.as_object()?;
     let mut keys = ["test", "folder", "file", "run"]
@@ -237,18 +238,20 @@ fn actor(value: &Value) -> Option<Actor> {
     if keys.next().is_some() {
         return None;
     }
-    let path = || text(fields.get(key)).filter(|path| written(path) && path != "**");
+    let path = |never: &[&str]| {
+        text(fields.get(key)).filter(|path| written(path) && !never.contains(&path.as_str()))
+    };
     match key {
         "run" => (fields.get(key) == Some(&Value::Bool(true))).then_some(Actor::Run),
-        "test" => path().map(Actor::Test),
-        "folder" => path().map(Actor::Folder),
-        _ => path().map(Actor::File),
+        "test" => path(&["**", "."]).map(Actor::Test),
+        "folder" => path(&["**"]).map(Actor::Folder),
+        _ => path(&["**", "."]).map(Actor::File),
     }
 }
 
-/// Returns whether `path` is one that 6.3 of the page writes: `**`, or parts joined by `/`, none of them empty, `.` or `..`.
+/// Returns whether `path` is one that 6.3 of the page writes: `**`, `.`, or parts joined by `/`, none of them empty, `.` or `..`.
 fn written(path: &str) -> bool {
-    path == "**" || path.split('/').all(|part| !matches!(part, "" | "." | ".."))
+    matches!(path, "**" | ".") || path.split('/').all(|part| !matches!(part, "" | "." | ".."))
 }
 
 /// Returns what line `line`, `fields`, says of its path, each place below `actors`.

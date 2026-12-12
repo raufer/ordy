@@ -21,7 +21,8 @@ impl Recordings for RecordingFiles {
         std::fs::metadata(file)
             .ok()
             .filter(Metadata::is_file)
-            .map(|metadata| stamped(&metadata))
+            .as_ref()
+            .map(Stamp::of)
     }
 
     fn read(&self, file: &Path) -> Result<Recording, RecordingsError> {
@@ -109,38 +110,4 @@ fn recording(read: formats::Recording) -> Recording {
         (used.path, by)
     });
     Recording::new(recorded, used)
-}
-
-/// Returns the stamp of a file that `metadata` says: its size, the times
-/// of its last change of bytes and of record, and, on a system of Unix's
-/// kind, its device, record and mode; elsewhere, the time at which it was
-/// made stands for the second time, and the rest are naught.
-fn stamped(metadata: &Metadata) -> Stamp {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        let at = |seconds: i64, nanoseconds: i64| {
-            i128::from(seconds) * 1_000_000_000 + i128::from(nanoseconds)
-        };
-        Stamp {
-            size: metadata.size(),
-            modified: at(metadata.mtime(), metadata.mtime_nsec()),
-            changed: at(metadata.ctime(), metadata.ctime_nsec()),
-            device: metadata.dev(),
-            record: metadata.ino(),
-            mode: metadata.mode(),
-        }
-    }
-    #[cfg(not(unix))]
-    {
-        let at = |time: std::io::Result<std::time::SystemTime>| time.map_or(0, ports::nanoseconds);
-        Stamp {
-            size: metadata.len(),
-            modified: at(metadata.modified()),
-            changed: at(metadata.created()),
-            device: 0,
-            record: 0,
-            mode: 0,
-        }
-    }
 }

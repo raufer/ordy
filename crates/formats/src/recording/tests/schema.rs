@@ -172,3 +172,39 @@ fn a_line_refused_for_its_version_or_a_field_fails_the_schema_but_0_0_meets_it()
         Some(RecordingError::UnknownVersion("0.0".to_owned()))
     );
 }
+
+/// A path that 6.3 does not write fails the schema and is refused by the reader; `.` for the top meets the schema and is read.
+///
+/// Scenario: the example's second line is given the paths `/etc/passwd`, `a//b`, `./a`, `a/..` and `a/`; its folder, the second actor, is given the path `**`; then the second line is given the path `.`, and the folder actor the path `.`.
+///
+/// Expected behavior:
+/// - each of the five paths fails the schema, and the reader refuses it at `path` of line 2;
+/// - the folder of path `**` fails the schema, and the reader refuses it at `actors` of line 1;
+/// - the path `.` and the folder `.` each meet the schema and are read.
+#[test]
+fn a_path_that_6_3_does_not_write_fails_the_schema_and_is_refused_by_the_reader() {
+    let refused = |given: &str| match Recording::read(given.as_bytes()) {
+        Err(RecordingError::Field { line, field, .. }) => Some((line, field)),
+        _ => None,
+    };
+    let line = |given: &str, at: usize| given.lines().nth(at).unwrap_or_default().to_owned();
+    let paths = ["/etc/passwd", "a//b", "./a", "a/..", "a/"]
+        .map(|path| planted(2, |value| value["path"] = json!(path)));
+    let star = planted(1, |value| value["actors"][1] = json!({ "folder": "**" }));
+    let top = planted(2, |value| value["path"] = json!("."));
+    let folder = planted(1, |value| value["actors"][1] = json!({ "folder": "." }));
+
+    for given in &paths {
+        assert_eq!(
+            (meets(&line(given, 1)), refused(given)),
+            (false, Some((2, "path"))),
+            "{given}"
+        );
+    }
+    assert_eq!(
+        (meets(&line(&star, 0)), refused(&star)),
+        (false, Some((1, "actors")))
+    );
+    assert!(meets(&line(&top, 1)) && Recording::read(top.as_bytes()).is_ok());
+    assert!(meets(&line(&folder, 0)) && Recording::read(folder.as_bytes()).is_ok());
+}

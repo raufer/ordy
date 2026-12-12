@@ -11,8 +11,9 @@ use crate::tree::Stamp;
 /// Reads a recording of a run from the file that a caller names, and says what the system says of the file.
 ///
 /// A run takes a file's stamp before it reads the file, and keeps what it
-/// read under that stamp, as it keeps a file's facts: a file that changes
-/// after its stamp was taken has another stamp the next time.
+/// read under that stamp, as it keeps a file's facts: once its stamp is
+/// settled, as [`Stamp::settled`] says, a file that changes after its stamp
+/// was taken has another stamp the next time.
 pub trait Recordings {
     /// Returns the stamp of the file at `file`: none where no file stands there, or where the system says nothing of it.
     fn stamp(&self, file: &Path) -> Option<Stamp>;

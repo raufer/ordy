@@ -70,4 +70,8 @@ pub(super) enum Lie {
     RecordingsOfAnyExtractor,
     /// It gives the recording kept whatever key it is asked by.
     RecordingsOfAnyKey,
+    /// It gives a recording of its own where no run kept one.
+    RecordingsWhereNoneWasKept,
+    /// It keeps the first recording of a place, and none after it.
+    KeepsTheFirstRecording,
 }

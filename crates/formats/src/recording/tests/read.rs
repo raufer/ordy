@@ -19,6 +19,40 @@ fn the_page_s_example_is_read_with_every_field() {
     assert_eq!(read, Ok(example()));
 }
 
+/// A line whose path is `.` is read as the top folder's, in the order of the paths.
+///
+/// Scenario: the example gains a line whose path is `.`, listed by the test, its first actor.
+///
+/// Expected behavior:
+/// - the recording is the example's with the path `.`, listed by place `0`, between `**` and `shop/plugins`.
+#[test]
+fn a_line_whose_path_is_dot_is_read_as_the_top_folder_s() {
+    let given = format!("{EXAMPLE}{{\"path\":\".\",\"listed\":[0]}}\n");
+    let mut expected = example();
+    expected.paths.insert(1, used(".", [&[], &[], &[0], &[]]));
+
+    let read = Recording::read(given.as_bytes());
+
+    assert_eq!(read, Ok(expected));
+}
+
+/// A folder whose path is `.` is read as the top folder, an actor of its own.
+///
+/// Scenario: the example's folder, its second actor, is given as `.`.
+///
+/// Expected behavior:
+/// - the recording is the example's with its second actor the folder `.`.
+#[test]
+fn a_folder_whose_path_is_dot_is_read_as_the_top_folder() {
+    let given = planted(1, |value| value["actors"][1] = json!({ "folder": "." }));
+    let mut expected = example();
+    expected.actors[1] = Actor::Folder(".".to_owned());
+
+    let read = Recording::read(given.as_bytes());
+
+    assert_eq!(read, Ok(expected));
+}
+
 /// A recording of part of a suite, with no path, is read with its last line feed or without it.
 ///
 /// Scenario: the example's first line alone, with `whole` set to `false`, is read once ended by a line feed and once not.

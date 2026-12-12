@@ -3,8 +3,10 @@
 //!
 //! `cargo xtask gen` writes it beside the other schemas, and judges a
 //! change to it as it judges theirs. A line is the first line or a path's;
-//! no object of either is closed, and what section 6 of the page asks
-//! across lines, and of an actor's one key, is the reader's alone.
+//! no object of either is closed, and each path meets the pattern of 6.3
+//! of the page. Meeting the schema is necessary and not sufficient: what
+//! section 6 asks across lines, of an actor's one key, and of a version's
+//! and a place's plain spelling is the reader's alone.
 
 use serde_json::{Value, json};
 
@@ -21,12 +23,25 @@ fn text() -> Value {
     json!({ "type": "string", "minLength": 1 })
 }
 
-/// Returns the schema of an actor that names a path by `key`.
-fn named(key: &str, says: &str) -> Value {
+/// A part of a path: not empty, `.` or `..`, and holding no `/`.
+const PART: &str = r"(?:[^/.][^/]*|\.[^/.][^/]*|\.\.[^/]+)";
+
+/// Returns the schema of a path that 6.3 of the page writes, and that is
+/// none of `never`: `**`, `.` for the top, or parts joined by `/`.
+fn path(never: &[&str]) -> Value {
+    let pattern = format!(r"^(?:\*\*|\.|{PART}(?:/{PART})*)$");
+    if never.is_empty() {
+        return json!({ "type": "string", "minLength": 1, "pattern": pattern });
+    }
+    json!({ "type": "string", "minLength": 1, "pattern": pattern, "not": { "enum": never } })
+}
+
+/// Returns the schema of an actor that names a path by `key`, never one of `never`.
+fn named(key: &str, says: &str, never: &[&str]) -> Value {
     json!({
         "description": says,
         "type": "object",
-        "properties": { key: text() },
+        "properties": { key: path(never) },
         "required": [key]
     })
 }
@@ -38,7 +53,7 @@ pub fn recording_schema() -> Value {
     let uses: serde_json::Map<String, Value> = Use::ALL
         .iter()
         .map(|used| (used.name().to_owned(), places.clone()))
-        .chain([("path".to_owned(), text())])
+        .chain([("path".to_owned(), path(&[]))])
         .collect();
     json!({
         "$schema": DIALECT,
@@ -63,9 +78,13 @@ pub fn recording_schema() -> Value {
             "Actor": {
                 "description": "Who made a use: a test, a folder being collected, a file of the codebase, or the run as a whole.",
                 "anyOf": [
-                    named("test", "A test, by its path."),
-                    named("folder", "A folder whose tests were being collected, by its path."),
-                    named("file", "A file of the codebase, by its path."),
+                    named("test", "A test, by its path.", &["**", "."]),
+                    named(
+                        "folder",
+                        "A folder whose tests were being collected, by its path, or `.` for the top.",
+                        &["**"]
+                    ),
+                    named("file", "A file of the codebase, by its path.", &["**", "."]),
                     {
                         "description": "The run as a whole.",
                         "type": "object",
@@ -75,7 +94,7 @@ pub fn recording_schema() -> Value {
                 ]
             },
             "Path": {
-                "description": "A path, or `**` for the whole tree, and for each use the places among the actors of those that made it.",
+                "description": "A path from the top, `.` for the top folder or `**` for the whole tree, and for each use the places among the actors of those that made it.",
                 "type": "object",
                 "properties": uses,
                 "required": ["path"]

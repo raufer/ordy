@@ -164,9 +164,9 @@ pub(super) fn pruned(root: &Path, begun: SystemTime) {
     }
 }
 
-/// Prunes the folder `folder` of one repository: each pack, graph and
-/// memory of folders, and each file left behind, that is older than 30
-/// days, and so each graph of a fixed revision in its folder of them,
+/// Prunes the folder `folder` of one repository: each pack, graph, memory
+/// of folders and recording of a run, and each file left behind, that is
+/// older than 30 days, and so each graph of a fixed revision in its folder of them,
 /// which goes where it is left empty; the name of its newest where that
 /// pack is gone, and the folder itself where it is left empty.
 fn repository_pruned(folder: &Path, begun: SystemTime) {

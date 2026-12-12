@@ -234,13 +234,13 @@ fn a_reading_past_the_bound_is_said_to_be_cut_at_the_bound() {
 
     assert!(!within.cut);
     assert_eq!(within.left_out.links(), []);
-    assert_eq!(within.said().through_links(), 9_999);
+    assert_eq!(within.said(Vec::new()).through_links(), 9_999);
     assert!(past.cut);
     assert_eq!(
         past.left_out.links(),
         [("l099".to_owned(), NotThrough::Bound)]
     );
-    assert_eq!(past.said().through_links(), 9_999);
+    assert_eq!(past.said(Vec::new()).through_links(), 9_999);
     let cut = |read| profile_of(read, &[]).unwrap().unread().cut_at_bound();
     assert_eq!((cut(&within), cut(&past)), (false, true));
 }

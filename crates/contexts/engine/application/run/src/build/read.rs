@@ -91,24 +91,8 @@ impl AsRead {
             .collect()
     }
 
-    /// Returns each call that loads a module whose name its file does not work out (2.86 of `docs/spec/graph.md`), in the order of the paths, then of the lines.
-    pub(crate) fn unresolved(&self) -> Vec<UnresolvedAt> {
-        self.files
-            .iter()
-            .flat_map(|(path, facts)| {
-                graph::unresolved(facts)
-                    .into_iter()
-                    .map(|call| UnresolvedAt {
-                        file: path.clone(),
-                        called: call.called,
-                        line: call.line,
-                    })
-            })
-            .collect()
-    }
-
-    /// Returns what the codebase as read says beside its files' facts.
-    pub(crate) fn said(&self) -> Said {
+    /// Returns what the codebase as read says beside its files' facts, with `unresolved`, the calls that load a module whose name their file does not work out, as linking read them (2.86 of `docs/spec/graph.md`).
+    pub(crate) fn said(&self, unresolved: Vec<UnresolvedAt>) -> Said {
         Said {
             bytes_of: self.bytes_of.clone(),
             left_out: self.left_out.clone(),
@@ -118,7 +102,7 @@ impl AsRead {
             not_admitted: self.not_admitted(),
             capped: self.capped(),
             installers: self.installers(),
-            unresolved: self.unresolved(),
+            unresolved,
             contents: self
                 .contents
                 .iter()

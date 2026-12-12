@@ -4,36 +4,17 @@
 
 use std::num::NonZeroU32;
 
-use facts::{Anchor, Call, Callee, Place, Values};
+use facts::{Anchor, Call, Callee, Facts, Place, Values};
 
 use super::super::Input;
 use super::{case, holding, module};
 
-/// Returns the case written by hand of what calls that name modules load
-/// (2.83 to 2.85): `app` lists the modules of `pkg.plugins` by
-/// `walk_packages` on the path of the package that it imports and by
-/// `iter_modules` on an open prefix, and imports `pkg.models` by
-/// `import_module`, `patch` and `resolve_name`, and a plugin by an open
-/// name.
-pub(super) fn of_calls() -> Input {
-    let none = || holding(&[], &[]);
-    let mut app = holding(&[module("pkg.plugins")], &[]);
-    let known = |text: &str| Values::Known(vec![text.to_owned()]);
-    let open = || Values::Open {
-        prefix: "pkg.plugins.".to_owned(),
-        suffix: String::new(),
-    };
-    let calls = [
-        (Callee::WalkPackages, Some(Anchor::Imported(0)), known(".")),
-        (Callee::IterModules, None, open()),
-        (Callee::ImportModule, None, known("pkg.models")),
-        (Callee::ImportModule, None, open()),
-        (Callee::Patch, None, known("pkg.models.Thing")),
-        (Callee::ResolveName, None, known("pkg.models:Thing")),
-    ];
+/// Returns `facts` with a call of each callee of `calls`, after its anchor
+/// and of its value, one to a line from line 3.
+fn calling(mut facts: Facts, calls: Vec<(Callee, Option<Anchor>, Values)>) -> Facts {
     for (line, (callee, start, value)) in (2..).zip(calls) {
         let line = NonZeroU32::MIN.saturating_add(line);
-        app.calls.push(Call {
+        facts.calls.push(Call {
             callee,
             called: None,
             start,
@@ -46,12 +27,47 @@ pub(super) fn of_calls() -> Input {
             within: None,
         });
     }
+    facts
+}
+
+/// Returns the case written by hand of what calls that name modules load
+/// (2.83 to 2.86): `app` lists the modules of `pkg.plugins` by
+/// `walk_packages` on the path of the package that it imports and by
+/// `iter_modules` on an open prefix, and imports `pkg.models` by
+/// `import_module`, `patch` and `resolve_name`, and a plugin by an open
+/// name; `pkg.plugins.a` imports `pkg.models` by `__import__` of a relative
+/// name, and by another a name above the top of its package, unresolved.
+pub(super) fn of_calls() -> Input {
+    let none = || holding(&[], &[]);
+    let known = |text: &str| Values::Known(vec![text.to_owned()]);
+    let open = || Values::Open {
+        prefix: "pkg.plugins.".to_owned(),
+        suffix: String::new(),
+    };
+    let app = calling(
+        holding(&[module("pkg.plugins")], &[]),
+        vec![
+            (Callee::WalkPackages, Some(Anchor::Imported(0)), known(".")),
+            (Callee::IterModules, None, open()),
+            (Callee::ImportModule, None, known("pkg.models")),
+            (Callee::ImportModule, None, open()),
+            (Callee::Patch, None, known("pkg.models.Thing")),
+            (Callee::ResolveName, None, known("pkg.models:Thing")),
+        ],
+    );
+    let plugin = calling(
+        none(),
+        vec![
+            (Callee::Import, None, known("..models")),
+            (Callee::Import, None, known("...")),
+        ],
+    );
     case(
         vec![
             ("pkg/__init__.py", none()),
             ("pkg/models.py", none()),
             ("pkg/plugins/__init__.py", none()),
-            ("pkg/plugins/a.py", none()),
+            ("pkg/plugins/a.py", plugin),
             ("app.py", app),
         ],
         &["."],

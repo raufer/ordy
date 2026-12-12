@@ -96,9 +96,19 @@ pub(crate) fn folds(statements: &[Stmt], bytes: usize, left_out: &[usize]) -> Fo
         };
         let address = std::ptr::from_ref(expression).addr();
         // `None` is no name: a call given it imports nothing, where the
-        // folding would read it as the text that `str` gives it.
+        // folding would read it as the text that `str` gives it. A path of
+        // `None` is no path given: the call lists every module on Python's
+        // own path, any string.
         if matches!(expression, Expr::NoneLiteral(_)) {
-            given.push((address, None, Values::Known(Vec::new())));
+            let values = if matches!(argument, Given::Path(_)) {
+                Values::Open {
+                    prefix: String::new(),
+                    suffix: String::new(),
+                }
+            } else {
+                Values::Known(Vec::new())
+            };
+            given.push((address, None, values));
             continue;
         }
         let folding: Folding = if matches!(argument, Given::Path(_)) {

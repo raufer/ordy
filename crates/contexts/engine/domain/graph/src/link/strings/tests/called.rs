@@ -1,12 +1,22 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What a file's calls that name modules load, by hand: a call that lists the modules of a package, one that imports a module whose name is of one part, the module of `patch`'s target and of `resolve_name`'s name, an open value; and the calls whose names a file does not work out (2.83 to 2.86 of `docs/spec/graph.md`).
+//! What a file's calls that name modules load, by hand: a call that lists the modules of a package, one that imports a module whose name is of one part, the module of `patch`'s target and of `resolve_name`'s name, an open value, a relative name of `__import__`; and the calls whose names a file does not work out (2.83 to 2.86 of `docs/spec/graph.md`).
 
 use std::num::NonZeroU32;
 
 use facts::{Anchor, Call, Callee, Import, Imported, Values};
 
-use super::{Owned, at, edge, edges_of, known, nothing, open, pragma};
-use crate::{Certainty, Loads, Unresolved, unresolved};
+use super::{Owned, at, built, edge, edges_of, known, nothing, open, pragma, read};
+use crate::{Certainty, Graph, Head, Loads, UnresolvedCall};
+
+/// Returns the call of the file at `file`, on `line`, of `called`, that
+/// loads a module whose name its file does not work out.
+fn unresolved(file: &str, line: u32, called: &str) -> UnresolvedCall {
+    UnresolvedCall {
+        file: file.to_owned(),
+        line: NonZeroU32::new(line).unwrap(),
+        called: called.to_owned(),
+    }
+}
 
 /// Returns a possible edge at import by `label` to `to`, on `line`.
 fn possible(to: &str, label: &str, line: u32) -> Owned {
@@ -143,16 +153,25 @@ fn an_importing_call_gives_edges_to_the_files_that_its_names_give() {
     assert_eq!(edges, expected);
 }
 
-/// A call that loads a module whose name the file does not work out is unresolved, unless a declaration of loads stands on a line that it is written on; `iter_modules` imports nothing, and a value after an anchor or with a dotted start is worked out.
+/// A call that loads a module whose name linking does not work out is unresolved, unless a declaration of loads stands on a line that it is written on: one whose value gives a name that is not read, or whose anchor gives no name; `iter_modules` imports nothing, and a value after an anchor that gives a dotted start, or with a dotted start of its own, is worked out.
 ///
-/// Scenario: a file calls `importlib.import_module` of any string on line 2; `walk_packages` of any string on line 3; `iter_modules` of any string on line 4; `find_spec` of an open value starting with `plug` on line 5; `import_module` of `.sub`, relative, on line 6; `import_module` of any string from line 7 to line 9, with `# ordy: loads(pkg.a)` on line 8; `import_module` of any string after `__name__` on line 10; and `import_module` of an open value starting with `pkg.` on line 11.
+/// Scenario: `app.py`, a module at the top, calls `importlib.import_module` of any string on line 2; `walk_packages` of any string on line 3; `iter_modules` of any string on line 4; `find_spec` of an open value starting with `plug` on line 5; `import_module` of `.sub`, relative, on line 6; `import_module` of any string from line 7 to line 9, with `# ordy: loads(pkg.a)` on line 8; `import_module` of any string after `__name__` and a dot on line 10; `import_module` of an open value starting with `pkg.` on line 11; `import_module` of any string after `__name__` alone on line 12; `import_module` of `x` after `__package__`, which a module at the top has empty, on line 13; and `import_module` of `pkg.0001_initial`, whose last part starts with a digit, on line 14. Its graph is linked beside the files of `FILES`.
 ///
 /// Expected behavior:
-/// - the calls of lines 2, 3, 5 and 6 are unresolved, each by what is called and its line, in order;
+/// - the calls of lines 2, 3, 5, 6, 12, 13 and 14 are unresolved, each by its file, its line and what is called, in order;
 /// - the others are not.
 #[test]
 fn a_call_whose_name_is_not_worked_out_is_unresolved_unless_a_declaration_says_what_it_loads() {
     let any = || open("");
+    let import = |start: Option<Anchor>, value: Values, line: u32| {
+        call(
+            Callee::ImportModule,
+            "import_module",
+            start,
+            value,
+            (line, line),
+        )
+    };
     let mut facts = nothing();
     facts.calls = vec![
         call(
@@ -177,44 +196,101 @@ fn a_call_whose_name_is_not_worked_out_is_unresolved_unless_a_declaration_says_w
             (4, 4),
         ),
         call(Callee::FindSpec, "find_spec", None, open("plug"), (5, 5)),
-        call(
-            Callee::ImportModule,
-            "import_module",
-            None,
-            known(&[".sub"]),
-            (6, 6),
-        ),
+        import(None, known(&[".sub"]), 6),
         call(Callee::ImportModule, "import_module", None, any(), (7, 9)),
-        call(
-            Callee::ImportModule,
-            "import_module",
-            Some(Anchor::Module),
-            any(),
-            (10, 10),
-        ),
-        call(
-            Callee::ImportModule,
-            "import_module",
-            None,
-            open("pkg."),
-            (11, 11),
-        ),
+        import(Some(Anchor::Module), open("."), 10),
+        import(None, open("pkg."), 11),
+        import(Some(Anchor::Module), any(), 12),
+        import(Some(Anchor::Package), known(&["x"]), 13),
+        import(None, known(&["pkg.0001_initial"]), 14),
     ];
     facts.pragmas = vec![pragma("ordy", "loads", &["pkg.a"], 8)];
 
-    let found = unresolved(&facts);
+    let found = built(&facts, &[]).unresolved_calls();
 
-    let at = |called: &str, line: u32| Unresolved {
-        called: called.to_owned(),
-        line: NonZeroU32::new(line).unwrap(),
-    };
     assert_eq!(
         found,
         [
-            at("importlib.import_module", 2),
-            at("pkgutil.walk_packages", 3),
-            at("find_spec", 5),
-            at("import_module", 6),
+            unresolved("app.py", 2, "importlib.import_module"),
+            unresolved("app.py", 3, "pkgutil.walk_packages"),
+            unresolved("app.py", 5, "find_spec"),
+            unresolved("app.py", 6, "import_module"),
+            unresolved("app.py", 12, "import_module"),
+            unresolved("app.py", 13, "import_module"),
+            unresolved("app.py", 14, "import_module"),
+        ]
+    );
+}
+
+/// `__import__`'s relative name is read from its file's package at the level of its dots, as a `from` statement's is: it gives the edges that the name read so gives, and is unresolved where the level leaves no part of the package; another callee's relative name stays unresolved.
+///
+/// Scenario: `pkg/plugins/a.py`, of the package `pkg.plugins`, calls `__import__` of `..models` on line 2, of any string after `.deep.` on line 3, as given the name `deep`, a list of names and level 1, and of `...` on line 4; and `import_module` of `.deep` on line 5. Its graph is linked beside the other files of `FILES`.
+///
+/// Expected behavior:
+/// - by `string`, possible: to `pkg/models.py` from line 2, and to `pkg/plugins/deep/__init__.py` and `pkg/plugins/deep/b.py` from line 3; `pkg/__init__.py` and `pkg/plugins/__init__.py` are on the file's own way, and no edge goes to them;
+/// - the calls of lines 4 and 5 are unresolved.
+#[test]
+fn a_relative_name_of_import_is_read_from_the_file_s_package() {
+    let mut plugin = nothing();
+    plugin.calls = vec![
+        call(
+            Callee::Import,
+            "__import__",
+            None,
+            known(&["..models"]),
+            (2, 2),
+        ),
+        call(Callee::Import, "__import__", None, open(".deep."), (3, 3)),
+        call(Callee::Import, "__import__", None, known(&["..."]), (4, 4)),
+        call(
+            Callee::ImportModule,
+            "import_module",
+            None,
+            known(&[".deep"]),
+            (5, 5),
+        ),
+    ];
+
+    let builder = built(&nothing(), &[("pkg/plugins/a.py", &plugin)]);
+    let found = builder.unresolved_calls();
+    let snapshot = builder.freeze().unwrap();
+    let graph: Graph<'_, Head> = Graph::of(&snapshot);
+
+    let strings: Vec<_> = read(&graph, "pkg/plugins/a.py")
+        .into_iter()
+        .filter(|edge| edge.1 == "string")
+        .collect();
+    assert_eq!(
+        strings,
+        [
+            (
+                "pkg/models.py",
+                "string",
+                Certainty::Possible,
+                Loads::AtImport,
+                2
+            ),
+            (
+                "pkg/plugins/deep/__init__.py",
+                "string",
+                Certainty::Possible,
+                Loads::AtImport,
+                3
+            ),
+            (
+                "pkg/plugins/deep/b.py",
+                "string",
+                Certainty::Possible,
+                Loads::AtImport,
+                3
+            ),
+        ]
+    );
+    assert_eq!(
+        found,
+        [
+            unresolved("pkg/plugins/a.py", 4, "__import__"),
+            unresolved("pkg/plugins/a.py", 5, "import_module"),
         ]
     );
 }

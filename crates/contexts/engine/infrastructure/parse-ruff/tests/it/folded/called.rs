@@ -34,14 +34,14 @@ fn calls(facts: &Facts) -> Vec<(Callee, Option<&str>, Option<Anchor>, &Values)> 
 
 /// Each callee is kept by its name alone or written after its module's last name, with the argument that names its modules, by place or by keyword; a method of the same name on anything else is not kept.
 ///
-/// Scenario: a file imports `importlib`, `pkgutil`, `pytest` and `unittest.mock`'s `mock`, then calls `importlib.import_module("pkg.plugins")`, `import_module(name="helpers")`, `__import__("pkg.a")`, `pytest.importorskip("numpy")`, `importlib.util.find_spec("pkg.b")`, `pkgutil.resolve_name("pkg.c:attr")`, `mock.patch("pkg.d.thing")` and `mocker.patch(target="pkg.e.thing")`; then `client.patch("/users")`, `finder.find_spec(name)`, `self.import_module(name)` and `service.tasks().patch(body=task)`.
+/// Scenario: a file imports `importlib`, `pkgutil`, `pytest` and `unittest.mock`'s `mock`, then calls `importlib.import_module("pkg.plugins")`, `import_module(name="helpers")`, `__import__("pkg.a")`, `importlib.__import__("pkg.f")`, `pytest.importorskip("numpy")`, `importlib.util.find_spec("pkg.b")`, `pkgutil.resolve_name("pkg.c:attr")`, `mock.patch("pkg.d.thing")` and `mocker.patch(target="pkg.e.thing")`; then `client.patch("/users")`, `finder.find_spec(name)`, `self.import_module(name)` and `service.tasks().patch(body=task)`.
 ///
 /// Expected behavior:
-/// - the first eight are kept, each with its callee, what is called as written and its one known string, `helpers` of one part among them;
+/// - the first nine are kept, each with its callee, what is called as written and its one known string, `helpers` of one part among them;
 /// - the last four are not kept.
 #[test]
 fn each_callee_is_kept_by_its_name_and_a_method_of_another_object_is_not() {
-    let source = "import importlib\nimport pkgutil\nimport pytest\nfrom unittest import mock\nimportlib.import_module(\"pkg.plugins\")\nimport_module(name=\"helpers\")\n__import__(\"pkg.a\")\npytest.importorskip(\"numpy\")\nimportlib.util.find_spec(\"pkg.b\")\npkgutil.resolve_name(\"pkg.c:attr\")\nmock.patch(\"pkg.d.thing\")\nmocker.patch(target=\"pkg.e.thing\")\nclient.patch(\"/users\")\nfinder.find_spec(name)\nself.import_module(name)\nservice.tasks().patch(body=task)\n";
+    let source = "import importlib\nimport pkgutil\nimport pytest\nfrom unittest import mock\nimportlib.import_module(\"pkg.plugins\")\nimport_module(name=\"helpers\")\n__import__(\"pkg.a\")\nimportlib.__import__(\"pkg.f\")\npytest.importorskip(\"numpy\")\nimportlib.util.find_spec(\"pkg.b\")\npkgutil.resolve_name(\"pkg.c:attr\")\nmock.patch(\"pkg.d.thing\")\nmocker.patch(target=\"pkg.e.thing\")\nclient.patch(\"/users\")\nfinder.find_spec(name)\nself.import_module(name)\nservice.tasks().patch(body=task)\n";
 
     let facts = read(source);
 
@@ -61,6 +61,12 @@ fn each_callee_is_kept_by_its_name_and_a_method_of_another_object_is_not() {
                 &known(&["helpers"])
             ),
             (Callee::Import, Some("__import__"), None, &known(&["pkg.a"])),
+            (
+                Callee::Import,
+                Some("importlib.__import__"),
+                None,
+                &known(&["pkg.f"])
+            ),
             (
                 Callee::ImportOrSkip,
                 Some("pytest.importorskip"),
@@ -141,16 +147,17 @@ fn an_argument_is_folded_whatever_it_is_and_any_string_where_it_is_not_worked_ou
 
 /// A call that lists modules is read by its prefix where it is given one, and else by its path where that is a package's `__path__`, as the names that it gives start.
 ///
-/// Scenario: a file imports `pkg.plugins as plugins` and `pkgutil`, then calls `pkgutil.walk_packages(plugins.__path__, plugins.__name__ + ".")`, `pkgutil.iter_modules(plugins.__path__)`, `pkgutil.iter_modules(__path__)`, `pkgutil.iter_modules([folder], prefix="")`, `pkgutil.walk_packages()` and `pkgutil.walk_packages(path, "pkg.tools.")`.
+/// Scenario: a file imports `pkg.plugins as plugins` and `pkgutil`, then calls `pkgutil.walk_packages(plugins.__path__, plugins.__name__ + ".")`, `pkgutil.iter_modules(plugins.__path__)`, `pkgutil.iter_modules(__path__)`, `pkgutil.iter_modules([folder], prefix="")`, `pkgutil.walk_packages()`, `pkgutil.walk_packages(path, "pkg.tools.")`, `pkgutil.walk_packages(path=None)` and `pkgutil.iter_modules(None, "")`.
 ///
 /// Expected behavior:
 /// - the first and the second start with the import of `pkg.plugins`, the first import, and are `.`;
 /// - the third starts with the module's name and is `.`;
 /// - the fourth and the fifth are any string;
-/// - the sixth is the known string `pkg.tools.`.
+/// - the sixth is the known string `pkg.tools.`;
+/// - the seventh and the eighth are any string: a path of `None` is no path given, which lists every module on Python's path.
 #[test]
 fn a_listing_call_is_read_by_its_prefix_and_else_by_a_package_s_path() {
-    let source = "import pkg.plugins as plugins\nimport pkgutil\npkgutil.walk_packages(plugins.__path__, plugins.__name__ + \".\")\npkgutil.iter_modules(plugins.__path__)\npkgutil.iter_modules(__path__)\npkgutil.iter_modules([folder], prefix=\"\")\npkgutil.walk_packages()\npkgutil.walk_packages(path, \"pkg.tools.\")\n";
+    let source = "import pkg.plugins as plugins\nimport pkgutil\npkgutil.walk_packages(plugins.__path__, plugins.__name__ + \".\")\npkgutil.iter_modules(plugins.__path__)\npkgutil.iter_modules(__path__)\npkgutil.iter_modules([folder], prefix=\"\")\npkgutil.walk_packages()\npkgutil.walk_packages(path, \"pkg.tools.\")\npkgutil.walk_packages(path=None)\npkgutil.iter_modules(None, \"\")\n";
 
     let facts = read(source);
 
@@ -167,6 +174,8 @@ fn a_listing_call_is_read_by_its_prefix_and_else_by_a_package_s_path() {
             (Callee::IterModules, list, None, &any()),
             (Callee::WalkPackages, walk, None, &any()),
             (Callee::WalkPackages, walk, None, &known(&["pkg.tools."])),
+            (Callee::WalkPackages, walk, None, &any()),
+            (Callee::IterModules, list, None, &any()),
         ]
     );
 }
@@ -198,6 +207,58 @@ fn import_given_a_list_of_names_imports_them_beneath_its_module() {
             &known(&["pkg.d"]),
             &any()
         ]
+    );
+}
+
+/// `__import__` given a literal level of 1 or more is kept as the relative name that a `from` statement writes for it, its dots first, a name not worked out as any string after them; at level 0 as written; and as any string where its level is not worked out, where its name follows an anchor at a level of 1 or more, or where its name starts with a dot.
+///
+/// Scenario: a file calls `__import__("tools", globals(), locals(), [], 2)`, `__import__("", globals(), fromlist=["util"], level=1)`, `__import__("conf", globals(), level=3, fromlist=["a"])`, `__import__("conf", level=0)`, `__import__("conf", level=depth)`, `__import__(".conf")` and `__import__(name, globals(), level=2)`. Another file, which calls no `globals()` and so binds `__name__` as Python does, calls `__import__(__name__ + "x")` and `__import__(__name__ + "x", level=1)`.
+///
+/// Expected behavior:
+/// - the first is the known string `..tools`, its list empty;
+/// - the second is any string after `.`, the dots alone followed by no other dot;
+/// - the third is any string after `...conf.`;
+/// - the fourth is the known string `conf`;
+/// - the fifth and the sixth are any string;
+/// - the seventh is any string after `..`;
+/// - of the other file, the first starts with the module's name and is the known string `x`, and the second is any string.
+#[test]
+fn import_at_a_level_is_kept_as_a_relative_name_and_any_string_where_its_level_is_not_worked_out() {
+    let source = "__import__(\"tools\", globals(), locals(), [], 2)\n__import__(\"\", globals(), fromlist=[\"util\"], level=1)\n__import__(\"conf\", globals(), level=3, fromlist=[\"a\"])\n__import__(\"conf\", level=0)\n__import__(\"conf\", level=depth)\n__import__(\".conf\")\n__import__(name, globals(), level=2)\n";
+    let anchored = "__import__(__name__ + \"x\")\n__import__(__name__ + \"x\", level=1)\n";
+
+    let facts = read(source);
+    let of_the_anchored = read(anchored);
+
+    let after = |prefix: &str| Values::Open {
+        prefix: prefix.to_owned(),
+        suffix: String::new(),
+    };
+    let kept: Vec<(Option<Anchor>, &Values)> = facts
+        .calls
+        .iter()
+        .map(|call| (call.start, &call.value))
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            (None, &known(&["..tools"])),
+            (None, &after(".")),
+            (None, &after("...conf.")),
+            (None, &known(&["conf"])),
+            (None, &any()),
+            (None, &any()),
+            (None, &after("..")),
+        ]
+    );
+    let anchored: Vec<(Option<Anchor>, &Values)> = of_the_anchored
+        .calls
+        .iter()
+        .map(|call| (call.start, &call.value))
+        .collect();
+    assert_eq!(
+        anchored,
+        [(Some(Anchor::Module), &known(&["x"])), (None, &any())]
     );
 }
 

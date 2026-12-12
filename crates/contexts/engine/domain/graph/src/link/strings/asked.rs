@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The dotted names that a file asks for by its strings, its calls that name modules and its declarations, read from its facts and its module name alone (2.69 to 2.75 and 2.83 to 2.86 of `docs/spec/graph.md`).
+//! The dotted names that a file asks for by its strings, its calls that name modules and its declarations, and the calls whose names it does not work out, read from its facts and its module name alone (2.69 to 2.75 and 2.83 to 2.86 of `docs/spec/graph.md`).
 
 use std::num::NonZeroU32;
 
-use facts::{Anchor, Call, Callee, Facts, Imported, Values};
+use facts::{Anchor, Call, Callee, Facts, Imported, Origin, Values};
 
 use super::super::hop::{MainGuard, standing};
 use super::super::names::{Named, writable};
-use super::super::statement::asked;
+use super::super::statement::{asked, from_the_top};
 use crate::edge::Loads;
 use crate::name::first_part;
 
@@ -46,14 +46,18 @@ pub(super) struct Ask {
     pub(super) line: Option<NonZeroU32>,
 }
 
-/// What a file asks for: the names, and each declaration of ordy's own of
-/// another verb, by that verb and its line (2.75).
+/// What a file asks for: the names, each declaration of ordy's own of
+/// another verb, by that verb and its line (2.75), and each call that loads
+/// a module whose name the file does not work out, by its line and what is
+/// called (2.86).
 #[derive(Debug, Default)]
 pub(super) struct Asks {
     /// The names.
     pub(super) names: Vec<Ask>,
     /// The declarations of another verb.
     pub(super) other: Vec<(String, Option<NonZeroU32>)>,
+    /// The calls whose names the file does not work out.
+    pub(super) unresolved: Vec<(NonZeroU32, String)>,
 }
 
 /// Returns whether `name` is a dotted name that an import statement can
@@ -90,17 +94,49 @@ fn anchored(anchor: Anchor, facts: &Facts, named: Option<&Named<'_>>) -> Option<
     }
 }
 
+/// Returns `text`, a name of `__import__` or the start of one, written from
+/// the top: as it is, where it has no dot first; and else read at the level
+/// of its dots from the package of the file whose module name is `named`,
+/// as a `from` statement's relative name is (2.23), the dots alone naming
+/// that package. None where the file has no package or the level leaves no
+/// part of it.
+fn from_the_package(text: &str, named: Option<&Named<'_>>) -> Option<String> {
+    let rest = text.trim_start_matches('.');
+    let Some(level) = u32::try_from(text.len() - rest.len())
+        .ok()
+        .and_then(NonZeroU32::new)
+    else {
+        return Some(text.to_owned());
+    };
+    let module = (!rest.is_empty()).then(|| rest.to_owned());
+    from_the_top(&Origin::Relative { level, module }, named).ok()
+}
+
 /// Returns the names that `call` asks for, its value read after `start`,
-/// the name that its anchor gives, or the empty text (2.83 to 2.85): a
-/// call that lists modules asks for the package that each name that it
-/// gives starts with, the part of its start before the last dot, and every
-/// file under it; one that imports a module asks for each known name, the
-/// module of `patch`'s target, its target but for its last part, and of
-/// `resolve_name`'s the part before a `:`, and for an open value the
-/// package that its start names, as an open folded string does.
-fn called(call: &Call, start: &str) -> Vec<(String, By)> {
+/// the name that its anchor gives, or the empty text, in a file whose
+/// module name is `named` (2.83 to 2.85), and whether it asks for every
+/// name that it may load. A call that lists modules asks for the package
+/// that each name that it gives starts with, the part of its start before
+/// the last dot, and every file under it; one that imports a module asks
+/// for each known name, the module of `patch`'s target, its target but for
+/// its last part, and of `resolve_name`'s the part before a `:`, and for an
+/// open value the package that its start names, as an open folded string
+/// does; a relative name of `__import__` is read from the file's package
+/// first. A name that gives no dotted name to read, as a relative one of
+/// another callee does or an open start with no dot, leaves the call
+/// asking for less than it may load.
+fn called(call: &Call, start: &str, named: Option<&Named<'_>>) -> (Vec<(String, By)>, bool) {
     let lists = matches!(call.callee, Callee::WalkPackages | Callee::IterModules);
     let package = |name: &str| name.rsplit_once('.').map(|(parts, _)| parts.to_owned());
+    let imports = call.callee == Callee::Import;
+    let whole = |text: &str| {
+        let text = format!("{start}{text}");
+        if imports {
+            from_the_package(&text, named)
+        } else {
+            Some(text)
+        }
+    };
     let module = |name: String| -> Option<String> {
         match call.callee {
             Callee::Patch => package(&name),
@@ -118,23 +154,94 @@ fn called(call: &Call, start: &str) -> Vec<(String, By)> {
             | Callee::Pytest => Some(name),
         }
     };
-    match &call.value {
+    let read: Vec<(Option<String>, By)> = match &call.value {
         Values::Known(strings) if lists => strings
             .iter()
-            .filter_map(|string| package(&format!("{start}{string}")))
-            .map(|name| (name, By::Discovery))
+            .map(|string| (package(&format!("{start}{string}")), By::Discovery))
             .collect(),
         Values::Known(strings) => strings
             .iter()
-            .filter_map(|string| module(format!("{start}{string}")))
-            .map(|name| (name, By::String))
+            .map(|string| (whole(string).and_then(module), By::String))
             .collect(),
         Values::Open { prefix, .. } => {
             let by = if lists { By::Discovery } else { By::Open };
-            package(&format!("{start}{prefix}"))
-                .map(|name| (name, by))
-                .into_iter()
-                .collect()
+            // An open start of `__import__` that is the dots alone is any
+            // name under the package that they name.
+            let dots = imports && !prefix.is_empty() && prefix.bytes().all(|byte| byte == b'.');
+            let name = if dots {
+                whole(prefix)
+            } else {
+                whole(prefix).and_then(|text| package(&text))
+            };
+            vec![(name, by)]
+        }
+    };
+    let every = read
+        .iter()
+        .all(|(name, _)| name.as_deref().is_some_and(dotted));
+    let found = read
+        .into_iter()
+        .filter_map(|(name, by)| name.map(|name| (name, by)))
+        .collect();
+    (found, every)
+}
+
+/// Returns the name of `callee`'s function, as `CPython` 3.15, `unittest.mock`
+/// and pytest name it.
+const fn function(callee: Callee) -> &'static str {
+    match callee {
+        Callee::WalkPackages => "walk_packages",
+        Callee::IterModules => "iter_modules",
+        Callee::ImportModule => "import_module",
+        Callee::Import => "__import__",
+        Callee::ImportOrSkip => "importorskip",
+        Callee::FindSpec => "find_spec",
+        Callee::ResolveName => "resolve_name",
+        Callee::Patch => "patch",
+        Callee::Program => "python",
+        Callee::Pytest => "pytest",
+    }
+}
+
+/// Gives `asks` what each call of the file of `facts`, whose module name is
+/// `named`, asks for (`called`), each at the hop word that `loads` gives
+/// where it stands and on its line; and each call that asks for less than
+/// it may load, or whose anchor gives no name, as unresolved (2.86),
+/// unless it is `iter_modules`'s, which imports nothing, or a declaration
+/// of loads stands on a line that it is written on, which says what it
+/// loads.
+fn calls(
+    facts: &Facts,
+    named: Option<&Named<'_>>,
+    loads: &dyn Fn(Option<u32>) -> Loads,
+    asks: &mut Asks,
+) {
+    let declared: Vec<NonZeroU32> = facts
+        .pragmas
+        .iter()
+        .filter(|pragma| pragma.tool == TOOL && pragma.verb == LOADS)
+        .map(|pragma| pragma.place.line)
+        .collect();
+    for call in &facts.calls {
+        let start = match call.start {
+            None => Some(String::new()),
+            Some(anchor) => anchored(anchor, facts, named),
+        };
+        let (found, every) = start.map_or((Vec::new(), false), |start| called(call, &start, named));
+        let (loads, line) = (loads(call.within), Some(call.place.line));
+        asks.names.extend(found.into_iter().map(|(name, by)| Ask {
+            name,
+            by,
+            loads,
+            line,
+        }));
+        let lines = call.place.line..=call.last;
+        if !every
+            && call.callee != Callee::IterModules
+            && !declared.iter().any(|line| lines.contains(line))
+        {
+            let written = call.called.as_deref().unwrap_or(function(call.callee));
+            asks.unresolved.push((call.place.line, written.to_owned()));
         }
     }
 }
@@ -146,7 +253,8 @@ fn called(call: &Call, start: &str) -> Vec<(String, By)> {
 /// what each call that names modules asks for (`called`);
 /// each at the hop word of where it stands, read as a statement's is,
 /// with no lazy import (2.6), and on its line; and each name that a
-/// declaration of loads lists, at import and on the line of its `#`.
+/// declaration of loads lists, at import and on the line of its `#`; and
+/// the calls that are unresolved (`calls`).
 pub(super) fn asks(facts: &Facts, named: Option<&Named<'_>>) -> Asks {
     let mut asks = Asks::default();
     let loads = |within: Option<u32>| {
@@ -196,23 +304,7 @@ pub(super) fn asks(facts: &Facts, named: Option<&Named<'_>>) -> Asks {
             }
         }
     }
-    for call in &facts.calls {
-        let start = match call.start {
-            None => Some(String::new()),
-            Some(anchor) => anchored(anchor, facts, named),
-        };
-        let Some(start) = start else {
-            continue;
-        };
-        let (loads, line) = (loads(call.within), Some(call.place.line));
-        asks.names
-            .extend(called(call, &start).into_iter().map(|(name, by)| Ask {
-                name,
-                by,
-                loads,
-                line,
-            }));
-    }
+    calls(facts, named, &loads, &mut asks);
     for pragma in facts.pragmas.iter().filter(|pragma| pragma.tool == TOOL) {
         let line = Some(pragma.place.line);
         if pragma.verb == LOADS {

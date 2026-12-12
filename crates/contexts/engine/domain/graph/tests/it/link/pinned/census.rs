@@ -14,7 +14,7 @@ use ordy_graph::{
 };
 
 /// Every line of the census: what linking reads, then what it gives.
-pub(crate) const CENSUS: [&str; 97] = [
+pub(crate) const CENSUS: [&str; 98] = [
     "a package's file",
     "a module",
     "a source file",
@@ -100,6 +100,7 @@ pub(crate) const CENSUS: [&str; 97] = [
     "an edge by a declaration",
     "a declared name that names nothing",
     "a declaration of another verb",
+    "an unresolved call",
     "an edge into an external package",
     "a missing import",
     "a missing import caught",
@@ -405,6 +406,9 @@ fn given(builder: &Builder, graph: &Graph<'_, Head>, lines: &mut BTreeSet<&'stat
     }
     if !declarations.other.is_empty() {
         lines.insert("a declaration of another verb");
+    }
+    if !builder.unresolved_calls().is_empty() {
+        lines.insert("an unresolved call");
     }
     for (counted, line) in [
         (statements.external, "an edge into an external package"),

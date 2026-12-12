@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The edges of each file's strings, calls that name modules and declarations, given to a builder, and the names that its declarations list that name nothing (2.69 to 2.76, 2.82 and 2.83 to 2.85 of `docs/spec/graph.md`).
+//! The edges of each file's strings, calls that name modules and declarations, given to a builder, with the names that its declarations list that name nothing and the calls whose names it does not work out (2.69 to 2.76, 2.82 and 2.83 to 2.86 of `docs/spec/graph.md`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU32;
@@ -33,8 +33,9 @@ pub const DISCOVERY: &str = "discovery";
 /// names, by the folders of the package, each list read once.
 type Under = BTreeMap<Vec<u32>, Rc<[usize]>>;
 
-/// Gives `builder` the edges of each file's strings and declarations, and
-/// what its declarations write that gives no edge (2.69 to 2.76): to each
+/// Gives `builder` the edges of each file's strings and declarations, what
+/// its declarations write that gives no edge (2.69 to 2.76), and each call
+/// whose names it does not work out (2.86); the edges go to each
 /// file that a name gives, as the name of an import is looked up, through
 /// the basedir that the file stands in and others too (2.82), at the
 /// end and on the way, save the file itself and the files that it loads
@@ -53,6 +54,9 @@ pub(crate) fn give(linking: &mut Linking<'_, '_>, builder: &mut Builder) {
         let asks = asks(written.facts, named.as_ref());
         for (verb, line) in &asks.other {
             builder.declared_other(written.path, *line, verb);
+        }
+        for (line, called) in &asks.unresolved {
+            builder.unresolved_call(written.path, *line, called);
         }
         if asks.names.is_empty() {
             continue;

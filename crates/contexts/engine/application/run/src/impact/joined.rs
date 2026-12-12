@@ -37,7 +37,7 @@ fn owing(reason: &Reason, said: &Said) -> Owing {
                     .find(|each| &each.file == path)
                     .map_or_else(
                         || End::LoadsAny(path.clone()),
-                        |each| End::Unresolved {
+                        |each| End::UnresolvedCall {
                             path: path.clone(),
                             called: each.called.clone(),
                             line: each.line,

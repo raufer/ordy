@@ -9,6 +9,7 @@ use graph::{
 use ports::{Ignoring, Reading};
 
 use super::kept::LAZY;
+use super::listed::UnresolvedAt;
 use super::read::{AsRead, Stated};
 
 /// Holds what linking found beyond the graph's content: the roots found, and what the statements name outside the codebase, counted by statement.
@@ -100,4 +101,17 @@ pub(crate) fn linked(
         lazy: LAZY,
     };
     link_ignoring(&codebase, ignored)
+}
+
+/// Returns each call that `builder`'s linking read as one that loads a module whose name its file does not work out (2.86 of `docs/spec/graph.md`), in the order of the paths, then of the lines.
+pub(crate) fn unresolved(builder: &Builder) -> Vec<UnresolvedAt> {
+    builder
+        .unresolved_calls()
+        .into_iter()
+        .map(|call| UnresolvedAt {
+            file: call.file,
+            called: call.called,
+            line: call.line,
+        })
+        .collect()
 }

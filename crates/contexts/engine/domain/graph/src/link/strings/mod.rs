@@ -4,16 +4,14 @@
 //! Each name is read from the file's own facts and module name, and looked
 //! up as an import of it is, so that a file's edges are found without
 //! reading any other file's facts. `asked.rs` reads the names that a file
-//! asks for; `edges.rs` looks each up and gives a builder its edges; and
-//! `unresolved.rs` reads the calls whose names a file does not work out.
+//! asks for and the calls whose names it does not work out; and `edges.rs`
+//! looks each name up and gives a builder its edges and those calls.
 
 mod asked;
 mod edges;
-mod unresolved;
 
 pub(super) use edges::give;
 pub use edges::{DECLARED, DISCOVERY, STRING};
-pub use unresolved::{Unresolved, unresolved};
 
 #[cfg(test)]
 mod tests;

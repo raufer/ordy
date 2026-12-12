@@ -7,6 +7,7 @@ use std::num::NonZeroU32;
 use super::ignored::Ignored;
 use super::intern::Interner;
 use super::sets::Sets;
+use super::unresolved::UnresolvedCall;
 use crate::edge::{Certainty, Loads};
 use crate::graph::Fails;
 use crate::kind::Kind;
@@ -176,6 +177,9 @@ pub struct Builder {
     /// What the declarations given write that gives no edge. It is kept
     /// beside the content, and not frozen.
     pub(super) declared: super::declared::Kept,
+    /// Each call that loads a module whose name its file does not work
+    /// out. It is kept beside the content, and not frozen.
+    pub(super) unresolved: BTreeSet<UnresolvedCall>,
     /// Whether more texts were given than a number of 4 bytes counts.
     pub(super) full: bool,
 }

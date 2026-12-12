@@ -83,11 +83,11 @@ fn reaches(path: &str, sure: Sure, end: &End, hops: usize) -> String {
         (End::LoadsAny(end), _) => {
             format!("`{path}` {reaches} `{end}`, which is not read whole, so it may load any file.")
         }
-        (End::Unresolved { called, line, .. }, 0) => format!(
+        (End::UnresolvedCall { called, line, .. }, 0) => format!(
             "`{path}` calls `{called}` on line {line} with a module's name that is not worked out, so it may load any file; `# ordy: loads(<module>)` on that call's lines would say what it loads."
         ),
         (
-            End::Unresolved {
+            End::UnresolvedCall {
                 path: end,
                 called,
                 line,

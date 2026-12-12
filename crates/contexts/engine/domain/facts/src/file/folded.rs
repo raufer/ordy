@@ -143,9 +143,12 @@ pub enum Callee {
     /// `package` where it starts with a dot. The value is `name`.
     ImportModule,
     /// `__import__(name, globals, locals, fromlist, level)`, the built-in:
-    /// it imports `name`, and each module of `fromlist` beneath it. The
-    /// value is `name`, followed by a dot and any string where `fromlist`
-    /// is given.
+    /// it imports `name`, read at `level` from the package that `globals`
+    /// gives, and each module of `fromlist` beneath it. The value is
+    /// `name`, after as many dots as a literal `level` of 1 or more counts,
+    /// the relative name that a `from` statement writes, and followed by
+    /// any string where `fromlist` is given, after a dot unless it is the
+    /// dots alone; any string where `level` is no literal integer.
     Import,
     /// `importorskip(modname, minversion, reason)`, pytest's: it imports
     /// `modname`, and skips the test where that fails. The value is

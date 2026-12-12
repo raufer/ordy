@@ -86,7 +86,7 @@ pub enum End {
     /// loads a module whose name it does not work out (2.86 of
     /// `docs/spec/graph.md`), the first such call by what is called, as
     /// written, and its line.
-    Unresolved {
+    UnresolvedCall {
         /// The path of the file.
         path: String,
         /// What the call calls, as written.
@@ -104,7 +104,7 @@ impl End {
             Self::Touched(path)
             | Self::Moved(path)
             | Self::LoadsAny(path)
-            | Self::Unresolved { path, .. } => path,
+            | Self::UnresolvedCall { path, .. } => path,
         }
     }
 }

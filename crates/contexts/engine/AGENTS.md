@@ -36,7 +36,7 @@ Owns:
 - **kept graph**: the graph that the last run of a tree's place kept, with what it read, under a key, `GraphKey`: the extractor and the context, every input of linking that is not the tree; for a fixed revision, the graph kept under its repository and the id of its files, of which the `REVISIONS_KEPT` read most recently are kept.
 - **id of the files**: the id under which a history holds a fixed revision's files, `Tree::files_id`: two revisions with one id hold the same files, so a graph kept under it is every revision's that holds them; a file of a fixed revision is stamped by the id under which the history holds its bytes, `Stamp::held`.
 - **kept**: said of a file's facts that a run gives its cache for the next run, `Kept`, and of what its write did, `Stored`.
-- **pack**: the file that holds what a run kept of one tree, sealed whole, in `cache-disk`.
+- **pack**: the file that holds what a run kept of one tree, its head sealed whole and each file's facts alone, in `cache-disk`.
 - **parser**: what the engine asks for a file's facts: it reads one file's bytes into them, under one extractor, `Parser`.
 - **reader of projects' files**: what the engine asks for what a project's `pyproject.toml` states of its roots: it reads the file's bytes, with the paths of the tree's files and what stands beside the file, into a reading, `Projects`, under its number, `reader`; `ProjectFiles` of `project-files` implements it.
 - **beside**: said of a file or a link that stands in a project's own folder with its `pyproject.toml`, by its name, `Beside`: a link is one that is left out there; one read through is what stands there.

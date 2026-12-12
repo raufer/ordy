@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A codebase as written: its files, each with its kind and its facts, and what is found of its roots.
+//! A codebase as written: its files, each with its kind and its facts, and what is found of its roots; and why one is not linked, a path given twice.
+
+use std::fmt;
 
 use facts::Facts;
 
@@ -50,4 +52,57 @@ pub struct Codebase<'given> {
     pub found: &'given Found,
     /// The lazy mode that the project declares for its runs.
     pub lazy: LazyMode,
+}
+
+/// Why a codebase is not linked: one path is given twice, and its two
+/// files are of two kinds or say two things, so that the graph would
+/// depend on which of them came first.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Twice {
+    /// The path: the first such, in the order of the paths.
+    pub path: String,
+}
+
+impl fmt::Display for Twice {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let path = &self.path;
+        write!(
+            formatter,
+            "The file `{path}` is given twice, of two kinds or with facts that differ. Give each file of the codebase once."
+        )
+    }
+}
+
+impl std::error::Error for Twice {}
+
+/// Returns whether `first` and `second`, two files given for one path,
+/// are of one kind and say the same.
+fn same(first: &Written<'_>, second: &Written<'_>) -> bool {
+    first.kind == second.kind
+        && (std::ptr::eq(first.facts, second.facts) || first.facts == second.facts)
+}
+
+/// Returns the first path, in the order of the paths, that `codebase`
+/// gives twice with two kinds or with facts that differ, as refused;
+/// `first` gives the place in the codebase's list of a path's first file.
+///
+/// # Errors
+///
+/// That path, as [`Twice`].
+pub(super) fn twice(
+    codebase: &Codebase<'_>,
+    first: impl Fn(&str) -> Option<usize>,
+) -> Result<(), Twice> {
+    let first = |file: &Written<'_>| first(file.path).and_then(|at| codebase.files.get(at));
+    let path = codebase
+        .files
+        .iter()
+        .filter(|file| first(file).is_some_and(|first| !same(first, file)))
+        .map(|file| file.path)
+        .min();
+    path.map_or(Ok(()), |path| {
+        Err(Twice {
+            path: path.to_owned(),
+        })
+    })
 }

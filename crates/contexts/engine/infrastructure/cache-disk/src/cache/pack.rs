@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A pack: what one run kept of a tree, in one file. The facts by the
 //! content id of a file's bytes, and each path with that content id and
-//! its stamp, sealed whole.
+//! its stamp; its head sealed whole, and each file's facts sealed alone,
+//! so that the facts of a few files are read without hashing the rest.
 //!
-//! A pack is its major, four bytes; its seal, the first eight bytes of the
-//! SHA-256 of every other byte; and its body: the time at which the run
-//! that wrote it began, in nanoseconds since the Unix epoch; the table of
-//! the facts, each a content id and a length, in the order of the ids;
-//! the table of the paths, each its length and bytes, a content id and a
-//! stamp where it has one, in the order of the paths; and the facts' bytes,
-//! one after another in the order of their table, to the pack's end. Every
-//! number is little-endian. Bytes of another major, that do not hold their
-//! seal, or whose tables are out of order or do not end where the bytes
-//! do, are no pack.
+//! A pack is its major, four bytes; the seal of its head, the first eight
+//! bytes of the SHA-256 of the major and the head; the head's length,
+//! eight bytes; the head: the time at which the run that wrote it began,
+//! in nanoseconds since the Unix epoch; the table of the facts, each a
+//! content id, a length and the facts' own seal, the first eight bytes of
+//! the SHA-256 of the content id and the facts' bytes, in the order of the
+//! ids; the table of the paths, each its length and bytes, a content id
+//! and a stamp where it has one, in the order of the paths; and then the
+//! facts' bytes, one after another in the order of their table, to the
+//! pack's end. Every number is little-endian. Bytes of another major,
+//! whose head does not hold its seal, or whose tables are out of order or
+//! do not end where the head or the bytes do, are no pack; facts that do
+//! not hold their own seal are none, and the rest of the pack is read.
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -21,14 +25,16 @@ use encoded::{Cursor, Writer};
 use ports::Stamp;
 use sha2::{Digest, Sha256};
 
-/// The major of the packs that this build writes and reads.
-const MAJOR: u32 = 1;
+/// The major of the packs that this build writes and reads: a pack of
+/// major 1, sealed whole, is no pack, and the run that meets one reads
+/// every file's facts afresh.
+const MAJOR: u32 = 2;
 
 /// How many bytes of the SHA-256 seal a pack.
 const SEAL: usize = 8;
 
-/// Where the body starts: after the major and the seal.
-const BODY: usize = 4 + SEAL;
+/// Where the head starts: after the major, the seal and the head's length.
+const HEAD: usize = 4 + SEAL + 8;
 
 /// The most bytes that a pack holds, a gibibyte: a run writes no larger
 /// pack, and reads none, so that what stands in a pack's place is never
@@ -47,30 +53,33 @@ pub(super) struct Pack {
     /// When the run that wrote it began, in nanoseconds since the Unix
     /// epoch: a stamp of a file changed as late as this is not trusted.
     pub(super) begun: i128,
-    /// Each content id kept, with where its facts stand, in the order of
-    /// the ids.
-    facts: Vec<(Content, Range<usize>)>,
+    /// Each content id kept, with where its facts stand and their own
+    /// seal, in the order of the ids.
+    facts: Vec<(Content, Range<usize>, [u8; SEAL])>,
     /// Each path kept, by where its bytes stand, with its content id and
     /// its stamp, in the order of the paths.
     paths: Vec<(Range<usize>, Content, Option<Stamp>)>,
 }
 
 impl Pack {
-    /// Returns the pack that `bytes` hold, or none where they hold none.
+    /// Returns the pack that `bytes` hold, or none where they hold none:
+    /// the head is checked against its seal, and each file's facts only
+    /// when they are asked.
     pub(super) fn read(bytes: Vec<u8>) -> Option<Self> {
         let major = u32::from_le_bytes(bytes.get(..4)?.try_into().ok()?);
-        let (Some(seal), Some(body)) = (bytes.get(4..BODY), bytes.get(BODY..)) else {
-            return None;
-        };
-        if major != MAJOR || seal != sealed(&MAJOR.to_le_bytes(), body) {
+        let seal = bytes.get(4..4 + SEAL)?;
+        let length = u64::from_le_bytes(bytes.get(4 + SEAL..HEAD)?.try_into().ok()?);
+        let end = HEAD.checked_add(usize::try_from(length).ok()?)?;
+        let head = bytes.get(HEAD..end)?;
+        if major != MAJOR || seal != sealed(&[&MAJOR.to_le_bytes(), head]) {
             return None;
         }
         let mut at = Cursor::new(&bytes);
-        at.skip(BODY)?;
+        at.skip(HEAD)?;
         let begun = at.i128()?;
         let mut facts = Vec::new();
         for _ in 0..count(&mut at)? {
-            facts.push((at.array()?, count(&mut at)?));
+            facts.push((at.array()?, count(&mut at)?, at.array()?));
         }
         let mut paths = Vec::new();
         for _ in 0..count(&mut at)? {
@@ -85,13 +94,16 @@ impl Pack {
             };
             paths.push((path, content, stamp));
         }
-        let mut start = at.position();
+        if at.position() != end {
+            return None;
+        }
+        let mut start = end;
         let facts = facts
             .into_iter()
-            .map(|(content, length)| {
+            .map(|(content, length, seal)| {
                 let range = start..start.checked_add(length)?;
                 start = range.end;
-                Some((content, range))
+                Some((content, range, seal))
             })
             .collect::<Option<Vec<_>>>()?;
         let ordered = facts
@@ -108,13 +120,16 @@ impl Pack {
         })
     }
 
-    /// Returns the facts kept for `content`.
+    /// Returns the facts kept for `content`: none where none were kept, or
+    /// where their bytes do not hold their own seal.
     pub(super) fn facts(&self, content: &Content) -> Option<&[u8]> {
         let found = self
             .facts
-            .binary_search_by(|(kept, _)| kept.cmp(content))
+            .binary_search_by(|(kept, _, _)| kept.cmp(content))
             .ok()?;
-        self.bytes.get(self.facts.get(found)?.1.clone())
+        let (_, range, seal) = self.facts.get(found)?;
+        let facts = self.bytes.get(range.clone())?;
+        (*seal == sealed(&[content, facts])).then_some(facts)
     }
 
     /// Returns the content id and the stamp kept for `path`.
@@ -152,44 +167,44 @@ pub(super) fn written(
     paths: &BTreeMap<Vec<u8>, (Content, Option<Stamp>)>,
 ) -> Option<Vec<u8>> {
     let size: usize = facts.values().map(|kept| kept.len()).sum();
-    // The pack is made in one buffer, its seal written in place last, so that no second copy of the facts is made.
     let tables = paths.len().saturating_add(facts.len()).saturating_mul(128);
-    let mut writer = Writer::with_capacity(size.saturating_add(tables));
-    writer.u32(MAJOR);
-    writer.extend(&[0; SEAL]);
-    writer.i128(begun);
+    let mut head = Writer::with_capacity(tables);
+    head.i128(begun);
     let count = |count: usize| u32::try_from(count).ok();
-    writer.u32(count(facts.len())?);
+    head.u32(count(facts.len())?);
     for (content, kept) in facts {
-        writer.extend(content);
-        writer.u32(count(kept.len())?);
+        head.extend(content);
+        head.u32(count(kept.len())?);
+        head.extend(&sealed(&[content, kept]));
     }
-    writer.u32(count(paths.len())?);
+    head.u32(count(paths.len())?);
     for (path, (content, stamp)) in paths {
-        writer.u32(count(path.len())?);
-        writer.extend(path);
-        writer.extend(content);
-        if let Some(stamp) = writer.flag(stamp.as_ref()) {
-            writer.extend(&stamp.encode());
+        head.u32(count(path.len())?);
+        head.extend(path);
+        head.extend(content);
+        if let Some(stamp) = head.flag(stamp.as_ref()) {
+            head.extend(&stamp.encode());
         }
     }
+    let head = head.into_bytes();
+    let mut writer = Writer::with_capacity(HEAD.saturating_add(head.len()).saturating_add(size));
+    writer.u32(MAJOR);
+    writer.extend(&sealed(&[&MAJOR.to_le_bytes(), &head]));
+    writer.u64(u64::try_from(head.len()).ok()?);
+    writer.extend(&head);
     for kept in facts.values() {
         writer.extend(kept);
     }
-    let mut bytes = writer.into_bytes();
-    if u64::try_from(bytes.len()).ok()? > LARGEST {
-        return None;
-    }
-    let seal = sealed(&MAJOR.to_le_bytes(), bytes.get(BODY..)?);
-    bytes.get_mut(4..BODY)?.copy_from_slice(&seal);
-    Some(bytes)
+    let bytes = writer.into_bytes();
+    (u64::try_from(bytes.len()).ok()? <= LARGEST).then_some(bytes)
 }
 
-/// Returns the seal of a pack of `major` and `body`.
-pub(super) fn sealed(major: &[u8], body: &[u8]) -> [u8; SEAL] {
-    let digest = Sha256::new()
-        .chain_update(major)
-        .chain_update(body)
+/// Returns the seal of `parts`, one after another: the first eight bytes
+/// of their SHA-256.
+pub(super) fn sealed(parts: &[&[u8]]) -> [u8; SEAL] {
+    let digest = parts
+        .iter()
+        .fold(Sha256::new(), Digest::chain_update)
         .finalize();
     let mut seal = [0; SEAL];
     seal.iter_mut()

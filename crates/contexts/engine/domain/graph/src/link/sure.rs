@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Whether, on some order of a way, the file of `a.b` makes the name `c` without loading the file of `a.b.c`: it makes the name where it defines it, or where an import of its own that binds it names another file on that order; and it loads the module where a statement of its own that stands at import names that file or loads it on the way, the file read, on each order, as the module of the first of its names under the roots for which that order gives it; a statement `from a.b import c` of its own by whose line the file may have made the name `c` loads only what it loads before the last part of its name (2.24 and 2.52 of `docs/spec/graph.md`).
 
-use std::collections::BTreeMap;
+use std::cell::Cell;
+use std::collections::{BTreeMap, BTreeSet};
 
 use facts::Imported;
 
@@ -30,28 +31,64 @@ pub(super) struct Asking<'asking, 'index, 'given> {
     pub(super) lookups: &'asking mut Lookups<'index, 'given>,
     /// The codebase.
     pub(super) codebase: &'asking Codebase<'given>,
-    /// Each file's imports, by the file's place.
-    pub(super) statements: &'asking [Vec<Statement<'given>>],
-    /// What each file makes whatever the order, by the file's place.
-    pub(super) makes: &'asking [Makes<'given>],
+    /// Each file's imports and what it makes, as far as they are read.
+    pub(super) known: Known<'asking, 'given>,
     /// The project that stands first on the orders asked of, or none
     /// where the projects stand in any order.
     pub(super) first: Option<u32>,
 }
 
+/// What linking knows of each file, by the file's place: its imports as
+/// they are written and what it makes whatever the order, where its facts
+/// are read. A file whose facts are not read is known to hold neither,
+/// and asking it notes the file among those whose facts are wanted, so
+/// that no answer is ever given from facts that were not read.
+#[derive(Clone, Copy)]
+pub(super) struct Known<'known, 'given> {
+    /// Each file's imports.
+    pub(super) statements: &'known [Vec<Statement<'given>>],
+    /// What each file makes whatever the order.
+    pub(super) makes: &'known [Makes<'given>],
+    /// Whether each file's facts are read.
+    pub(super) read: &'known [bool],
+    /// The files whose facts were not read and were asked for so far.
+    pub(super) wanted: &'known Cell<BTreeSet<usize>>,
+}
+
+impl<'known, 'given> Known<'known, 'given> {
+    /// Notes the file at `file` among those whose facts are wanted, where
+    /// they are not read.
+    fn asked(self, file: usize) {
+        if !self.read.get(file).copied().unwrap_or(true) {
+            let mut wanted = self.wanted.take();
+            wanted.insert(file);
+            self.wanted.set(wanted);
+        }
+    }
+
+    /// Returns the imports of the file at `file`, as they are written.
+    fn statements(self, file: usize) -> &'known [Statement<'given>] {
+        self.asked(file);
+        self.statements.get(file).map_or_default(Vec::as_slice)
+    }
+
+    /// Returns what the file at `file` makes whatever the order.
+    fn makes(self, file: usize) -> Option<&'known Makes<'given>> {
+        self.asked(file);
+        self.makes.get(file)
+    }
+}
+
 /// Returns whether the file at `file` may make the name `name` at its
 /// top level, where no module of that name is named (2.21, 2.24): it
-/// defines the name, as `makes` says, or one of its imports, among
-/// `statements`, binds it.
-pub(super) fn may_make(
-    makes: &[Makes<'_>],
-    statements: &[Vec<Statement<'_>>],
-    file: usize,
-    name: &str,
-) -> bool {
-    let own = statements.get(file).map_or_default(Vec::as_slice);
-    let defines = makes.get(file).is_some_and(|file| file.defines(name));
-    defines || own.iter().any(|statement| statement.makes() == Some(name))
+/// defines the name, as `known` says, or one of its imports binds it.
+pub(super) fn may_make(known: Known<'_, '_>, file: usize, name: &str) -> bool {
+    let defines = known.makes(file).is_some_and(|file| file.defines(name));
+    defines
+        || known
+            .statements(file)
+            .iter()
+            .any(|statement| statement.makes() == Some(name))
 }
 
 /// One file asked whether it loads another: the names that the roots give
@@ -96,8 +133,7 @@ impl<'given> Asking<'_, '_, 'given> {
     /// Returns each import of the file at `file` that binds the name
     /// `name` at its top level (2.24).
     fn binding(&self, file: usize, name: &str) -> Vec<&'given Imported> {
-        let own = self.statements.get(file).map(Vec::as_slice);
-        let own = own.unwrap_or_default().iter();
+        let own = self.known.statements(file).iter();
         let binding = own.filter(|statement| statement.makes() == Some(name));
         binding
             .map(|statement| &statement.import.imported)
@@ -126,8 +162,8 @@ impl<'given> Asking<'_, '_, 'given> {
                 return None;
             }
         }
-        let (makes, statements) = (self.makes, self.statements);
-        let may_make = |file: usize, name: &str| may_make(makes, statements, file, name);
+        let known = self.known;
+        let may_make = |file: usize, name: &str| may_make(known, file, name);
         let mut each = true;
         for imported in binding {
             let Ok(asked) = asked(imported, module) else {
@@ -158,8 +194,8 @@ impl<'given> Asking<'_, '_, 'given> {
         target: usize,
         assumed: Assumed,
     ) -> bool {
-        let (makes, statements) = (self.makes, self.statements);
-        let may_make = |file: usize, name: &str| may_make(makes, statements, file, name);
+        let known = self.known;
+        let may_make = |file: usize, name: &str| may_make(known, file, name);
         for (run, assumed) in self.runs_as(binder, assumed) {
             let module = run.and_then(|at| binder.names.get(at));
             let mut left = vec![(0_usize, assumed)];
@@ -196,8 +232,8 @@ impl<'given> Asking<'_, '_, 'given> {
     fn binder(&self, file: usize) -> Binder<'given> {
         let path = self.codebase.files.get(file).map(|file| file.path);
         let roots = self.lookups.index().roots();
-        let own = self.statements.get(file).map_or_default(Vec::as_slice);
-        let makes = self.makes.get(file);
+        let own = self.known.statements(file);
+        let makes = self.known.makes(file);
         let bound_before = |statement: &Statement<'given>| {
             let Imported::Name { name, .. } = &statement.import.imported else {
                 return false;
@@ -339,8 +375,8 @@ impl Sure {
         group: Group,
     ) -> bool {
         if asking
-            .makes
-            .get(binder)
+            .known
+            .makes(binder)
             .is_some_and(|file| file.defines(name))
         {
             return !self.loads(asking, binder, target, group);

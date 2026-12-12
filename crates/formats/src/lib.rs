@@ -31,6 +31,10 @@
 //! a [`Reachable`], with each [`Ground`] on which every test is to run and
 //! each [`Pull`]; it carries its own [`IMPACT_VERSION`], its schema is
 //! [`IMPACT_SCHEMA`], and `docs/spec/impact.md` states it.
+//! [`Recording::read`] reads a [`Recording`], what one run of a suite
+//! was seen to use; it carries its own [`RECORDING_VERSION`], the schema of
+//! one of its lines is [`RECORDING_SCHEMA`], and section 6 of
+//! `docs/spec/impact.md` states it.
 //! `docs/spec/output.md` states what a reader may rely on, and [`breaks`]
 //! names each change to a schema that an older reader could not read.
 //!
@@ -59,6 +63,7 @@ mod output;
 mod profile;
 mod question;
 mod record;
+mod recording;
 mod version;
 
 pub use compatible::{
@@ -94,4 +99,8 @@ pub use record::{
     Base, BaseFrom, Configuration, Counts, Edge, Finding, Hop, HopWord, IgnoredPath, Lines, Mode,
     Paid, RECORD_SCHEMA, RECORD_VERSION, Record, RecordError, RuleRecord, SHOWN, Shown, Span,
     Split, State, Undecided, Verdict, record_schema,
+};
+pub use recording::{
+    Actor, RECORDING_SCHEMA, RECORDING_VERSION, Ran, Recording, RecordingError, Use, Used,
+    recording_schema,
 };

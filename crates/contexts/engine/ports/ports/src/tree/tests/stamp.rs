@@ -81,3 +81,33 @@ fn bytes_laid_out_field_by_field_are_read_to_the_stamp_they_hold() {
 
     assert_eq!(Stamp::decode(bytes), SIX);
 }
+
+/// A file's stamp holds what the system says of the file, field by field.
+///
+/// Scenario: the system is asked what it says of this crate's manifest, a file that is not written while the test runs, and a stamp is made of that.
+///
+/// Expected behavior:
+/// - its size is the file's length, and its first time the time at which its bytes were last changed;
+/// - on a system of Unix's kind, its second time, device, record and mode are those that the system says.
+#[test]
+fn a_file_s_stamp_holds_what_the_system_says_of_it() {
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+    let metadata = std::fs::metadata(&file);
+    assert!(metadata.is_ok(), "the manifest is there: {metadata:?}");
+    let Ok(metadata) = metadata else { return };
+
+    let stamp = Stamp::of(&metadata);
+
+    let modified = metadata.modified().map_or(0, crate::tree::nanoseconds);
+    assert_eq!((stamp.size, stamp.modified), (metadata.len(), modified));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        let changed =
+            i128::from(metadata.ctime()) * 1_000_000_000 + i128::from(metadata.ctime_nsec());
+        assert_eq!(
+            (stamp.changed, stamp.device, stamp.record, stamp.mode),
+            (changed, metadata.dev(), metadata.ino(), metadata.mode())
+        );
+    }
+}

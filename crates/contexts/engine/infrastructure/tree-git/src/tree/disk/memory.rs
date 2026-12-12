@@ -33,7 +33,7 @@ use std::collections::BTreeMap;
 use encoded::{Cursor, Writer};
 use ports::Stamp;
 
-use super::{Disk, Listed, What, looked, stamped};
+use super::{Disk, Listed, What, looked};
 use crate::tree::fold::OWN;
 
 /// The major of the memories that this build writes and reads.
@@ -176,7 +176,7 @@ impl Disk {
             let Ok(Some(metadata)) = looked(&place, &folder.path) else {
                 continue;
             };
-            let now = stamped(&metadata);
+            let now = Stamp::of(&metadata);
             if !metadata.is_dir() || now != folder.stamp || !now.settled(kept, begun) {
                 continue;
             }

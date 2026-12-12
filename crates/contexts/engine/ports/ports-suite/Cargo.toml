@@ -15,5 +15,6 @@ workspace = true
 
 [dependencies]
 facts.workspace = true
+impact.workspace = true
 ports.workspace = true
 written.workspace = true
